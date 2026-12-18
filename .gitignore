@@ -1,0 +1,29 @@
+# This workspace also contains unrelated starter-kit projects.
+/*
+!/.gitignore
+!/.github/
+!/IndoorWeather/
+!/RoomComfort/
+!/MountainLodge/
+
+# Local configuration, credentials and sensor data
+WifiSettings.h
+AdafruitSettings.h
+.env*
+*.pem
+*.key
+secrets/
+data/
+backups/
+*.jsonl*
+*.bak
+*.tmp
+MountainLodge/local-migration/
+MountainLodge/migration-backup/
+
+# Build output
+build/
+node_modules/
+*.bin
+*.elf
+*.map

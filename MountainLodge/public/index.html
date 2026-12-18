@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mountain Lodge · Pagosa Springs</title><link rel="icon" href="range.png"><link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head>
+<body><main>
+<header><svg class="logo" viewBox="0 0 84 40"><path d="M1 34 24 11 32 20 47 2 79 34M17 34 32 20M33 34 47 16 51 22 54 19 69 34M10 34H74M40 11l5 2 4-3 7 3"/></svg>
+<h1>Pagosa Springs</h1>
+<div class="themes" role="group" aria-label="Display theme">
+<button data-theme="lodge" aria-pressed="true">Mountain Lodge</button>
+<button data-theme="vintage" aria-pressed="false">Vintage Instrument</button>
+<button id="showSimple" aria-controls="simple">Simple</button>
+</div>
+<div class="clock"><span id="date"></span> <b id="clock"></b></div>
+<button id="full" aria-label="Toggle full screen" title="Full screen"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button></header>
+<section class="hero">
+<svg class="sky" viewBox="0 0 64 64" aria-hidden="true"><path id="moon" d="M43 5A28 28 0 1 0 60 45A25 25 0 0 1 43 5"/><circle id="sun" cx="32" cy="32" r="24"/></svg>
+<div class="reading"><div id="outdoor"><div class="label">Outdoor temperature</div>
+<div class="primary"><span id="temp">—</span><sup>°F</sup></div></div>
+<div id="status"><span role="status">Connecting to station…</span><button id="trendPeriod" aria-haspopup="dialog">1h trends</button></div></div>
+</section>
+<section class="instruments" aria-label="Outdoor instruments">
+<div class="dial" id="thermometer"></div><div class="dial" id="barometer"></div><div class="dial" id="hygrometer"></div>
+</section>
+<section class="metrics">
+<div><span class="label"><svg viewBox="0 0 32 32"><path d="M16 2C13 9 6 15 6 20a10 10 0 0 0 20 0C26 15 19 9 16 2ZM10 20q0 5 5 6"/></svg>Humidity</span><strong id="humidity">—</strong></div>
+<div><span class="label"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><path d="M7 16h2m7-9v2m-6 1 1 1m12 5h2M16 16l6-6m-9 13h6"/><circle cx="16" cy="16" r="1.5"/></svg>Station pressure</span><strong id="pressure">—</strong></div>
+<div><span class="label"><svg viewBox="0 0 32 32"><g id="flake"><path d="M16 1v30M12 4l4 4 4-4M12 28l4-4 4 4"/></g><use href="#flake" transform="rotate(60 16 16)"/><use href="#flake" transform="rotate(120 16 16)"/></svg>Current freeze</span><strong id="current">—</strong></div>
+<div><span class="label"><svg viewBox="0 0 32 32"><circle cx="16" cy="18" r="12"/><path d="M13 2h6m-3 0v4m0 5v7l5 3M25 9l2-2"/></svg>Longest freeze</span><strong id="longest">—</strong><small>Since noon MT</small></div>
+</section>
+<section id="indoor" aria-label="Indoor readings">
+ <div class="roomName"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9"/></svg>Indoor <span id="roomStatus" role="status">Connecting</span></div>
+ <div class="roomTemperature"><b id="roomTemp">—</b></div>
+ <div>Humidity <b id="roomHumidity">—</b></div>
+ <div>Pressure <b id="roomPressure">—</b></div>
+</section>
+<section id="differences" aria-label="Current indoor differences from outdoors">
+ <span class="label">Indoor vs outdoor</span>
+ <div>Temperature <b id="diffTemp">—</b></div>
+ <div title="Humidity difference in percentage points">Humidity <b id="diffHumidity">—</b></div>
+ <div>Pressure <b id="diffPressure">—</b></div>
+</section>
+<section class="history">
+<div class="tools"><h2>Temperature history</h2><button id="compare" aria-pressed="false" aria-controls="plot" aria-label="Compare indoor and outdoor temperatures">Compare</button><span id="extremes"></span><nav aria-label="History range"><button data-hours="3">3h</button><button data-hours="6">6h</button><button data-hours="12">12h</button><button data-hours="24">24h</button><button data-hours="168" aria-label="7 days">7d</button><button data-hours="720" aria-label="30 days">30d</button></nav></div>
+<div id="dailyTools" hidden>
+ <div role="group" aria-label="History view"><button id="perDay">Daily highs &amp; lows</button><button id="trend">Trend</button></div>
+ <span id="dayDetail" role="status"></span>
+</div>
+<div id="chartNote" role="status" hidden></div>
+<div id="daily" role="group" hidden></div>
+<div id="plot"><svg id="chart" role="img" aria-label="Outdoor temperature over time"></svg><div id="cursor" hidden></div><output hidden></output><p id="empty">Loading readings…</p></div>
+</section>
+</main>
+<section id="simple" aria-label="Simple weather station" hidden>
+ <div class="simpleTop"><span id="simpleDate"></span>
+  <button id="swapStyle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg><span>Vintage</span></button>
+  <span id="simpleTime"></span></div>
+ <div class="panorama">
+  <svg class="simpleSky" viewBox="0 0 64 64" aria-hidden="true">
+   <defs><linearGradient id="moonlight" x2="1" y2="1"><stop stop-color="#fff2c2"/><stop offset=".55" stop-color="#ffba52"/><stop offset="1" stop-color="#fff3b4"/></linearGradient></defs>
+   <path d="M39 5A28 28 0 1 0 59 47A28 28 0 0 1 39 5"/><circle cx="32" cy="32" r="23"/>
+  </svg>
+  <div class="station" id="simpleOutside">
+   <div>Outdoor</div><div class="degrees"><span>—</span><sup>°F</sup></div><div class="rh">Connecting…</div>
+  </div>
+  <div class="station" id="simpleInside">
+   <div>Indoor</div><div class="degrees"><span>—</span><sup>°F</sup></div><div class="rh">Connecting…</div>
+  </div>
+ </div>
+ <div class="simpleGauges">
+  <div class="dial" id="simpleOutdoorDial"></div>
+  <div class="dial" id="simpleBarometer"></div>
+  <div class="dial" id="simpleIndoorDial"></div>
+ </div>
+ <div class="simpleFreezes">
+  <button aria-haspopup="dialog" aria-controls="freezes"><svg viewBox="0 0 32 32" aria-hidden="true"><g id="crystal"><use href="#flake"/><use href="#flake" transform="rotate(60 16 16)"/><use href="#flake" transform="rotate(120 16 16)"/></g></svg><span>Current Freeze<b id="simpleCurrent">—</b></span></button>
+  <div class="lodgePressure" title="Outdoor station pressure">
+   <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13"/><path d="M6 16h3m-1-7 2 2m6-5v3m10 7h-3m-7 0 7-7M11 23h10"/><circle cx="16" cy="16" r="1.7"/></svg>
+   <span>Barometer<b><span id="simplePressure">—</span> <span class="pressureUnit">hPa</span></b></span>
+  </div>
+  <button aria-haspopup="dialog" aria-controls="freezes"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#crystal"/></svg><span>Longest Freeze<b id="simpleLongest">—</b></span></button>
+ </div>
+ <div class="simpleBottom">
+  <button id="showDetails">Detailed view</button>
+  <span>Pagosa Springs</span>
+  <button id="simpleFull" aria-label="Toggle full screen" title="Full screen"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+ </div>
+</section>
+<dialog id="simpleHistory" aria-label="Reading history">
+ <div class="logTop"><span class="label" id="historyStation"></span>
+  <form method="dialog"><button autofocus>Close ×</button></form>
+ </div>
+</dialog>
+<dialog id="trendPicker" aria-labelledby="trendTitle">
+ <form method="dialog">
+  <div class="logTop"><h2 id="trendTitle">Trend period</h2><button>Close ×</button></div>
+  <p>Choose how far back to compare indoor and outdoor readings.</p>
+  <div id="periods">
+   <button value="1">1h</button><button value="3">3h</button><button value="6">6h</button><button value="12">12h</button><button value="24">24h</button>
+  </div>
+  <p>Each arrow compares five-minute averages. A dash means there isn’t enough recent or earlier data.</p>
+ </form>
+</dialog>
+<dialog id="freezes" aria-labelledby="freezeTitle">
+ <div class="logTop"><div><div class="label">Mountain Time</div>
+ <h2 id="freezeTitle">Freeze history</h2></div>
+ <form method="dialog"><button autofocus>Close ×</button></form></div>
+ <div class="logControls">
+  <div id="freezeRange" role="group" aria-label="Freeze history period">
+   <button data-days="1">24 hours</button><button data-days="7">7 days</button><button data-days="30">30 days</button>
+  </div>
+  <div id="coverage" role="status"></div>
+ </div>
+ <div class="logScroll" tabindex="0">
+ <table><thead><tr><th>Below 32°F</th><th>End</th><th>Duration</th><th>Low</th></tr></thead>
+ <tbody id="events"></tbody></table>
+ <p id="none"></p></div>
+ <footer>Times are approximate, based on readings about a minute apart. “Last seen” marks the last cold reading before a gap or counter reset. A + means at least that long.</footer>
+</dialog>
+</body></html>

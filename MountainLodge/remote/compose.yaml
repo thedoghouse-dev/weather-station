@@ -1,0 +1,33 @@
+name: weather-remote
+services:
+  private-link:
+    image: tailscale/tailscale:stable
+    restart: unless-stopped
+    environment:
+      TS_HOSTNAME: weather-station
+      TS_BOOT_TIMEOUT: 30m
+      TS_USERSPACE: "true"
+      TS_AUTH_ONCE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_EXTRA_ARGS: --accept-dns=false --accept-routes=false
+    volumes:
+      - state:/var/lib/tailscale
+      - ./config:/config:ro
+    logging:
+      options:
+        max-size: 3m
+        max-file: "2"
+  proxy:
+    image: node:24-alpine
+    network_mode: service:private-link
+    command: ["node", "/proxy.mjs"]
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    volumes:
+      - ./proxy.mjs:/proxy.mjs:ro
+volumes:
+  state:

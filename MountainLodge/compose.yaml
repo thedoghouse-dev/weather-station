@@ -1,0 +1,35 @@
+name: weather-station
+services:
+  dashboard:
+    image: node:24-alpine
+    user: "1000:1000"
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+    cpus: 0.75
+    ports:
+      - "10.0.0.11:8732:8732"
+    environment:
+      STATION_HOST: 10.0.0.11
+      STATION_BIND: 0.0.0.0
+      INDOOR_HOST: 10.0.0.12
+      INDOOR_FILE: /data/indoor-history.jsonl
+      OUTDOOR_HOST: 10.0.0.7
+      OUTDOOR_FILE: /data/outdoor-history.jsonl
+    volumes:
+      - ./app:/app:ro
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get({host:'127.0.0.1',port:8732,headers:{Host:'10.0.0.11:8732'}},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      start_period: 20s
+      timeout: 5s
+      retries: 3
+    logging:
+      options:
+        max-size: 5m
+        max-file: "3"

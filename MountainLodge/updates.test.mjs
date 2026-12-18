@@ -7,6 +7,30 @@ import {join} from 'node:path';
 
 const tag=(version,sha)=>({ref:'refs/tags/v'+version,object:{type:'commit',sha}});
 
+test('preview includes added release notes and plain commit titles for the exact target',async()=>{
+  const installed='a'.repeat(40),target='b'.repeat(40);
+  const result={status:'ahead',ahead_by:2,base_commit:{sha:installed},
+    commits:[{commit:{message:'First\nbody'}},{commit:{message:'Second'}}],
+    files:[{filename:'MountainLodge/public/index.html',patch:[
+      '+   <li><b>1.0.9</b> Newest</li>',
+      '+   <li><b>1.0.8</b> Earlier</li>',
+      '    <li><b>1.0.7</b> Installed</li>',
+      '+   <li><b>1.0.6</b> <img></li>'
+    ].join('\n')}]};
+  const checker=updateChecker(installed,async url=>{
+    if(url.endsWith('/commits/main'))return Response.json({sha:target});
+    if(url.includes('matching-refs'))return Response.json([]);
+    if(!url.endsWith('/compare/'+installed+'...'+target))throw Error('wrong comparison');
+    return Response.json(result);
+  });
+  await checker.check();
+  assert.deepEqual(checker.notice.notes,[{version:'1.0.9',text:'Newest'},{version:'1.0.8',text:'Earlier'}]);
+  delete result.files;
+  await checker.check();
+  assert.equal(checker.notice.notes,undefined);
+  assert.deepEqual(checker.notice.summaries,['Second','First']);
+});
+
 test('only a newer main branch triggers a notice, retained through outages',async()=>{
   const installed='a'.repeat(40);
   let result;

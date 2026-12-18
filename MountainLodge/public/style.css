@@ -356,6 +356,9 @@ header .updateBadge,#simple .simpleBottom .updateBadge{
 #updateInfo ol{list-style:none;margin:0;padding:0}
 #updateInfo li{padding:.6em 0;border-top:1px solid var(--line)}
 #updateInfo li b{color:var(--gold);margin-right:.5em}
+#updatePreview{overflow-wrap:anywhere}
+#updatePreview h3{font:1.2em Georgia,serif;color:var(--gold);margin:.8em 0 .4em}
+#updatePreview p{font-size:.9em;margin:.35em 0}
 header .stationInfo,#simple .simpleBottom .stationInfo{justify-self:center;border:1px solid var(--line);border-radius:.4em;padding:.45em .8em;min-height:36px;font:500 clamp(13px,1.15vw,22px) 'Segoe UI',sans-serif;color:var(--gold);white-space:nowrap}
 .stationInfo::after{content:'ⓘ';margin-left:.45em}
 .versionRow{display:flex;align-items:center;justify-content:space-between;gap:.4em;padding:.85em 0;margin-top:.8em;border-block:1px solid var(--line)}

@@ -64,8 +64,33 @@ checkButton.onclick=async()=>{
   checkButton.textContent='Check for updates';
  }
 };
+function previewChanges(notice,version,availableVersion){
+ const panel=$('#updatePreview');
+ panel.hidden=!notice;
+ if(!notice)return;
+ const patch=v=>Number(v?.split('.')[2]);
+ const notes=(notice.notes||[]).filter(n=>patch(n.version)>patch(version)&&patch(n.version)<=patch(availableVersion));
+ const complete=notes.length>0&&notes.length===patch(availableVersion)-patch(version)
+   &&notes.every((n,i)=>patch(n.version)===patch(availableVersion)-i);
+ const list=panel.querySelector('ol');
+ list.replaceChildren();
+ const items=complete?notes:(notice.summaries||[]).map(text=>({text}));
+ for(const item of items){
+  const row=document.createElement('li');
+  if(item.version){
+   const label=document.createElement('b');
+   label.textContent=item.version;
+   row.append(label);
+  }
+  row.append(item.text);
+  list.append(row);
+ }
+ panel.querySelector('p').textContent=!items.length?'Preview unavailable. View the changes on GitHub below.':
+   !complete&&items.length<notice.ahead?'Showing the latest changes. See GitHub for the full list.':'';
+}
 function reviewUpdate(notice){
  const {status,lastChecked,version,availableVersion}=weather.updateInfo||{};
+ previewChanges(notice,version,availableVersion);
  $('#installedVersion').textContent=version||(status==='checking'?'Checking…':'Unavailable');
  $('#lastChecked').textContent=lastChecked?'Last checked '+date.format(lastChecked)+' · '+time.format(lastChecked)+' MT':'';
  $('#updateTitle').textContent=notice?'Update available':'Version and updates';

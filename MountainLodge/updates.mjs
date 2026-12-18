@@ -19,11 +19,22 @@ async function available(installed,request){
   const {sha:target}=await (await github(request,api+'/commits/main')).json();
   if(!sha.test(target))throw Error('Invalid revision');
   if(installed===target)return null;
-  const result=await (await github(request,api+'/compare/'+installed+'...'+target+'?per_page=1')).json();
+  const result=await (await github(request,api+'/compare/'+installed+'...'+target)).json();
   if(result.base_commit?.sha!==installed||!Number.isSafeInteger(result.ahead_by))throw Error('Invalid comparison');
   if(result.status==='identical')return null;
   if(result.status!=='ahead'||result.ahead_by<=0)return false;
-  return {installed,target,ahead:result.ahead_by};
+  const notice={installed,target,ahead:result.ahead_by};
+  // Read only added changelog lines from this exact comparison. Never ship remote HTML.
+  const patch=result.files?.find(file=>file.filename==='MountainLodge/public/index.html')?.patch||'';
+  const notes=[];
+  for(const [,version,text] of patch.matchAll(/^\+[ \t]*<li><b>(1\.0\.\d+)<\/b> ([^<>\r\n]+)<\/li>\r?$/gm)){
+    notes.push({version,text:text.slice(0,600)});
+  }
+  const summaries=(result.commits||[]).slice(-12).reverse()
+    .map(row=>row.commit?.message?.split(/\r?\n/,1)[0].slice(0,240)).filter(Boolean);
+  if(notes.length)notice.notes=notes.slice(0,12);
+  if(summaries.length)notice.summaries=summaries;
+  return notice;
 }
 
 export function installedRevision(){

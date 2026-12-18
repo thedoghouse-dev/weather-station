@@ -1,11 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {updateChecker} from './updates.mjs';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
 const tag=(version,sha)=>({ref:'refs/tags/v'+version,object:{type:'commit',sha}});
+
+test('About lists each dashboard release in descending numerical order',()=>{
+  const html=readFileSync(new URL('./public/index.html',import.meta.url),'utf8');
+  const versions=Array.from(html.matchAll(/<li><b>1\.0\.(\d+)<\/b>/g),m=>Number(m[1]));
+  assert.ok(versions.length>0);
+  assert.deepEqual(versions,[...new Set(versions)].sort((a,b)=>b-a));
+});
 
 test('preview includes added release notes and plain commit titles for the exact target',async()=>{
   const installed='a'.repeat(40),target='b'.repeat(40);

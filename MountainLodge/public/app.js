@@ -759,30 +759,29 @@ function instrument(id,key,title,unit,min,max,major,precision,simple=false){
  <circle r="138" fill="white" filter="url(#${id}grain)" opacity=".17"/>
  <circle r="133" stroke="#815b2b" stroke-width=".9"/>
  <g stroke="#412d1c">${ticks.join('')}</g>
- <path d="M-72 105Q0 155 72 105M-68 105Q0 150 68 105" fill="none" stroke="#936929" stroke-width=".7"/>
+ ${simple?'':'<path d="M-72 105Q0 155 72 105M-68 105Q0 150 68 105" fill="none" stroke="#936929" stroke-width=".7"/>'}
  <g class="hand"><path d="M0 -126L4 0L2 16L-2 16L-4 0Z" fill="#112b3d" stroke="#081a22" stroke-width="1"/>
  <path d="M0 -113L-2 0" stroke="#6292ad" stroke-width="1.2"/><circle cy="19" r="5" stroke="#142c39" stroke-width="3" fill="none"/></g>
  <circle r="11" fill="url(#${id}cap)" stroke="#694720"/><circle r="7.5" fill="url(#${id}cap)" stroke="#f3c16b" stroke-width=".8"/>
  <text class="dialTitle" y="46" font-size="13" letter-spacing="1.5" font-weight="bold">${title}</text>
- <text y="82" font-size="${key==='pressure'?34:37}" font-weight="bold" class="number">—</text>
- ${simple?'<text y="107" class="dialCaption"></text>':'<g class="trendTarget"><title>Change trend period</title><rect x="-76" y="86" width="152" height="44" fill="transparent"/><text y="108" class="direction"></text></g>'}
+ <text y="${simple?78:82}" font-size="${key==='pressure'?34:37}" font-weight="bold" class="number">—</text>
+ ${simple?'':'<g class="trendTarget"><title>Change trend period</title><rect x="-76" y="86" width="152" height="44" fill="transparent"/><text y="108" class="direction"></text></g>'}
  </svg>`;
  const hand=face.querySelector('.hand'),number=face.querySelector('.number');
- return {key,update(value,rh){
+ return {key,update(value){
   const valid=Number.isFinite(value);
   hand.style.opacity=valid?1:0;
   if(valid)hand.style.transform='rotate('+angle(Math.min(1,Math.max(0,(value-min)/(max-min))))+'deg)';
   number.textContent=valid?value.toFixed(precision):'—';
-  if(valid&&!(simple&&key==='pressure')){
+  if(valid){
    const suffix=document.createElementNS(svg.namespaceURI,'tspan');
    suffix.setAttribute('font-size',unit===' hPa'?'17':'25');
    suffix.textContent=unit;number.append(suffix);
   }
   if(simple){
-   number.setAttribute('font-size',valid&&value.toFixed(1).length>4?'32':'40');
-   face.querySelector('.dialCaption').textContent=valid?(key==='pressure'?unit.trim():rh):'Offline';
+   number.setAttribute('font-size',valid&&value.toFixed(1).length>4?'32':'37');
   }
-  face.querySelector('svg').setAttribute('aria-label',face.querySelector('.dialTitle').textContent+' '+number.textContent+(simple?' '+face.querySelector('.dialCaption').textContent:''));
+  face.querySelector('svg').setAttribute('aria-label',face.querySelector('.dialTitle').textContent+' '+number.textContent);
  }};
 }
 const dials=[
@@ -906,7 +905,6 @@ async function pollIndoor(){
 pollIndoor();
 const simpleDate=fmt({weekday:'short',month:'short',day:'numeric'});
 const simpleDials={
- pressure:instrument('simpleBarometer','pressure','BAROMETER',' hPa',750,850,10,1,true),
  '#simpleOutside':instrument('simpleOutdoorDial','temperature','OUTDOOR','°F',-40,120,8,1,true),
  '#simpleInside':instrument('simpleIndoorDial','temperature','INDOOR','°F',-40,120,8,1,true)
 };
@@ -970,11 +968,14 @@ function updateSimple(now,live){
   $(id+' .degrees').classList.toggle('wide',valid&&f.toFixed(1).length>4);
   $(id+' .rh').textContent=valid?(Number.isFinite(rh)?Math.round(rh)+'% RH':'— RH'):'Offline';
   $(id+' .stationPressure').textContent=(Number.isFinite(hpa)?hpa.toFixed(1):'—')+' hPa';
-  if(document.body.classList.contains('vintage'))simpleDials[id].update(f,$(id+' .rh').textContent);
+  if(document.body.classList.contains('vintage')){
+   simpleDials[id].update(f);
+   const gauge=$(id==='#simpleOutside'?'#simpleOutdoorDial':'#simpleIndoorDial');
+   gauge.querySelector('.gaugeHumidity').textContent=$(id+' .rh').textContent;
+   gauge.querySelector('.gaugePressure').textContent=$(id+' .stationPressure').textContent;
+  }
  }
- const pressure=outside('pressure');
- station('#simpleOutside',outside('temperature'),outside('humidity'),pressure);
- if(document.body.classList.contains('vintage'))simpleDials.pressure.update(pressure);
+ station('#simpleOutside',outside('temperature'),outside('humidity'),outside('pressure'));
  const room=now-indoorLiveTime<45000?indoorLive:null;
  station('#simpleInside',room?.f,room?.rh,room?.hpa);
  drawTemperatureTrend(now);
@@ -1055,9 +1056,9 @@ function historyTrigger(el,name){
  }
  el.onclick=()=>openSimpleHistory(name);
 }
-function dialTrigger(id,name,region){
+function dialTrigger(id,name,className){
  const button=document.createElement('button');
- button.className='dialTap '+region;
+ button.className=className;
  $(id).append(button);
  historyTrigger(button,name);
 }
@@ -1065,11 +1066,11 @@ for(const [station,dial,prefix] of [['#simpleOutside','#simpleOutdoorDial',''],[
  historyTrigger($(station+' .degrees'),prefix+'temperature');
  historyTrigger($(station+' .rh'),prefix+'humidity');
  historyTrigger($(station+' .stationPressure'),prefix+'pressure');
- dialTrigger(dial,prefix+'temperature','tempTap');
- dialTrigger(dial,prefix+'humidity','rhTap');
+ dialTrigger(dial,prefix+'temperature','dialTap');
+ dialTrigger(dial,prefix+'humidity','gaugeHumidity');
+ dialTrigger(dial,prefix+'pressure','gaugePressure');
 }
 $('#temperatureTrend').onclick=()=>openSimpleHistory('temperature',null,true);
-dialTrigger('#simpleBarometer','pressure','pressureTap');
 $('#showSimple').onclick=()=>{
  setSimple($('#simple').hidden);
  dismissMenu();
@@ -1114,7 +1115,7 @@ function applyDevices(next){
  for(const [id,name] of [['#thermometer',outsideName],['#simpleOutdoorDial',outsideName],['#simpleIndoorDial',insideName]]){
   const label=$(id+' .dialTitle');
   label.textContent=name.toUpperCase();
-  label.setAttribute('font-size',Math.min(13,121/name.length));
+  label.setAttribute('font-size',id==='#thermometer'?Math.min(13,121/name.length):Math.min(18,164/name.length));
  }
  for(const [key,chart] of Object.entries(charts)){
   graphTypes[key]={...chart,title:outsideName==='Outdoor'?chart.title:outsideName+' '+key};

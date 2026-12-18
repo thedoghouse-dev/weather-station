@@ -347,6 +347,13 @@ header .updateBadge,#simple .simpleBottom .updateBadge{
 #updateInfo .logTop{padding:0}
 #updateInfo h2{font:1.4em Georgia,serif}
 #updateInfo a{color:var(--gold)}
+h1 .stationInfo,.simpleBottom span .stationInfo{border:0;padding:0;min-height:36px;font:inherit;letter-spacing:inherit;white-space:nowrap}
+.stationInfo::after{content:'ⓘ';font:normal .72em 'Segoe UI Symbol',sans-serif;margin-left:.35em;color:var(--gold)}
+.versionRow{display:flex;align-items:center;justify-content:space-between;gap:.4em;padding:.85em 0;margin-top:.8em;border-block:1px solid var(--line)}
+#installedVersion{font-size:1.08em;color:var(--gold)}
+#lastChecked{font-size:.86em;opacity:.84}
+#versionInfo{margin-bottom:.4em}
+#checkUpdate:disabled{opacity:.65;cursor:wait}
 #installActions{display:flex;justify-content:flex-end;gap:.6em;flex-wrap:wrap}
 #installActions button{border:1px solid var(--gold);border-radius:.4em;min-height:44px;padding:.5em .9em}
 #install{background:var(--gold);color:#19170e;font-weight:600}

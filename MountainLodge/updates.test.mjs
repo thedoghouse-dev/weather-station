@@ -31,3 +31,20 @@ test('unknown installs do not contact GitHub',async()=>{
   await updateChecker(null,()=>calls++).check();
   assert.equal(calls,0);
 });
+
+test('manual checks refresh the result, share requests and report failures',async()=>{
+  const installed='a'.repeat(40);
+  let calls=0;
+  const checker=updateChecker(installed,async()=>{
+    calls++;
+    return {ok:calls===1,json:async()=>({sha:installed})};
+  });
+  await checker.check();
+  assert.equal(checker.info.status,'current');
+  const time=checker.info.lastChecked;
+  assert.ok(time);
+  await Promise.all([checker.check(true),checker.check(true)]);
+  await checker.check(true);
+  assert.equal(calls,2);
+  assert.deepEqual(checker.info,{status:'offline',lastChecked:time});
+});

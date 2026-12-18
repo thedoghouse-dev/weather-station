@@ -33,9 +33,57 @@ function metric(id,value,suffix){
 let displayedVersion,installing=false;
 const updateDialog=$('#updateInfo'),installButton=$('#install'),cancelInstall=$('#cancelInstall');
 const installStatus=$('#installStatus');
+const checkButton=$('#checkUpdate');
+let checking=false;
+function openVersions(){
+ if(!weather||updateDialog.open)return;
+ if(!installing&&!checking)reviewUpdate(weather.update);
+ showTimedHistory(updateDialog);
+}
+for(const button of document.querySelectorAll('.stationInfo,.updateBadge'))button.onclick=openVersions;
+checkButton.onclick=async()=>{
+ if(checking||installing)return;
+ checking=checkButton.disabled=true;
+ checkButton.textContent='Checking…';
+ installButton.hidden=true;
+ installStatus.textContent='';
+ try{
+  const response=await fetch('/api/updates/check',{cache:'no-store',signal:AbortSignal.timeout(24000)});
+  if(!response.ok)throw Error();
+  const result=await response.json();
+  if(result.revision!==displayedVersion){location.reload();return}
+  Object.assign(weather,result);
+  showUpdate(result.update);
+  reviewUpdate(result.update);
+ }catch{
+  reviewUpdate(weather.update);
+  installStatus.textContent='Could not check for updates. Please try again.';
+ }finally{
+  checking=false;
+  checkButton.disabled=!weather.revision;
+  checkButton.textContent='Check for updates';
+ }
+};
 function reviewUpdate(notice){
+ const {status,lastChecked}=weather.updateInfo||{};
+ $('#installedVersion').textContent=weather.revision?.slice(0,7)||'Unknown';
+ $('#installedVersion').title=weather.revision||'';
+ $('#lastChecked').textContent=lastChecked?'Last checked '+date.format(lastChecked)+' · '+time.format(lastChecked)+' MT':'';
+ $('#updateTitle').textContent=notice?'Update available':'Version and updates';
+ $('#versionInfo').textContent=({
+  checking:'Checking GitHub…',current:'Your dashboard is up to date.',
+  offline:'Could not reach GitHub. Try again later.',
+  different:'This version differs from main. Installation is unavailable.',
+  unknown:'The installed version could not be identified.'
+ })[status]||'Check GitHub for a newer version.';
+ checkButton.hidden=false;
+ checkButton.disabled=checking||!weather.revision;
+ $('#updateDetails').hidden=!notice;
+ installButton.hidden=cancelInstall.hidden=true;
+ installStatus.textContent='';
+ if(!notice)return;
  const {installed,target,ahead}=notice;
- $('#versionInfo').textContent='GitHub has '+ahead+' new commit'+(ahead===1?'':'s')+' since your installed version ('+installed.slice(0,7)+').';
+ $('#versionInfo').textContent=(status==='offline'?'GitHub check failed. Last known update was ':'Available version ')+target.slice(0,7)+' · '+ahead+' new commit'+(ahead===1?'':'s');
  updateDialog.querySelector('a').href='https://github.com/thedoghouse-dev/weather-station/compare/'+installed+'...'+target;
  installStatus.textContent=weather.canInstall?'':'This station needs a manual installation.';
  installButton.hidden=!weather.canInstall;
@@ -43,6 +91,7 @@ function reviewUpdate(notice){
  cancelInstall.hidden=true;
  cancelInstall.onclick=()=>reviewUpdate(notice);
  installButton.onclick=()=>{
+  checkButton.hidden=true;
   installStatus.textContent='Install '+target.slice(0,7)+' now? The dashboard will restart briefly for everyone.';
   cancelInstall.hidden=false;
   installButton.textContent='Confirm install';
@@ -76,11 +125,9 @@ function showUpdate(notice){
  const dialog=$('#updateInfo');
  for(const button of document.querySelectorAll('.updateBadge')){
   button.hidden=!notice;
-  button.onclick=()=>{reviewUpdate(notice);showTimedHistory(dialog)};
  }
- if(!notice){
-  if(dialog.open)dialog.close();
-  return;
+ if(dialog.open&&!checking&&cancelInstall.hidden&&!installStatus.textContent){
+  reviewUpdate(notice);
  }
 }
 async function poll(){

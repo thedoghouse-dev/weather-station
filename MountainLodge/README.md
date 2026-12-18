@@ -2,6 +2,8 @@
 
 ## Installing updates
 
+Tap **Pagosa Springs ⓘ** at the top of Detailed view or the bottom of Simple view to see the installed version (the first seven characters of its Git commit), the last successful check in Mountain Time and **Check for updates**. When **Update available** replaces the station name, it opens the same panel. Checks within ten seconds share a result. Checking never installs an update.
+
 The server checks the public GitHub main branch on startup and every five minutes. Tap **Update available** in place of the location name, review the changes, then tap **Install update** and **Confirm install**. Anyone with dashboard access can do this, including through Tailscale. Keep access restricted to trusted users. Only trusted maintainers should be able to push to main.
 
 The server checks that the selected revision is still the head of main and ahead of the running version. It verifies the dashboard files against the Git tree before switching. There is a brief interruption during restart. The launcher backs up both logs to releases/ and keeps the previous application if the candidate fails its startup check. Existing tabs refresh when they detect a version change. Updates require GitHub connectivity. Weather collection works offline.

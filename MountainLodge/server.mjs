@@ -54,12 +54,16 @@ const server=createServer(async (req,res)=>{
  }
  if(req.method!=='GET')return send(403,'text/plain','Forbidden');
  const json=data=>send(200,'application/json',JSON.stringify(data));
+ if(req.url==='/api/updates/check'){
+  await updates.check(true);
+  return json({revision,update:updates.notice,updateInfo:updates.info});
+ }
  if(req.url.startsWith('/api/'))await firstPoll;
  if(req.url==='/api/indoor'){
   const cutoff=Date.now()-day;
   return json({...indoor.live,storageOK:indoor.storageOK,rows:indoor.rows.filter(r=>r[0]>=cutoff)});
  }
- if(req.url==='/api/weather')return json({...weather,revision,canInstall,failedUpdate:process.env.FAILED_UPDATE,update:updates.notice});
+ if(req.url==='/api/weather')return json({...weather,revision,canInstall,failedUpdate:process.env.FAILED_UPDATE,update:updates.notice,updateInfo:updates.info});
  const chart=req.url.match(/^\/api\/history\/(indoor-)?(temperature|humidity|pressure)$/);
  if(chart){
   const source=chart[1]?indoor:outdoor;

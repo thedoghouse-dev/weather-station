@@ -20,7 +20,9 @@ async function available(installed,request){
   if(installed===target)return null;
   const result=await (await github(request,api+'/compare/'+installed+'...'+target+'?per_page=1')).json();
   if(result.base_commit?.sha!==installed||!Number.isSafeInteger(result.ahead_by))throw Error('Invalid comparison');
-  return result.status==='ahead'&&result.ahead_by>0?{installed,target,ahead:result.ahead_by}:null;
+  if(result.status==='identical')return null;
+  if(result.status!=='ahead'||result.ahead_by<=0)return false;
+  return {installed,target,ahead:result.ahead_by};
 }
 
 export function installedRevision(){
@@ -39,22 +41,36 @@ export function installedRevision(){
 
 export function updateChecker(installed,request=fetch){
   let notice=null,busy=false;
-  async function check(){
-    if(!sha.test(installed))return;
+  let pending,lastChecked=0,lastAttempt=0,status=sha.test(installed)?'checking':'unknown';
+  async function run(){
     try{
-      notice=await available(installed,request);
-    }catch{/* Keep the last verified result while offline. */}
+      const result=await available(installed,request);
+      notice=result||null;
+      status=result===false?'different':notice?'available':'current';
+      lastChecked=Date.now();
+    }catch{status='offline'} // Keep the last verified notice while offline.
+  }
+  function check(manual=false){
+    if(pending)return pending;
+    if(!sha.test(installed)||busy)return;
+    const now=Date.now();
+    if(manual&&now-lastAttempt<10000)return;
+    if(manual)lastAttempt=now;
+    pending=run().finally(()=>{pending=null});
+    return pending;
   }
   async function prepare(target,root){
     if(busy||!notice||notice.target!==target)return null;
     busy=true;
     try{
-      notice=await available(installed,request);
+      if(pending)await pending;
+      await run();
+      if(status==='offline')throw Error('Cannot verify revision');
       if(notice?.target!==target){busy=false;return null}
       return await stage(target,root,request);
     }catch(error){busy=false;throw error}
   }
-  return {check,prepare,get notice(){return notice}};
+  return {check,prepare,get notice(){return notice},get info(){return {status,lastChecked}}};
 }
 
 // Only application files can change. The launcher, deployment and logs stay separate.

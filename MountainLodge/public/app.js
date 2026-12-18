@@ -639,7 +639,7 @@ function draw(){
   const t=start+(end-start)*i/ticks;
   label(xPos(t),h-size*.32,i===ticks?'Now':multi?dayStamp.format(t):time.format(t),i===0?'start':i===ticks?'end':'middle');
  }
- const trace=(series,color)=>addTrace(parts,series,color,w,xPos,y,!comparing&&!differenceMode?bottom:null);
+ const trace=(series,color)=>addTrace(parts,series,color,w,xPos,y,{bottom:!comparing&&!differenceMode?bottom:null});
  if(differenceMode&&base<=0&&base+4*step>=0)parts.push('<path stroke="#fff1cd" stroke-dasharray="5 5" d="M'+left+' '+y(0)+'H'+right+'"/>');
  trace(comparing?comparison[0]:points,differenceMode?'#8de2cd':'#f1bc6c');
  if(comparing)trace(comparison[1],'#77d6ff');
@@ -650,18 +650,39 @@ function draw(){
  }
  svg.innerHTML=parts.join('');
 }
-function addTrace(parts,series,color,w,xPos,y,bottom=null){
+// Lightly smooth the overview only. Taper the window at gaps and on
+// both sides of 32°F so crossing times and the latest sample stay exact.
+function smoothTemperature(group){
+ const side=value=>Math.sign(value-32);
+ return group.map(([t,value],i)=>{
+  let total=value*6,weight=6;
+  for(let distance=1;distance<=5;distance++){
+   const left=group[i-distance],right=group[i+distance];
+   if(!left||!right||side(left[1])!==side(value)||side(right[1])!==side(value))break;
+   const pairWeight=6-distance;
+   total+=(left[1]+right[1])*pairWeight;
+   weight+=2*pairWeight;
+  }
+  return [t,weight===6?value:total/weight];
+ });
+}
+function addTrace(parts,series,color,w,xPos,y,{bottom=null,overview=false}={}){
  const groups=[];
  for(const p of series){
   if(!groups.length||p[0]-groups.at(-1).at(-1)[0]>180000)groups.push([]);
   groups.at(-1).push(p);
  }
  for(const group of groups){
-  const path='M'+visibleTrace(group,w,xPos).map(([t,v])=>xPos(t).toFixed(2)+' '+y(v).toFixed(2)).join('L');
+  const samples=overview?smoothTemperature(group):visibleTrace(group,w,xPos);
+  const path='M'+samples.map(([t,v])=>xPos(t).toFixed(2)+' '+y(v).toFixed(2)).join('L');
   if(bottom!==null)parts.push('<path fill="url(#fade)" d="'+path+'V'+bottom+'H'+xPos(group[0][0])+'Z"/>');
-  parts.push('<path fill="none" stroke="'+color+'" stroke-width="'+Math.max(2,w/680)+'" d="'+path+'"/>');
+  const width=overview?Math.max(2,w/500):Math.max(2,w/680);
+  parts.push('<path fill="none" stroke="'+color+'" stroke-width="'+width+'" d="'+path+'"/>');
   const [t,v]=group.at(-1);
-  parts.push('<circle cx="'+xPos(t)+'" cy="'+y(v)+'" r="'+(group===groups.at(-1)?4:2)+'" fill="'+color+'"/>');
+  const latest=group===groups.at(-1);
+  if(overview&&!latest&&group.length>1)continue;
+  const ring=overview?' stroke="#06221b" stroke-width="1.5"':'';
+  parts.push('<circle cx="'+xPos(t)+'" cy="'+y(v)+'" r="'+(latest?4:2)+'" fill="'+color+'"'+ring+'/>');
  }
 }
 function nearest(points,x){
@@ -931,8 +952,8 @@ function drawTemperatureTrend(now){
   const t=start+i*dayMs/ticks;
   label(x(t),h-size*.45,i===ticks?'Now':time.format(t),i===0?'start':i===ticks?'end':'middle');
  }
- addTrace(parts,series[0],'#f1bc6c',w,x,y);
- addTrace(parts,series[1],'#77d6ff',w,x,y);
+ addTrace(parts,series[0],'#f1bc6c',w,x,y,{overview:true});
+ addTrace(parts,series[1],'#77d6ff',w,x,y,{overview:true});
  trendSvg.innerHTML=parts.join('');
 }
 new ResizeObserver(()=>drawTemperatureTrend(Date.now())).observe(trendSvg);

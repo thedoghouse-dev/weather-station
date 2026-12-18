@@ -1,5 +1,7 @@
 # Weather Station
 
+For the changelog, tap the dashboard version or update button and expand **Changelog**. The notes are stored in [the dashboard HTML](../MountainLodge/public/index.html) so they work offline. Add the newest release at the top of the list before pushing to main.
+
 Two ESP32 stations measure indoor and outdoor temperature, humidity and pressure. A Node.js server polls them over local Wi-Fi every 15 seconds, records readings about once a minute and keeps 30 days of history. The dashboard includes Mountain Lodge and Vintage Instrument themes, indoor and outdoor comparisons, and freeze tracking.
 
 ## Set up the sensors

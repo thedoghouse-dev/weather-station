@@ -808,7 +808,8 @@ async function pollIndoor(){
  }catch{/* Clear all indoor readings while the station is unreachable. */}
  $('#roomTemp').textContent=data?data.f.toFixed(1)+'°F':'—';
  $('#roomHumidity').textContent=data?data.rh.toFixed(1)+'%':'—';
- $('#roomPressure').textContent=data?data.hpa.toFixed(1)+' hPa':'—';
+ $('#roomPressureValue').textContent=data?data.hpa.toFixed(1):'—';
+ $('#roomPressure .unit').hidden=!data;
  $('#roomStatus').textContent=data?'Live':'Offline';
  $('#indoor').classList.toggle('connected',!!data);
  indoorLiveTime=data?.time||0;

@@ -33,7 +33,7 @@
  <div class="roomName"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9"/></svg>Indoor <span id="roomStatus" role="status">Connecting</span></div>
  <div class="roomTemperature"><b id="roomTemp">—</b></div>
  <div>Humidity <b id="roomHumidity">—</b></div>
- <div>Pressure <b id="roomPressure">—</b></div>
+ <div>Pressure <b id="roomPressure"><span id="roomPressureValue">—</span><span class="unit" hidden> hPa</span></b></div>
 </section>
 <section id="differences" aria-label="Current indoor differences from outdoors">
  <span class="label">Indoor vs outdoor</span>
@@ -95,6 +95,19 @@
  <div class="versionRow">Installed version <code id="installedVersion"></code></div>
  <p id="versionInfo" role="status"></p>
  <p id="lastChecked"></p>
+ <details>
+  <summary>Changelog</summary>
+  <ol>
+   <li><b>1.0.7</b> Enlarged indoor humidity and pressure in both detailed themes. Added this changelog.</li>
+   <li><b>1.0.6</b> Enlarged the indoor temperature in both detailed themes.</li>
+   <li><b>1.0.5</b> Enlarged the date and time in the detailed and simple layouts.</li>
+   <li><b>1.0.4</b> Matched the date’s font and size to the clock.</li>
+   <li><b>1.0.3</b> Moved the date to the upper left and the clock to the upper right.</li>
+   <li><b>1.0.2</b> Removed the location name and mountain logo. Added a compact version button.</li>
+   <li><b>1.0.1</b> Marked the longest freeze in the selected history range.</li>
+   <li><b>1.0.0</b> Introduced numbered releases and displayed the installed version on the dashboard.</li>
+  </ol>
+ </details>
  <div id="updateDetails" hidden>
   <p>Only the dashboard software will change. Your readings and sensor firmware stay in place.</p>
   <a target="_blank" rel="noopener noreferrer">View changes on GitHub ↗</a>

@@ -267,7 +267,8 @@ button.direction[data-state=unavailable]{min-width:28px}
  box-shadow:0 .45em 1.7em #00181466;color:#d5e5db;font:clamp(12px,min(1.36vw,2.1vh),32px) 'Segoe UI',sans-serif}
 #indoor>div{display:grid;gap:.16em;text-align:center;font-size:.91em}
 #indoor>div:last-child{border-left:1px solid var(--line)}
-#indoor>div>b{font:1.85em/1.15 Georgia,serif;color:var(--ivory);white-space:nowrap;font-variant-numeric:lining-nums}
+#indoor>div>b{font:2.3em/1 Georgia,serif;color:var(--ivory);white-space:nowrap;font-variant-numeric:lining-nums}
+#roomPressure .unit{font-size:.68em}
 #indoor .roomName{display:flex;align-items:center;grid-column:1/-1;color:var(--gold);font-weight:600;letter-spacing:.14em;text-transform:uppercase;gap:.55em}
 .roomName svg{width:1.45em;height:1.45em}
 #roomStatus{margin-left:auto;color:#ffc57c;text-transform:none;letter-spacing:0;font-weight:400}
@@ -351,6 +352,10 @@ header .updateBadge,#simple .simpleBottom .updateBadge{
 #updateInfo .logTop{padding:0}
 #updateInfo h2{font:1.4em Georgia,serif}
 #updateInfo a{color:var(--gold)}
+#updateInfo summary{color:var(--gold);cursor:pointer;padding:.55em 0}
+#updateInfo ol{list-style:none;margin:0;padding:0}
+#updateInfo li{padding:.6em 0;border-top:1px solid var(--line)}
+#updateInfo li b{color:var(--gold);margin-right:.5em}
 header .stationInfo,#simple .simpleBottom .stationInfo{justify-self:center;border:1px solid var(--line);border-radius:.4em;padding:.45em .8em;min-height:36px;font:500 clamp(13px,1.15vw,22px) 'Segoe UI',sans-serif;color:var(--gold);white-space:nowrap}
 .stationInfo::after{content:'ⓘ';margin-left:.45em}
 .versionRow{display:flex;align-items:center;justify-content:space-between;gap:.4em;padding:.85em 0;margin-top:.8em;border-block:1px solid var(--line)}

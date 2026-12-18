@@ -465,7 +465,9 @@ function updateSky(now){
  document.body.classList.toggle('day',day);
  $('#sunrise').textContent=timed?time.format(rise):'—';
  $('#sunset').textContent=timed?time.format(set):'—';
- $('#phaseName').textContent=phase.name+(location?'':' · Set location');
+ const evening=timed?set:now+((18-hour)*60-new Date(now).getUTCMinutes())*60000;
+ const caption=day?'Tonight’s moon: '+lunarPhase(evening).name.toLowerCase():phase.name;
+ $('#phaseName').textContent=caption+(location?'':' · Set location');
  const moon=moonShape(phase.angle);
  for(const [i,icon] of document.querySelectorAll('.skyIcon').entries()){
   icon.innerHTML=day?'<defs><linearGradient id="sunlight'+i+'" x2="1" y2="1"><stop stop-color="#fff2c2"/><stop offset=".55" stop-color="#ffba52"/><stop offset="1" stop-color="#fff3b4"/></linearGradient></defs><circle cx="32" cy="32" r="23" fill="url(#sunlight'+i+')"/>':moon;

@@ -52,8 +52,12 @@ h2{font-weight:400;margin:0}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 button:hover{background:#ffffff12}
 .hero{background:linear-gradient(90deg,#031c19f5 0%,#03201dd9 20%,transparent 54%),linear-gradient(0deg,#061f1b88,transparent 20%),url(range.png) center 48%/100% 100%;position:relative;display:flex;align-items:center;padding:0 5%}
-.sky{position:absolute;width:4%;top:9%;left:74%;filter:drop-shadow(0 0 15px #ffbe5966);stroke:none;fill:#ffe6a6}
-#sun,.day #moon{display:none}.day #sun{display:block;fill:#ffdb82}
+.sky{position:absolute;width:4%;min-width:42px;top:9%;left:74%;padding:0;z-index:1}
+.skyIcon,#moonDisc{display:block;width:100%;stroke:none;filter:drop-shadow(0 0 10px #a3ceff55)}
+.day .skyIcon{filter:drop-shadow(0 0 12px #ffbe5966)}
+body:not(.day,.vintage) .hero{background-color:#41618c;background-blend-mode:normal,normal,luminosity}
+body:not(.day,.vintage) .hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#051528ed,#04183266);pointer-events:none}
+.hero .reading{position:relative}
 .label{text-transform:uppercase;color:var(--gold);font-weight:600;letter-spacing:.15em;font-size:.83em;gap:.68em}
 .primary{font-size:clamp(98px,min(12.2vw,20vh),310px);margin:.07em 0 .1em -.04em;line-height:1;font-variant-numeric:lining-nums;letter-spacing:-.055em}
 sup{font-size:.4em;vertical-align:top;display:inline-block;margin:.23em 0 0 .09em;letter-spacing:-.02em}
@@ -413,9 +417,25 @@ main[hidden]{display:none}
 .panorama::before{content:"";position:absolute;inset:21% 11% 0;z-index:-1;
  background:url(range.png) center bottom/100% 100% no-repeat;
  filter:saturate(.8);mask-image:radial-gradient(ellipse 49% 85% at 50% 62%,#000 30%,transparent 80%)}
-.simpleSky{position:absolute;top:6%;left:46%;width:8%;fill:url(#moonlight);stroke:none;filter:drop-shadow(0 0 1em #f6ab464d)}
-.simpleSky circle,.day .simpleSky path{display:none}
-.day .simpleSky circle{display:block}
+.simpleSky{position:absolute;top:3%;left:34%;width:32%;display:grid;align-items:center;grid-template-columns:1fr 24% 1fr;
+ font:500 clamp(12px,1.4em,40px)/1.25 'Segoe UI',sans-serif;padding:0;border-radius:1em;text-shadow:0 1px 4px #001810}
+.simpleSky span{color:var(--brass)}
+.simpleSky b{display:block;color:var(--paper);font-weight:500;white-space:nowrap}
+.simpleSky small{position:static;grid-column:1/-1;font-size:.94em;letter-spacing:.04em;color:#e1e9d8}
+body:not(.day,.vintage) #simple{background:radial-gradient(ellipse at 50% 38%,#1a3758,#081829 60%,#030e1b)}
+body:not(.day) .panorama::before{filter:grayscale(1) sepia(.8) hue-rotate(165deg) saturate(1.9) brightness(.74)}
+body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-index:-2;
+ background:radial-gradient(circle at 14% 19%,#d8e9ff 0 1px,transparent 1.5px) 0 0/137px 103px,
+ radial-gradient(circle at 71% 45%,#c7e1ff 0 .7px,transparent 1.3px) 0 0/93px 77px;
+ mask-image:linear-gradient(#0007,transparent)}
+#skyInfo form{float:right}
+#moonDisc{width:8em;margin:auto}
+#phaseDetails{text-align:center;font-size:1.1em}
+#locationFields p{margin:0}
+#placeResults button{display:block;margin-top:.35em;width:100%}
+#locationFields a,#locationName,#manualPlace summary{color:var(--gold)}
+#manualPlace summary{cursor:pointer}
+#locationFields strong{font-size:1.2em;white-space:normal}
 .station{width:34%;text-shadow:0 .2em .9em #001710}
 .station>div:first-child{font-size:min(3.4em,var(--name-size,3.4em));color:var(--brass);text-transform:uppercase;letter-spacing:.15em}
 .degrees{font-size:12.5em;letter-spacing:-.055em;line-height:1.1;white-space:nowrap}
@@ -426,12 +446,12 @@ main[hidden]{display:none}
 .stationPressure{font-size:3.2em;padding:.08em .25em;text-shadow:inherit;color:#e1e9d8}
 .simpleFreezes svg{color:var(--brass);flex:none}
 .simpleFreezes b{color:#ffbd59}
-@media(max-aspect-ratio:1/1){
+@media(max-aspect-ratio:3/4){
  #simple{font-size:1vw;min-height:540px;grid-template-rows:11% 63% 26%}
  .simpleTop{font-size:5em}
- .panorama{align-items:flex-start;padding-top:6vh}
+ .panorama{display:grid;grid-template-columns:1fr 1fr;align-content:start;justify-items:center;padding-top:2svh;row-gap:2svh}
  .panorama::before{inset:42% -3% 0;background-size:cover;mask-image:radial-gradient(ellipse 75% 89% at 50% 64%,#000 30%,transparent 80%)}
- .station{width:46%}
+ .station{width:100%}
  .station>div:first-child{font-size:clamp(12px,calc(1.33 * var(--name-size,3.4em)),4.5em)}
  .degrees{font-size:15em}
  .degrees.wide{font-size:12em}
@@ -439,11 +459,16 @@ main[hidden]{display:none}
  .stationPressure{font-size:4.5em;min-height:40px}
 }
 @media(max-aspect-ratio:2/3){
- .simpleSky{width:12%;left:44%;top:3%}
- .panorama{padding-top:8vh}
  .panorama::before{inset:48% -3% 0}
 }
 .simpleTop{position:relative}
+@media(max-aspect-ratio:3/4){
+ .simpleSky{grid-area:2/1/3/3;position:static;width:78%;grid-template-columns:1fr 18% 1fr;font-size:clamp(13px,2.6vw,24px)}
+ .simpleSky .skyIcon{max-height:8svh}
+}
+@media(min-aspect-ratio:3/4) and (max-width:760px){
+ .simpleSky{font-size:11px}
+}
 #simpleDate,#simpleTime{font-size:1.18em}
 @media(max-width:480px){#simpleDate,#simpleTime{font-size:1.1em}}
 .simpleGauges,.vintage .panorama{display:none}

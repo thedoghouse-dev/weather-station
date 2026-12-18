@@ -34,8 +34,8 @@ test('shared device settings and independent history survive a restart',async t=
   url=String(line).trim().split(' ').at(-1);
  }
  const get=async path=>(await fetch(url+path)).json();
- const save=(version,devices,headers={'X-Station-Settings':'1'})=>fetch(url+'/api/devices',{
-  method:'POST',headers,body:JSON.stringify({version,devices})
+ const save=(version,devices,headers={'X-Station-Settings':'1'},location)=>fetch(url+'/api/devices',{
+  method:'POST',headers,body:JSON.stringify({version,devices,location})
  });
  await start();
  const {settings}=await get('/api/weather');
@@ -51,7 +51,9 @@ test('shared device settings and independent history survive a restart',async t=
  for(const name of [' porch ','   ','x'.repeat(21)]){
   assert.equal((await save(0,[...primary,{name,address:'10.0.0.33'}])).status,400);
  }
- const saved=await (await save(0,devices)).json();
+ const location={name:'Test town',latitude:40,longitude:-105};
+ assert.equal((await save(0,devices,undefined,{...location,latitude:91})).status,400);
+ const saved=await (await save(0,devices,undefined,location)).json();
  const third=saved.devices[2];
  assert.equal((await save(0,primary)).status,409);
  const path='/api/history/'+third.id+'/temperature';
@@ -62,10 +64,12 @@ test('shared device settings and independent history survive a restart',async t=
  await stop();
  await start();
  const current=(await get('/api/weather')).settings;
+ assert.deepEqual(current.location,location);
  assert.deepEqual(current.devices.map(d=>d.name),['Porch','Indoors','In the Sun']);
  assert.deepEqual((await get(path)).points,points);
  assert.equal(readFileSync(file('out.jsonl'),'utf8'),before);
- assert.equal((await save(2,primary)).status,200);
+ assert.equal((await save(2,primary,undefined,null)).status,200);
+ assert.equal((await get('/api/weather')).settings.location,null);
  assert.equal((await fetch(url+path)).status,404);
  assert.equal(JSON.parse(readFileSync(file(third.id+'-history.jsonl'),'utf8'))[1],33);
 });

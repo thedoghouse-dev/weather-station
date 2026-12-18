@@ -21,7 +21,7 @@
 </div>
 </header>
 <section class="hero">
-<svg class="sky" viewBox="0 0 64 64" aria-hidden="true"><path id="moon" d="M43 5A28 28 0 1 0 60 45A25 25 0 0 1 43 5"/><circle id="sun" cx="32" cy="32" r="24"/></svg>
+<button class="sky" aria-haspopup="dialog" aria-label="Sunrise, sunset and moon phase"><svg viewBox="0 0 64 64" aria-hidden="true" class="skyIcon"></svg></button>
 <div class="reading"><div id="outdoor"><div class="label">Outdoor temperature</div>
 <div class="primary"><span id="temp">—</span><sup>°F</sup></div></div>
 <div id="status"><span role="status">Connecting to station…</span><button id="trendPeriod" aria-haspopup="dialog">1h trends</button></div></div>
@@ -62,10 +62,12 @@
  <div class="simpleTop"><span id="simpleDate"></span>
   <span id="simpleTime"></span></div>
  <div class="panorama">
-  <svg class="simpleSky" viewBox="0 0 64 64" aria-hidden="true">
-   <defs><linearGradient id="moonlight" x2="1" y2="1"><stop stop-color="#fff2c2"/><stop offset=".55" stop-color="#ffba52"/><stop offset="1" stop-color="#fff3b4"/></linearGradient></defs>
-   <path d="M39 5A28 28 0 1 0 59 47A28 28 0 0 1 39 5"/><circle cx="32" cy="32" r="23"/>
-  </svg>
+  <button class="simpleSky" aria-haspopup="dialog">
+   <span>Sunrise<b id="sunrise"></b></span>
+   <svg class="skyIcon" viewBox="0 0 64 64" aria-hidden="true"></svg>
+   <span>Sunset<b id="sunset"></b></span>
+   <small id="phaseName"></small>
+  </button>
   <div class="station" id="simpleOutside">
    <div>Outdoor</div><div class="degrees"><span>—</span><sup>°F</sup></div><div class="rh">Connecting…</div>
    <button class="stationPressure">— hPa</button>
@@ -86,6 +88,14 @@
   <button aria-haspopup="dialog" aria-controls="freezes"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#crystal"/></svg><span>Longest Freeze<b id="simpleLongest">—</b></span></button>
  </div>
 </section>
+<dialog class="devicePanel" id="skyInfo" aria-labelledby="skyHeading">
+ <form method="dialog"><button>Close ×</button></form>
+ <h2 id="skyHeading">Sun &amp; Moon</h2>
+ <p id="solarDetails"></p>
+ <svg id="moonDisc" viewBox="0 0 64 64" aria-hidden="true"></svg>
+ <p id="phaseDetails"></p>
+ <button id="editLocation">Station location</button>
+</dialog>
 <dialog class="devicePanel" id="deviceSettings" aria-labelledby="settingsHeading">
  <form id="deviceForm">
   <h2 id="settingsHeading">Settings</h2>
@@ -93,6 +103,19 @@
   <div id="deviceFields"></div>
   <button type="button" id="addSensor">+ Add sensor</button>
   <p>Additional Wi-Fi sensors need a fixed local IP and a compatible /readings endpoint. Find their readings under ☰ → More sensors.</p>
+  <section id="locationFields">
+   <strong>Station location</strong>
+   <div id="locationName"></div>
+   <label>US ZIP, city and state, or full address<input id="place" maxlength="200" placeholder="ZIP or City, ST" autocomplete="off"></label>
+   <button id="findPlace" type="button">Find location</button>
+   <div id="placeResults" role="status"></div>
+   <p>Search sends only a ZIP or city and state to <a href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noreferrer">Open-Meteo / GeoNames</a>. The hub shares the selected town and coordinates. Times use Mountain Time.</p>
+   <details id="manualPlace"><summary>Enter coordinates manually</summary>
+    <label>Latitude<input type="number" id="latitude" min="-90" max="90" step="any"></label>
+    <label>Longitude (negative for west)<input type="number" id="longitude" min="-180" max="180" step="any"></label>
+   </details>
+   <button type="button" id="clearPlace">Clear location</button>
+  </section>
   <div role="alert" id="deviceError"></div>
   <footer><button type="button" id="cancelDevices">Cancel</button><button id="saveDevices">Save changes</button></footer>
  </form>
@@ -118,6 +141,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.15</b> Mountain Lodge now shows moon phases and moonlit scenery. Set your station location in Settings for local sunrise, sunset and automatic day and night changes. Tap the sun or moon for details.</li>
     <li><b>1.0.14</b> Simple Vintage now shows humidity and pressure inside each temperature gauge, with a smoothed 24-hour chart, dotted freezing line and compact freeze timers. Fixed the changelog order.</li>
     <li><b>1.0.13</b> Smoothed both lines on the 24-hour Simple Mountain Lodge chart. Tap the chart to see the original readings. Freeze crossings and gaps stay visible.</li>
     <li><b>1.0.12</b> Simple Mountain Lodge now shows pressure below each humidity reading and a 24-hour temperature chart for both sensors, with a dotted 32°F line and smaller freeze timers.</li>

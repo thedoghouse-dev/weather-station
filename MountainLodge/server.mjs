@@ -49,6 +49,24 @@ function validate(devices,loading=false){
   return {id,name,address};
  });
 }
+function stationLocation(value){
+ if(value==null)return null;
+ const {latitude,longitude}=value;
+ if(!Number.isFinite(latitude)||Math.abs(latitude)>90||!Number.isFinite(longitude)||Math.abs(longitude)>180)
+  throw Error('Enter a valid latitude and longitude.');
+ const name=typeof value.name==='string'?value.name.trim().slice(0,120):'';
+ return {latitude,longitude,name};
+}
+async function findLocations(query){
+ if(!/^\d{5}$|^[\p{L} .’'-]+, [\p{L} .'-]+$/u.test(query)||query.length>100)return [];
+ const url=new URL('https://geocoding-api.open-meteo.com/v1/search');
+ url.search=new URLSearchParams({name:query,countryCode:'US',count:8});
+ const response=await fetch(url.href,{signal:AbortSignal.timeout(7000),redirect:'error'});
+ if(!response.ok)throw Error('Lookup unavailable');
+ const {results=[]}=await response.json();
+ return results.filter(r=>r.admin1&&r.country_code==='US'&&(!/^\d/.test(query)||r.postcodes?.includes(query)))
+  .map(r=>stationLocation({name:r.name+', '+r.admin1,latitude:r.latitude,longitude:r.longitude}));
+}
 function configure(next){
  const updated=new Map();
  for(const {id,address} of next.devices.slice(2)){
@@ -69,7 +87,7 @@ function activate(next,updated){
 try{
  const saved=JSON.parse(readFileSync(configPath,'utf8'));
  if(!Number.isSafeInteger(saved.version)||saved.version<0)throw Error('Invalid settings version');
- const next={version:saved.version,devices:validate(saved.devices,true)};
+ const next={version:saved.version,devices:validate(saved.devices,true),location:stationLocation(saved.location)};
  activate(next,configure(next));
 }catch(e){
  if(e.code!=='ENOENT'){configError=true;console.warn('Check devices.json and sensor logs',e.message)}
@@ -93,7 +111,8 @@ async function saveDevices(req,send){
   }
   const input=JSON.parse(body);
   if(input.version!==config.version)return send(409,'text/plain','Settings changed. Reopen Settings and try again.');
-  next={version:config.version+1,devices:validate(input.devices)};
+  next={version:config.version+1,devices:validate(input.devices),
+   location:input.location===undefined?config.location:stationLocation(input.location)};
  }catch(e){return send(400,'text/plain',e.message)}
  try{
   const updated=configure(next);
@@ -144,6 +163,11 @@ const server=createServer(async (req,res)=>{
  }
  if(req.method!=='GET')return send(403,'text/plain','Forbidden');
  const json=data=>send(200,'application/json',JSON.stringify(data));
+ if(req.url.startsWith('/api/locations?')){
+  const query=new URLSearchParams(req.url.split('?')[1]).get('q')||'';
+  try{return json(await findLocations(query))}
+  catch{return send(502,'text/plain','Location search unavailable. Try again or enter coordinates.')}
+ }
  if(req.url==='/api/updates/check'){
   await updates.check(true);
   return json({revision,update:updates.notice,updateInfo:updates.info});

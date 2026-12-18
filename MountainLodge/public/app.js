@@ -11,8 +11,7 @@ function clock(){
  if(summaryDay!==ordinal(now))updateToday(now);
  $('#clock').textContent=time.format(now);
  $('#date').textContent=date.format(now);
- const h=Number(fmt({hour:'numeric',hourCycle:'h23'}).format(now));
- document.body.classList.toggle('day',h>=7&&h<18);
+ updateSky(now);
  const t=weather?.values?.temperature?.time;
  const live=t&&!failed&&!weather.problem&&now-t<180000&&now-t>=-60000;
  updateTrends(now,live);
@@ -408,6 +407,82 @@ function ordinal(t){
  const [m,d,y]=denverDate.format(t).split('/').map(Number);
  return Date.UTC(y,m-1,d)/dayMs;
 }
+// Approximate solar coordinates (USNO) and the standard -0.833° horizon (NOAA).
+// https://aa.usno.navy.mil/faq/sun_approx
+// https://gml.noaa.gov/grad/solcalc/solareqns.PDF
+const rad=Math.PI/180,sinDeg=x=>Math.sin(x*rad),cosDeg=x=>Math.cos(x*rad);
+const j2000=Date.UTC(2000,0,1,12);
+function solarPosition(t){
+ const d=(t-j2000)/dayMs,g=357.529+.98560028*d,L=280.459+.98564736*d;
+ const longitude=L+1.915*sinDeg(g)+.020*sinDeg(2*g),tilt=23.439-.00000036*d;
+ const ra=Math.atan2(cosDeg(tilt)*sinDeg(longitude),cosDeg(longitude))/rad;
+ const equation=4*((L-ra+180)%360-180);
+ return {longitude,g,equation,declination:Math.asin(sinDeg(tilt)*sinDeg(longitude))/rad};
+}
+function sunTimes(day,{latitude,longitude}){
+ const midnight=day*dayMs;
+ function event(direction){
+  let t=midnight+(720-4*longitude)*60000;
+  for(let i=0;i<3;i++){
+   const {equation,declination}=solarPosition(t);
+   const cosine=(sinDeg(-.833)-sinDeg(latitude)*sinDeg(declination))/(cosDeg(latitude)*cosDeg(declination));
+   if(Math.abs(cosine)>1)return cosine<0?'Polar day':'Polar night';
+   t=midnight+(720-4*longitude-equation+direction*4*Math.acos(cosine)/rad)*60000;
+  }
+  return Math.round(t/60000)*60000;
+ }
+ return {rise:event(-1),set:event(1)};
+}
+// Lunar longitude with the largest perturbations, following
+// https://www.stjarnhimlen.se/comp/ppcomp.html (sections 8 and 9).
+function lunarPhase(t){
+ const d=(t-j2000)/dayMs,{longitude,g}=solarPosition(t);
+ const L=218.316+13.176396*d,M=134.963+13.064993*d,D=297.850+12.190749*d,F=93.272+13.229350*d;
+ const moon=L+6.289*sinDeg(M)+1.274*sinDeg(2*D-M)+.658*sinDeg(2*D)+.214*sinDeg(2*M)
+  -.186*sinDeg(g)-.114*sinDeg(2*F)+.059*sinDeg(2*D-2*M)+.057*sinDeg(2*D-M-g);
+ const angle=((moon-longitude)%360+360)%360;
+ const names=['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'];
+ const quarter=Math.round(angle/90);
+ const index=Math.abs(angle-quarter*90)<6?quarter*2%8:Math.floor(angle/90)*2+1;
+ return {angle,name:names[index],percent:Math.round(50*(1-cosDeg(angle)))};
+}
+function moonShape(angle){
+ const c=cosDeg(angle),width=Math.abs(24*c),right=angle<180;
+ const sweep=right?1:0,inner=c>0?1-sweep:sweep;
+ return '<circle cx="32" cy="32" r="24" fill="#23364e" stroke="#8eabc5" stroke-width=".6"/>'+
+  '<path fill="#fff4d9" d="M32 8 A24 24 0 0 '+sweep+' 32 56 A'+width+' 24 0 0 '+inner+' 32 8Z"/>';
+}
+let skyKey='';
+function updateSky(now){
+ const key=Math.floor(now/60000)+'/'+settings?.version;
+ if(key===skyKey)return;
+ skyKey=key;
+ const location=settings?.location,phase=lunarPhase(now);
+ const {rise,set}=location?sunTimes(ordinal(now),location):{};
+ const hour=Number(fmt({hour:'numeric',hourCycle:'h23'}).format(now));
+ const timed=Number.isFinite(rise)&&Number.isFinite(set);
+ const day=timed?now>=rise&&now<set:location?rise==='Polar day':hour>=7&&hour<18;
+ document.body.classList.toggle('day',day);
+ $('#sunrise').textContent=timed?time.format(rise):'—';
+ $('#sunset').textContent=timed?time.format(set):'—';
+ $('#phaseName').textContent=phase.name+(location?'':' · Set location');
+ const moon=moonShape(phase.angle);
+ for(const [i,icon] of document.querySelectorAll('.skyIcon').entries()){
+  icon.innerHTML=day?'<defs><linearGradient id="sunlight'+i+'" x2="1" y2="1"><stop stop-color="#fff2c2"/><stop offset=".55" stop-color="#ffba52"/><stop offset="1" stop-color="#fff3b4"/></linearGradient></defs><circle cx="32" cy="32" r="23" fill="url(#sunlight'+i+')"/>':moon;
+ }
+ $('#moonDisc').innerHTML=moon;
+ $('#phaseDetails').textContent=phase.name+' · '+phase.percent+'% illuminated';
+ $('#solarDetails').textContent=location?(location.name||'Station')+' · '+(timed?
+  'Sunrise '+time.format(rise)+' · Sunset '+time.format(set)+' MT':rise):
+  'Set a station location for sunrise and sunset. The current day schedule is 7 AM to 6 PM Mountain Time.';
+ $('#editLocation').disabled=!settings;
+}
+for(const button of document.querySelectorAll('.sky,.simpleSky'))button.onclick=()=>showTimedHistory($('#skyInfo'));
+$('#editLocation').onclick=()=>{
+ $('#skyInfo').close();
+ $('#settings').click();
+ $('#place').focus();
+};
 function dailyExtremes(series,end,days){
  const today=ordinal(end),first=today-days+1;
  const result=Array.from({length:days},(_,i)=>({day:first+i}));
@@ -1162,8 +1237,58 @@ function deviceRow({id='',name='',address=''}){
  deviceFields.append(row);
  return row;
 }
+const placeInput=$('#place'),placeResults=$('#placeResults');
+let placeName='',searchId=0;
+function selectPlace(place){
+ searchId++;
+ placeInput.value='';
+ placeResults.replaceChildren();
+ placeName=place?.name||'';
+ $('#latitude').value=place?.latitude??'';
+ $('#longitude').value=place?.longitude??'';
+ $('#locationName').textContent=place?placeName||'Custom coordinates':'No location · Daylight from 7 AM to 6 PM';
+ $('#clearPlace').hidden=!place;
+}
+function locationQuery(text){
+ const cleaned=text.trim().replace(/,?\s+(USA|United States)$/i,'').trim();
+ const zip=cleaned.match(/\b(\d{5})(?:-\d{4})?$/);
+ if(zip)return zip[1];
+ const parts=cleaned.split(',').map(s=>s.trim());
+ const area=parts.at(-1).match(/^(.+)\s+([a-z]{2})$/i);
+ const [city,state]=area?area.slice(1):parts.slice(-2);
+ if(!city||!state||!/^[\p{L} .’'-]+$/u.test(city)||!/^[a-z .'-]+$/i.test(state))return '';
+ return city.trim()+', '+state;
+}
+placeInput.oninput=()=>{searchId++;placeResults.replaceChildren()};
+placeInput.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#findPlace').click()}};
+$('#findPlace').onclick=async()=>{
+ const query=locationQuery(placeInput.value),id=++searchId;
+ if(!query){placeResults.textContent='Enter a ZIP, City, ST or an address ending in a ZIP.';return}
+ placeInput.value=query;
+ placeResults.textContent='Looking up location…';
+ try{
+  const response=await fetch('/api/locations?q='+encodeURIComponent(query),{signal:AbortSignal.timeout(9000)});
+  if(!response.ok)throw Error();
+  const matches=await response.json();
+  if(id!==searchId)return;
+  placeResults.textContent=matches.length?'Select your town, then save changes.':'No match. Try a ZIP or enter coordinates.';
+  for(const place of matches){
+   const option=document.createElement('button');
+   option.type='button';
+   option.textContent=place.name;
+   option.onclick=()=>selectPlace(place);
+   placeResults.append(option);
+  }
+ }catch{if(id===searchId)placeResults.textContent='Search unavailable. Try again or enter coordinates.'}
+};
+$('#clearPlace').onclick=()=>selectPlace(null);
+for(const input of [$('#latitude'),$('#longitude')])input.oninput=()=>{
+ placeName='';$('#locationName').textContent='Custom coordinates';$('#clearPlace').hidden=false;
+};
 $('#settings').onclick=()=>{
  dismissMenu();
+ selectPlace(settings.location);
+ $('#manualPlace').open=false;
  editingVersion=settings.version;
  deviceFields.replaceChildren();
  settings.devices.forEach(deviceRow);
@@ -1175,6 +1300,13 @@ $('#cancelDevices').onclick=()=>deviceDialog.close();
 $('#addSensor').onclick=()=>deviceRow({}).querySelector('input').focus();
 $('#deviceForm').onsubmit=async event=>{
  event.preventDefault();
+ if(placeInput.value.trim()){
+  $('#deviceError').textContent='Find and select the town or clear the search field before saving.';
+  placeInput.focus();return;
+ }
+ const lat=$('#latitude').value,lon=$('#longitude').value;
+ if(!!lat!==!!lon){$('#deviceError').textContent='Enter both coordinates or clear the location.';return}
+ const location=lat?{latitude:Number(lat),longitude:Number(lon),name:placeName}:null;
  const devices=Array.from(deviceFields.children,row=>({
   id:row.dataset.id,name:row.querySelector('[name=name]').value.trim(),
   address:row.querySelector('[name=address]')?.value.trim()
@@ -1183,7 +1315,7 @@ $('#deviceForm').onsubmit=async event=>{
  $('#deviceError').textContent='';
  try{
   const response=await fetch('/api/devices',{method:'POST',headers:{'Content-Type':'application/json','X-Station-Settings':'1'},
-   body:JSON.stringify({version:editingVersion,devices}),signal:AbortSignal.timeout(8000)});
+   body:JSON.stringify({version:editingVersion,devices,location}),signal:AbortSignal.timeout(8000)});
   if(!response.ok){
    $('#deviceError').textContent=await response.text();
    if(response.status===409)applyDevices((await (await fetch('/api/weather')).json()).settings);

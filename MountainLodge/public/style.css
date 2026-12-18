@@ -2,14 +2,14 @@
 :root{color-scheme:dark;--gold:#edbc71;--line:#ab915658;--ivory:#fff1cd;--pine:#061f1b}
 body{margin:0;background:var(--pine);color:var(--ivory);font-family:Georgia,serif}
 main{width:100%;height:100svh;min-height:560px;display:grid;grid-template-rows:9% 39% 17% 6% 29%;font-size:clamp(14px,min(1.4vw,2.2vh),32px)}
-header,.tools,.label,.clock,nav{display:flex;align-items:center}
+header,.tools,.label,nav{display:flex;align-items:center}
 header{padding:0 4%;gap:1em;border-bottom:1px solid var(--line);background:#051b18}
 svg{stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;fill:none;stroke-width:1.6}
 h2{font-weight:400;margin:0}
-.clock{margin-left:auto;gap:1.5em}
+.themes{margin-inline:auto;flex-shrink:0}
 #date,.label,nav,#status,small,#extremes,output,#empty{font-family:'Segoe UI',Arial,sans-serif}
 #date{color:#d6d6bb;font-size:.92em}
-#clock{font-size:1.36em;font-weight:400;font-variant-numeric:tabular-nums}
+#clock{font-size:1.36em;font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 button:hover{background:#ffffff12}
 #full{display:grid;place-items:center;width:2.5em;height:2.5em;color:var(--gold)}
@@ -97,7 +97,7 @@ output{position:absolute;top:0;background:#143e34;color:var(--ivory);border:1px 
 #empty{text-align:center;color:#caceb4;margin-top:4%}
 @media(max-aspect-ratio:11/10),(max-width:710px){
 main{min-height:760px;grid-template-rows:8% 30% 29% 33%}
-header{gap:.5em}#date{display:none}#clock{font-size:1.12em}
+header{gap:.5em}#clock{font-size:1.12em}
 .hero{background-size:100% 100%,100% 100%,cover;background-position:60% center}
 .reading{text-shadow:0 1px 5px #001b15,0 1px 15px black}.primary{font-size:19vw}
 .hero{background-position:center,center,40% center;background-size:145% 100%,100% 100%,cover}
@@ -177,14 +177,14 @@ output:has(.insideLine){width:max-content;max-width:100%;white-space:normal;line
 @media(max-width:480px){.tools:has(nav) #extremes{font-size:.72em}.tools h2{font-size:1.09em}}
 @media(hover:hover){[data-chart]:hover{filter:brightness(1.12)}}
 @media(prefers-reduced-motion:reduce){.hand{transition:none}}
-@media(max-width:980px){#date{display:none}.vintage .metrics>div{gap:.6em}.vintage .metrics .label{font-size:1em}}
+@media(max-width:980px){header{gap:.5em;padding-inline:2%}.vintage .metrics>div{gap:.6em}.vintage .metrics .label{font-size:1em}}
 @media(max-aspect-ratio:13/10){
  .dial{height:auto;width:28vw}#barometer{height:auto;width:32vw}
 }
 @media(max-width:710px),(max-aspect-ratio:11/10){
  main{grid-template-rows:13% 27% 28% 32%;min-height:800px}
- header{display:grid;grid-template-columns:1fr auto auto;grid-template-rows:1fr 1fr;gap:0 .45em}
- .clock{margin-left:0}
+ header{display:grid;grid-template-columns:1fr auto auto auto;grid-template-rows:1fr 1fr;gap:0 .45em}
+ header .updateBadge{max-width:7em}
  .themes{grid-row:2;grid-column:1/-1;margin:auto;width:min(100%,420px)}
  .themes button{flex:1;padding:.5em}
  .vintage main{grid-template-rows:12% 42% 4% 14% 28%;min-height:920px}

@@ -737,6 +737,7 @@ function renderFreezes(){
  const list=$('#events'),empty=$('#none');
  const now=Date.now(),cutoff=now-freezeDays*86400000;
  const rows=(weather?.log?.events||[]).filter(e=>e.end>=cutoff);
+ const longest=rows.reduce((max,event)=>Math.max(max,event.minutes),0);
  const coverage=weather?.log?.coverage[freezeDays];
  const notices=[];
  document.querySelectorAll('[data-days]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.days)===freezeDays));
@@ -760,7 +761,8 @@ function renderFreezes(){
   const startMinute=Math.floor(e.start/60000)*60000;
   cell(tr,time.format(startMinute),(e.partial?'First seen · ':'')+dayStamp.format(startMinute));
   cell(tr,active?'Still freezing':time.format(e.end),active?'As of '+time.format(e.last):gap?'Last seen':dayStamp.format(e.end));
-  cell(tr,Math.floor(e.minutes/60)+'h '+String(e.minutes%60).padStart(2,'0')+'m'+(gap||e.partial?'+':''));
+  cell(tr,Math.floor(e.minutes/60)+'h '+String(e.minutes%60).padStart(2,'0')+'m'+(gap||e.partial?'+':''),
+    longest>0&&e.minutes===longest?'❄︎ Longest':'');
   cell(tr,e.low.toFixed(1)+'°F');
  }
  empty.hidden=rows.length>0;

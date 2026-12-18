@@ -19,6 +19,7 @@ secrets/
 data/
 backups/
 *.jsonl*
+MountainLodge/devices.json
 *.bak
 *.tmp
 MountainLodge/local-migration/

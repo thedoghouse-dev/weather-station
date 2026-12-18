@@ -14,6 +14,8 @@
 </div>
 <button id="showSimple" aria-controls="simple">Simple view</button>
 <button id="full">Full screen</button>
+<button id="sensors" aria-haspopup="dialog" hidden>More sensors</button>
+<button id="settings" aria-haspopup="dialog" disabled>Settings</button>
 <button id="about" aria-haspopup="dialog">About <span>Updates</span></button>
 </div>
 </div>
@@ -34,7 +36,7 @@
 <div><span class="label"><svg viewBox="0 0 32 32"><circle cx="16" cy="18" r="12"/><path d="M13 2h6m-3 0v4m0 5v7l5 3M25 9l2-2"/></svg>Longest freeze</span><strong id="longest">—</strong><small>Since noon MT</small></div>
 </section>
 <section id="indoor" aria-label="Indoor readings">
- <div class="roomName"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9"/></svg>Indoor <span id="roomStatus" role="status">Connecting</span></div>
+ <div class="roomName"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9"/></svg><span id="roomName">Indoor</span> <span id="roomStatus" role="status">Connecting</span></div>
  <div class="roomTemperature"><b id="roomTemp">—</b></div>
  <div>Humidity <b id="roomHumidity">—</b></div>
  <div>Pressure <b id="roomPressure"><span id="roomPressureValue">—</span><span class="unit" hidden> hPa</span></b></div>
@@ -85,6 +87,23 @@
   <button aria-haspopup="dialog" aria-controls="freezes"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#crystal"/></svg><span>Longest Freeze<b id="simpleLongest">—</b></span></button>
  </div>
 </section>
+<dialog class="devicePanel" id="deviceSettings" aria-labelledby="settingsHeading">
+ <form id="deviceForm">
+  <h2 id="settingsHeading">Settings</h2>
+  <p>Device names appear on every screen connected to this hub. Renaming keeps each sensor’s history.</p>
+  <div id="deviceFields"></div>
+  <button type="button" id="addSensor">+ Add sensor</button>
+  <p>Additional Wi-Fi sensors need a fixed local IP and a compatible /readings endpoint. Find their readings under ☰ → More sensors.</p>
+  <div role="alert" id="deviceError"></div>
+  <footer><button type="button" id="cancelDevices">Cancel</button><button id="saveDevices">Save changes</button></footer>
+ </form>
+</dialog>
+<dialog class="devicePanel" id="sensorList" aria-labelledby="sensorHeading">
+ <form method="dialog"><button>Close ×</button></form>
+ <h2 id="sensorHeading">More sensors</h2>
+ <p>Tap a measurement for its history.</p>
+ <div id="sensorReadings"></div>
+</dialog>
 <dialog id="updateInfo" aria-labelledby="updateTitle">
  <div class="logTop"><h2 id="updateTitle">Update available</h2>
   <form method="dialog"><button autofocus>Close ×</button></form>
@@ -101,6 +120,7 @@
   <summary>Changelog</summary>
   <ol>
    <li><b>1.0.10</b> Updated the setup guides and project handoff. No changes to sensor or dashboard behavior.</li>
+    <li><b>1.0.11</b> Rename devices in Settings without losing history. Add compatible Wi-Fi sensors and view their readings and graphs under More sensors.</li>
    <li><b>1.0.9</b> Moved the time next to the date. Open the upper-right menu to change themes, switch views, enter full screen or check for updates under About.</li>
    <li><b>1.0.8</b> Preview what’s changed before installing a dashboard update.</li>
    <li><b>1.0.7</b> Enlarged indoor humidity and pressure in both detailed themes. Added this changelog.</li>

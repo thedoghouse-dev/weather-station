@@ -8,7 +8,9 @@ function valid(f,rh,hpa){
 
 // Rows: [timestamp, degrees F, RH, hPa, freeze minutes, longest minutes].
 // Indoor rows end at pressure. Imported feeds can have different timestamps.
-export function station(host,path,outdoor=false){
+export function station(host,path,role='indoor'){
+  const outdoor=role==='outdoor';
+  let stopped=false;
   let rows=[],live=null,storageOK=true,compactDay=-1;
   const start=Date.now();
   try{
@@ -32,9 +34,10 @@ export function station(host,path,outdoor=false){
       if(!response.ok)throw Error('Sensor unavailable');
       const {f,rh,hpa,freeze,longest}=await response.json();
       if(!valid(f,rh,hpa)||outdoor&&(!minutes(freeze)||!(longest===null||minutes(longest)))||
-         !outdoor&&freeze!==undefined)throw Error('Unexpected sensor');
+         role==='indoor'&&freeze!==undefined)throw Error('Unexpected sensor');
+      if(stopped)return;
       const time=Date.now();
-      live={time,f,rh,hpa,freeze,longest};
+      live=outdoor?{time,f,rh,hpa,freeze,longest}:{time,f,rh,hpa};
       if(time-(rows.at(-1)?.[0]??0)<59000)return;
       const row=[time,f,rh,hpa];
       if(outdoor)row.push(freeze,longest);
@@ -53,6 +56,6 @@ export function station(host,path,outdoor=false){
   function points(index,since){
     return rows.filter(r=>r[0]>=since&&Number.isFinite(r[index])).map(r=>[r[0],r[index]]);
   }
-  return {poll,points,get rows(){return rows},get storageOK(){return storageOK},
+  return {poll,points,stop(){stopped=true},get rows(){return rows},get storageOK(){return storageOK},
     get live(){return live&&Date.now()-live.time<45000?live:null}};
 }

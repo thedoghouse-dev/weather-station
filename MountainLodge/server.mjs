@@ -1,19 +1,108 @@
 import {createServer} from 'node:http';
-import {readFileSync} from 'node:fs';
+import {readFileSync,writeFileSync,renameSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import {isIPv4} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {summarize} from './freeze.mjs';
 import {updateChecker,installedRevision} from './updates.mjs';
-import {basename} from 'node:path';
+import {basename,dirname,join} from 'node:path';
 const revision=installedRevision(),updates=updateChecker(revision,fetch,process.send?'/data/dashboard-version.json':null);
 const canInstall=!!process.send&&!!revision;
 const file = name => fileURLToPath(new URL(name,import.meta.url));
-const port = 8732, host = process.env.STATION_HOST || '127.0.0.1', home = 'http://'+host+':'+port;
+const host=process.env.STATION_HOST||'127.0.0.1';
+let port=Number(process.env.STATION_PORT??8732),home='http://'+host+':'+port;
 const types={'/':'text/html; charset=utf-8','/style.css':'text/css','/app.js':'text/javascript','/range.png':'image/png'};
 import {station,day} from './station.mjs';
-const indoor=station(process.env.INDOOR_HOST||'10.0.0.12',process.env.INDOOR_FILE||file('indoor-history.jsonl'));
-const outdoor=station(process.env.OUTDOOR_HOST||'10.0.0.7',process.env.OUTDOOR_FILE||file('outdoor-history.jsonl'),true);
+const primary={outdoor:process.env.OUTDOOR_HOST||'10.0.0.7',indoor:process.env.INDOOR_HOST||'10.0.0.12'};
+const indoor=station(primary.indoor,process.env.INDOOR_FILE||file('indoor-history.jsonl'));
+const outdoor=station(primary.outdoor,process.env.OUTDOOR_FILE||file('outdoor-history.jsonl'),'outdoor');
 const fields={temperature:1,humidity:2,pressure:3};
+// Names are presentation only. Keep the original two feeds and logs intact.
+const dataDir=dirname(process.env.OUTDOOR_FILE||file('outdoor-history.jsonl'));
+const configPath=join(dataDir,'devices.json');
+let feeds=new Map();
+let config={version:0,devices:[{id:'outdoor',name:'Outdoor'},{id:'indoor',name:'Indoor'}]};
+let configError=false;
+function validate(devices,loading=false){
+ if(!Array.isArray(devices)||devices.length<2||devices.length>16)throw Error('Choose between 2 and 16 devices.');
+ const names=new Set(),addresses=new Set(Object.values(primary)),ids=new Set();
+ return devices.map(({id,name,address},index)=>{
+  if(typeof name!=='string'||!name.trim()||name.length>20||/[\x00-\x1f]/.test(name))throw Error('Use 1–20 characters for each name.');
+  name=name.trim();
+  if(names.has(name.toLowerCase()))throw Error('Give each device a different name.');
+  names.add(name.toLowerCase());
+  if(index<2){
+   if(id!==Object.keys(primary)[index])throw Error('Keep both original sensors.');
+   return {id,name};
+  }
+  if(!loading&&!id)id=randomUUID();
+  else if(typeof id!=='string'||!/^[-a-f0-9]{36}$/.test(id)||(!loading&&!feeds.has(id)))throw Error('Unknown sensor.');
+  if(ids.has(id))throw Error('Duplicate sensor.');
+  ids.add(id);
+  const prefix=primary.outdoor.split('.').slice(0,3).join('.')+'.';
+  if(typeof address!=='string'||!isIPv4(address)||!address.startsWith(prefix)||
+    !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(address)||/\.(0|255)$/.test(address)||address===host)
+   throw Error('Use a local sensor address on the outdoor sensor’s network.');
+  if(addresses.has(address))throw Error('That address is already in use.');
+  addresses.add(address);
+  return {id,name,address};
+ });
+}
+function configure(next){
+ const updated=new Map();
+ for(const {id,address} of next.devices.slice(2)){
+  const old=feeds.get(id);
+  const sensor=old?.address===address?old.sensor:station(address,join(dataDir,id+'-history.jsonl'),'extra');
+  updated.set(id,{address,sensor});
+ }
+ return updated;
+}
+function activate(next,updated){
+ config=next;
+ for(const [id,feed] of feeds)if(updated.get(id)?.sensor!==feed.sensor)feed.sensor.stop();
+ for(const [id,feed] of updated){
+  if(feeds.get(id)?.sensor!==feed.sensor)void feed.sensor.poll();
+ }
+ feeds=updated;
+}
+try{
+ const saved=JSON.parse(readFileSync(configPath,'utf8'));
+ if(!Number.isSafeInteger(saved.version)||saved.version<0)throw Error('Invalid settings version');
+ const next={version:saved.version,devices:validate(saved.devices,true)};
+ activate(next,configure(next));
+}catch(e){
+ if(e.code!=='ENOENT'){configError=true;console.warn('Check devices.json and sensor logs',e.message)}
+}
+function deviceStatus(){
+ return {...config,configError,devices:config.devices.map(device=>{
+  const sensor=feeds.get(device.id)?.sensor;
+  return sensor?{...device,live:sensor.live,storageOK:sensor.storageOK}:device;
+ })};
+}
+async function saveDevices(req,send){
+ if(req.headers['x-station-settings']!=='1'||req.headers['sec-fetch-site']==='cross-site')return send(403,'text/plain','Forbidden');
+ if(configError)return send(503,'text/plain','Check the saved device configuration on the hub.');
+ let next;
+ try{
+  let body='';
+  req.setEncoding('utf8');
+  for await(const chunk of req){
+   body+=chunk;
+   if(body.length>8192)return send(413,'text/plain','Settings too large.');
+  }
+  const input=JSON.parse(body);
+  if(input.version!==config.version)return send(409,'text/plain','Settings changed. Reopen Settings and try again.');
+  next={version:config.version+1,devices:validate(input.devices)};
+ }catch(e){return send(400,'text/plain',e.message)}
+ try{
+  const updated=configure(next);
+  writeFileSync(configPath+'.tmp',JSON.stringify(next));
+  renameSync(configPath+'.tmp',configPath);
+  activate(next,updated);
+  send(200,'application/json',JSON.stringify(deviceStatus()));
+ }catch{return send(500,'text/plain','Could not save settings. Check hub storage.')}
+}
 const duration=n=>Math.floor(n/60)+'h '+String(n%60).padStart(2,'0')+'m';
 let weather,firstPoll,values={},checked=0;
 async function refresh(){
@@ -37,6 +126,7 @@ async function refresh(){
 const server=createServer(async (req,res)=>{
  const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':type==='image/png'?'private, max-age=3600':'no-store','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",'X-Content-Type-Options':'nosniff'});res.end(data)};
  if(req.headers.host!==host+':'+port)return send(403,'text/plain','Forbidden');
+ if(req.method==='POST'&&req.url==='/api/devices')return saveDevices(req,send);
  if(req.method==='POST'&&req.url==='/api/install'&&canInstall){
   // A custom header requires cross-origin preflight, which this server rejects.
   const target=req.headers['x-station-install'];
@@ -63,7 +153,9 @@ const server=createServer(async (req,res)=>{
   const cutoff=Date.now()-day;
   return json({...indoor.live,storageOK:indoor.storageOK,rows:indoor.rows.filter(r=>r[0]>=cutoff)});
  }
- if(req.url==='/api/weather')return json({...weather,revision,canInstall,failedUpdate:process.env.FAILED_UPDATE,update:updates.notice,updateInfo:updates.info});
+ if(req.url==='/api/weather')return json({...weather,settings:deviceStatus(),revision,canInstall,failedUpdate:process.env.FAILED_UPDATE,update:updates.notice,updateInfo:updates.info});
+ const extra=req.url.match(/^\/api\/history\/([-a-f0-9]{36})\/(temperature|humidity|pressure)$/);
+ if(extra&&feeds.has(extra[1]))return json({points:feeds.get(extra[1]).sensor.points(fields[extra[2]],Date.now()-30*day),backfill:'ready'});
  const chart=req.url.match(/^\/api\/history\/(indoor-)?(temperature|humidity|pressure)$/);
  if(chart){
   const source=chart[1]?indoor:outdoor;
@@ -77,11 +169,14 @@ const server=createServer(async (req,res)=>{
 function open(){if(process.argv.includes('--open')&&process.platform==='win32')spawn('explorer.exe',[home],{windowsHide:true,stdio:'ignore'}).unref()}
 server.on('error',e=>{if(e.code==='EADDRINUSE'){open();process.exit(0)}throw e});
 server.listen(port,process.env.STATION_BIND || host,()=>{
+ port=server.address().port;
+ home='http://'+host+':'+port;
  console.log('Mountain Lodge  '+home);
  firstPoll=Promise.all([indoor.poll(),refresh()]);
  void updates.check();
  setInterval(updates.check,300000);
  setInterval(indoor.poll,15000);
+ setInterval(()=>{for(const {sensor} of feeds.values())void sensor.poll()},15000);
  setInterval(refresh,15000);
  open();
 });

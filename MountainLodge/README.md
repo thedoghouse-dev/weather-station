@@ -2,7 +2,7 @@
 
 ## Installing updates
 
-Tap the version button next to the clock in Detailed view or at the bottom of Simple view to see the installed version, the last successful check in Mountain Time and **Check for updates**. When **Update available** replaces the version button, it opens the same panel. Checks within ten seconds share a result. Checking never installs an update.
+Open the upper-right menu and tap **About** to see the installed version, the last successful check in Mountain Time and **Check for updates**. A green dot on the menu means an update is available. Checks within ten seconds share a result. Checking never installs an update.
 
 GitHub Actions creates a lightweight tag on every push to main, starting with v1.0.0. The patch number is the version workflow run number minus one. A push containing several commits gets one version. Rerunning the same workflow run keeps its number. Failed or skipped workflows may leave gaps. The dashboard checks tags again if a new version is still publishing. Docker caches the installed number in data/dashboard-version.json for offline restarts. Installation and rollback still use exact commit IDs.
 
@@ -34,7 +34,7 @@ The dashboard mounts app/ read-only and data/ for both rolling 30-day logs. The 
 
 In either Simple theme, tap a temperature, humidity or barometer reading to open its history. On the vintage dials, tap the % RH at the bottom for humidity. The barometer opens outdoor pressure. The pop-up supports all six ranges and Compare. Close it to return to Simple with the detailed graph settings preserved.
 
-Choose **Simple** beside the theme buttons to simplify the selected theme. Vintage Instrument shows the outdoor station pressure in hPa between two brass temperature dials with relative humidity on each face. Mountain Lodge shows the readings against a mountain panorama. Tap the style switch between the date and time to change themes. Tap either freeze counter for the freeze log. **Detailed view** returns to the full dashboard with the selected theme and saved graph. The browser remembers the last view. The sun and crescent are decorative time-of-day symbols.
+Choose **Simple view** in the upper-right menu to simplify the selected theme. Vintage Instrument shows the outdoor station pressure in hPa between two brass temperature dials with relative humidity on each face. Mountain Lodge shows the readings against a mountain panorama. Use the same menu to change themes or toggle full screen. Tap either freeze counter for the freeze log. **Detailed view** returns to the full dashboard with the selected theme and saved graph. The browser remembers the last view. The sun and crescent are decorative time-of-day symbols.
 
 Tap Temperature, Humidity or Pressure in **Indoor vs outdoor** to graph the difference over any of the six ranges. The line shows indoor minus outdoor. Positive values mean higher indoors, negative values mean lower indoors, and a dashed zero line marks equality when zero is in view. Humidity uses percentage points. Each indoor sample is matched to the nearest outdoor reading within 90 seconds. Tap the line to see both readings. **Compare** switches to the two separate lines.
 

@@ -40,7 +40,23 @@ function openVersions(){
  if(!installing&&!checking)reviewUpdate(weather.update);
  showTimedHistory(updateDialog);
 }
-for(const button of document.querySelectorAll('.stationInfo,.updateBadge'))button.onclick=openVersions;
+const menu=$('#dashboardMenu'),toggle=$('#menuToggle'),panel=$('#menuPanel');
+function setMenu(open){
+ panel.hidden=!open;
+ toggle.setAttribute('aria-expanded',String(open));
+}
+toggle.onclick=()=>setMenu(panel.hidden);
+function dismissMenu(){
+ setMenu(false);
+ toggle.focus({preventScroll:true});
+}
+menu.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&!panel.hidden)dismissMenu();
+});
+for(const event of ['pointerdown','focusin'])document.addEventListener(event,e=>{
+ if(!panel.hidden&&!menu.contains(e.target))setMenu(false);
+});
+$('#about').onclick=()=>{dismissMenu();openVersions()};
 checkButton.onclick=async()=>{
  if(checking||installing)return;
  checking=checkButton.disabled=true;
@@ -148,15 +164,10 @@ function showUpdate(notice){
  if(displayedVersion&&weather.revision&&displayedVersion!==weather.revision){location.reload();return}
  displayedVersion=weather.revision;
  const dialog=$('#updateInfo');
- for(const button of document.querySelectorAll('.stationInfo')){
-  button.hidden=!!notice;
-  const version=weather.updateInfo?.version;
-  button.textContent=version?'v'+version:'Updates';
-  button.setAttribute('aria-label',button.textContent+' · Version and updates');
- }
- for(const button of document.querySelectorAll('.updateBadge')){
-  button.hidden=!notice;
- }
+ const version=weather.updateInfo?.version;
+ $('#about span').textContent=notice?'Update available':version?'v'+version:'Updates';
+ menu.classList.toggle('hasUpdate',!!notice);
+ toggle.setAttribute('aria-label',notice?'Dashboard menu, update available':'Dashboard menu');
  if(dialog.open&&!checking&&cancelInstall.hidden&&!installStatus.textContent){
   reviewUpdate(notice);
  }
@@ -680,7 +691,14 @@ function selectRange(n){
  draw();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>selectRange(Number(b.dataset.hours)));
-$('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+$('#full').onclick=()=>{
+ dismissMenu();
+ if(document.fullscreenElement)document.exitFullscreen();
+ else document.documentElement.requestFullscreen();
+};
+document.addEventListener('fullscreenchange',()=>{
+ $('#full').textContent=document.fullscreenElement?'Exit full screen':'Full screen';
+});
 new ResizeObserver(draw).observe(plot);
 // Each engraved scale and its needle use the same 240-degree sweep.
 function instrument(id,key,title,unit,min,max,major,precision,simple=false){
@@ -742,7 +760,11 @@ function setTheme(theme){
  localStorage.theme=theme;
  clearHover();
 }
-document.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>setTheme(b.dataset.theme));
+document.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{
+ setTheme(b.dataset.theme);
+ if(!$('#simple').hidden)setSimple(true);
+ dismissMenu();
+});
 chartControl($('#outdoor'),'temperature');
 for(const [key,,id] of differences)chartControl($(id).parentElement,key,true);
 chartControl($('#roomTemp').parentElement,'indoor-temperature');
@@ -877,11 +899,12 @@ function setSimple(enabled){
  $('main').hidden=enabled;
  $('#simple').hidden=!enabled;
  localStorage.simpleView=String(enabled);
+ const host=$(enabled?'.simpleTop':'header');
+ if(menu.parentElement!==host)host.append(menu);
+ $('#showSimple').textContent=enabled?'Detailed view':'Simple view';
  if(enabled){
   const vintage=document.body.classList.contains('vintage');
   document.title=(vintage?'Simple Vintage Instrument':'Simple Mountain Lodge')+' · Weather Station';
-  $('#swapStyle span').textContent=vintage?'Lodge':'Vintage';
-  $('#swapStyle').setAttribute('aria-label','Switch to simple '+(vintage?'Mountain Lodge':'Vintage Instrument'));
  }
  else setTheme(localStorage.theme==='vintage'?'vintage':'lodge');
  clock();
@@ -955,12 +978,9 @@ for(const [station,dial,prefix] of [['#simpleOutside','#simpleOutdoorDial',''],[
 }
 historyTrigger($('.lodgePressure'),'pressure');
 dialTrigger('#simpleBarometer','pressure','pressureTap');
-$('#showSimple').onclick=()=>setSimple(true);
-$('#swapStyle').onclick=()=>{
- setTheme(document.body.classList.contains('vintage')?'lodge':'vintage');
- setSimple(true);
+$('#showSimple').onclick=()=>{
+ setSimple($('#simple').hidden);
+ dismissMenu();
 };
-$('#showDetails').onclick=()=>setSimple(false);
-$('#simpleFull').onclick=$('#full').onclick;
 for(const el of document.querySelectorAll('.simpleFreezes button'))el.onclick=$('#current').parentElement.onclick;
 selectRange(hours);setSimple(localStorage.simpleView==='true');setInterval(clock,5000);poll();

@@ -8,7 +8,7 @@ svg{stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;fill:none;str
 h2{font-weight:400;margin:0}
 .themes{margin-inline:auto;flex-shrink:0}
 .label,nav,#status,small,#extremes,output,#empty{font-family:'Segoe UI',Arial,sans-serif}
-#date,#clock{font-size:1.36em;font-weight:400;font-variant-numeric:tabular-nums}
+#date,#clock{font-size:1.7em;font-weight:400;font-variant-numeric:tabular-nums;line-height:1.04}
 #date{text-wrap:balance}
 #clock{white-space:nowrap}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
@@ -98,7 +98,7 @@ output{position:absolute;top:0;background:#143e34;color:var(--ivory);border:1px 
 #empty{text-align:center;color:#caceb4;margin-top:4%}
 @media(max-aspect-ratio:11/10),(max-width:710px){
 main{min-height:760px;grid-template-rows:8% 30% 29% 33%}
-header{gap:.5em}#date,#clock{font-size:1.12em}
+header{gap:.5em}#date,#clock{font-size:1.3em}
 .hero{background-size:100% 100%,100% 100%,cover;background-position:60% center}
 .reading{text-shadow:0 1px 5px #001b15,0 1px 15px black}.primary{font-size:19vw}
 .hero{background-position:center,center,40% center;background-size:145% 100%,100% 100%,cover}
@@ -179,6 +179,7 @@ output:has(.insideLine){width:max-content;max-width:100%;white-space:normal;line
 @media(hover:hover){[data-chart]:hover{filter:brightness(1.12)}}
 @media(prefers-reduced-motion:reduce){.hand{transition:none}}
 @media(max-width:980px){header{gap:.5em;padding-inline:2%}.vintage .metrics>div{gap:.6em}.vintage .metrics .label{font-size:1em}}
+@media(min-width:711px) and (max-width:980px) and (min-aspect-ratio:11/10){#date,#clock{font-size:1.52em}}
 @media(max-aspect-ratio:13/10){
  .dial{height:auto;width:28vw}#barometer{height:auto;width:32vw}
 }
@@ -423,6 +424,8 @@ body:not(.vintage) .simpleFreezes button,.lodgePressure{
  .simpleFreezes button{font-size:4.9em}
 }
 .simpleTop{position:relative}
+#simpleDate,#simpleTime{font-size:1.18em}
+@media(max-width:480px){#simpleDate,#simpleTime{font-size:1.1em}}
 #swapStyle{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.5em;min-height:36px;padding:.35em .7em;color:var(--brass);font:500 max(13px,.46em) 'Segoe UI',sans-serif;white-space:nowrap;border-radius:.4em}
 #swapStyle svg{width:1.2em}
 .vintage #swapStyle span::before{content:"Mountain "}

@@ -274,7 +274,7 @@ button.direction[data-state=unavailable]{min-width:28px}
 #roomStatus:before{content:"";display:inline-block;width:.52em;height:.52em;margin-right:.45em;border-radius:50%;background:currentColor;vertical-align:.12em}
 #indoor.connected #roomStatus{color:#95e5bb}
 #indoor .roomTemperature{grid-column:1/-1;border-bottom:1px solid var(--line);padding-bottom:.45em;margin-bottom:.45em}
-#indoor #roomTemp{font-size:4.45em;line-height:1;letter-spacing:-.045em}
+#indoor #roomTemp{font-size:4.75em;line-height:1;letter-spacing:-.045em}
 #indoor .today{font-size:max(11px,.93em);gap:.6em}
 #indoor .today b{font-size:1em}
 #indoor .today time{font-size:max(10px,.91em)}
@@ -291,7 +291,11 @@ button.direction[data-state=unavailable]{min-width:28px}
 #indoor .roomTemperature{grid-template-columns:auto auto;justify-content:center;align-items:center;column-gap:.7em}
 #indoor .roomTemperature .today{grid-column:1/-1}
 #indoor .roomTemperature .direction{font-size:max(13px,1.2em);padding:.35em .25em}
-#indoor #roomTemp{font-size:3.8em}
+@media(max-height:650px) and (min-width:711px){
+ #indoor{padding-block:.45em}
+ #indoor .roomTemperature{padding-bottom:.2em;margin-bottom:.2em}
+ #indoor #roomTemp{line-height:.92}
+}
 #indoor [aria-pressed=true]{background:#edbc7117;box-shadow:inset 0 -3px var(--gold)}
 #indoor [aria-pressed=true]>b{color:#ffcc7f}
 @media(min-width:711px) and (max-width:980px){
@@ -318,7 +322,7 @@ button.direction[data-state=unavailable]{min-width:28px}
  .vintage main{grid-template-rows:108px max(396px,44svh) 44px auto 120px auto minmax(268px,1fr);min-height:100svh}
  #indoor{grid-row:3;width:92%;margin:12px auto;font-size:clamp(13px,3.4vw,19px)}
  .vintage #indoor{grid-row:4;margin:12px auto}
- #indoor #roomTemp{font-size:3.5em}
+ #indoor #roomTemp{font-size:4.35em}
  .sky{left:80%}
 }
 #differences{display:flex;justify-content:space-between;align-items:center;padding:0 4.6%;background:#0c2823;border-block:1px solid var(--line);font:500 .94em 'Segoe UI',sans-serif;color:#c2d7cd}

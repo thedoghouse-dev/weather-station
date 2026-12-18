@@ -5,7 +5,7 @@ import {spawn} from 'node:child_process';
 import {summarize} from './freeze.mjs';
 import {updateChecker,installedRevision} from './updates.mjs';
 import {basename} from 'node:path';
-const revision=installedRevision(),updates=updateChecker(revision);
+const revision=installedRevision(),updates=updateChecker(revision,fetch,process.send?'/data/dashboard-version.json':null);
 const canInstall=!!process.send&&!!revision;
 const file = name => fileURLToPath(new URL(name,import.meta.url));
 const port = 8732, host = process.env.STATION_HOST || '127.0.0.1', home = 'http://'+host+':'+port;

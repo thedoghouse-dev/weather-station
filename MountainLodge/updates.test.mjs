@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {updateChecker} from './updates.mjs';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+const tag=(version,sha)=>({ref:'refs/tags/v'+version,object:{type:'commit',sha}});
 
 test('only a newer main branch triggers a notice, retained through outages',async()=>{
   const installed='a'.repeat(40);
@@ -8,6 +13,7 @@ test('only a newer main branch triggers a notice, retained through outages',asyn
   const target='b'.repeat(40);
   const checker=updateChecker(installed,async url=>{
     if(!result)throw Error('offline');
+    if(url.includes('matching-refs'))return Response.json([]);
     if(url.endsWith('/commits/main'))return {ok:true,json:async()=>({sha:target})};
     return {ok:true,json:async()=>({base_commit:{sha:installed},...result})};
   });
@@ -35,7 +41,8 @@ test('unknown installs do not contact GitHub',async()=>{
 test('manual checks refresh the result, share requests and report failures',async()=>{
   const installed='a'.repeat(40);
   let calls=0;
-  const checker=updateChecker(installed,async()=>{
+  const checker=updateChecker(installed,async url=>{
+    if(url.includes('matching-refs'))return Response.json([tag('1.0.0',installed)]);
     calls++;
     return {ok:calls===1,json:async()=>({sha:installed})};
   });
@@ -46,5 +53,26 @@ test('manual checks refresh the result, share requests and report failures',asyn
   await Promise.all([checker.check(true),checker.check(true)]);
   await checker.check(true);
   assert.equal(calls,2);
-  assert.deepEqual(checker.info,{status:'offline',lastChecked:time});
+  assert.deepEqual(checker.info,{status:'offline',lastChecked:time,version:'1.0.0',availableVersion:null});
+});
+
+test('one patch per push, even with several commits, and offline restart',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'station-version-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const file=join(dir,'version.json');
+  const installed='a'.repeat(40),target='b'.repeat(40);
+  const tags=[tag('1.0.9',installed)];
+  const checker=updateChecker(installed,async url=>{
+    if(url.endsWith('commits/main'))return Response.json({sha:target});
+    if(url.includes('matching-refs'))return Response.json(tags);
+    return Response.json({status:'ahead',ahead_by:4,base_commit:{sha:installed}});
+  },file);
+  await checker.check();
+  assert.equal(checker.info.version,'1.0.9');
+  assert.equal(checker.info.availableVersion,null);
+  tags.push(tag('1.0.10',target));
+  await checker.check();
+  assert.equal(checker.info.availableVersion,'1.0.10');
+  assert.equal(updateChecker(installed,fetch,file).info.version,'1.0.9');
+  assert.equal(updateChecker(target,fetch,file).info.version,null);
 });

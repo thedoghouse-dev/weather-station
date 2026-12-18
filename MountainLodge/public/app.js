@@ -65,9 +65,8 @@ checkButton.onclick=async()=>{
  }
 };
 function reviewUpdate(notice){
- const {status,lastChecked}=weather.updateInfo||{};
- $('#installedVersion').textContent=weather.revision?.slice(0,7)||'Unknown';
- $('#installedVersion').title=weather.revision||'';
+ const {status,lastChecked,version,availableVersion}=weather.updateInfo||{};
+ $('#installedVersion').textContent=version||(status==='checking'?'Checking…':'Unavailable');
  $('#lastChecked').textContent=lastChecked?'Last checked '+date.format(lastChecked)+' · '+time.format(lastChecked)+' MT':'';
  $('#updateTitle').textContent=notice?'Update available':'Version and updates';
  $('#versionInfo').textContent=({
@@ -83,7 +82,8 @@ function reviewUpdate(notice){
  installStatus.textContent='';
  if(!notice)return;
  const {installed,target,ahead}=notice;
- $('#versionInfo').textContent=(status==='offline'?'GitHub check failed. Last known update was ':'Available version ')+target.slice(0,7)+' · '+ahead+' new commit'+(ahead===1?'':'s');
+ const label=availableVersion?'version '+availableVersion:'the latest update';
+ $('#versionInfo').textContent=(status==='offline'?'GitHub check failed. Last known update: ':'')+(availableVersion?'Available version '+availableVersion:'Update available')+' · '+ahead+' new commit'+(ahead===1?'':'s');
  updateDialog.querySelector('a').href='https://github.com/thedoghouse-dev/weather-station/compare/'+installed+'...'+target;
  installStatus.textContent=weather.canInstall?'':'This station needs a manual installation.';
  installButton.hidden=!weather.canInstall;
@@ -92,7 +92,7 @@ function reviewUpdate(notice){
  cancelInstall.onclick=()=>reviewUpdate(notice);
  installButton.onclick=()=>{
   checkButton.hidden=true;
-  installStatus.textContent='Install '+target.slice(0,7)+' now? The dashboard will restart briefly for everyone.';
+  installStatus.textContent='Install '+label+' now? The dashboard will restart briefly for everyone.';
   cancelInstall.hidden=false;
   installButton.textContent='Confirm install';
   installButton.onclick=()=>installUpdate(target);

@@ -1,0 +1,25 @@
+name: Version dashboard
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tag this push without creating another commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tag="v1.0.$((GITHUB_RUN_NUMBER - 1))"
+          repo="repos/$GITHUB_REPOSITORY/git"
+          # A retry has the same run number. Never move an existing tag.
+          if current=$(gh api "$repo/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
+            test "$current" = "$GITHUB_SHA"
+          else
+            gh api --method POST "$repo/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA"
+          fi

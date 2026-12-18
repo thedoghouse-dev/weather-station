@@ -2,6 +2,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {mkdir,mkdtemp,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
+import {readFileSync,writeFileSync} from 'node:fs';
 
 const sha=/^[a-f0-9]{40}$/;
 const repository='thedoghouse-dev/weather-station';
@@ -39,7 +40,37 @@ export function installedRevision(){
   return null;
 }
 
-export function updateChecker(installed,request=fetch){
+export function versionMap(refs){
+  const versions=new Map();
+  for(const {ref,object} of refs){
+    const match=/^refs\/tags\/v(1\.0\.(0|[1-9]\d*))$/.exec(ref);
+    if(!match||object?.type!=='commit'||!sha.test(object.sha))continue;
+    const old=versions.get(object.sha);
+    if(!old||Number(match[2])>Number(old.split('.')[2]))versions.set(object.sha,match[1]);
+  }
+  return versions;
+}
+
+export function updateChecker(installed,request=fetch,cacheFile=null){
+  let version=null;
+  if(cacheFile){
+    try{
+      const saved=JSON.parse(readFileSync(cacheFile,'utf8'));
+      if(saved.installed===installed&&/^1\.0\.\d+$/.test(saved.version))version=saved.version;
+    }catch{/* A new installation has no saved version yet. */}
+  }
+  let taggedTarget=null,targetVersion=null;
+  async function lookup(target){
+    if(version&&(!target||(taggedTarget===target&&targetVersion)))return;
+    const refs=await (await github(request,api+'/git/matching-refs/tags/v1.0.')).json();
+    const versions=versionMap(refs);
+    taggedTarget=target;
+    targetVersion=versions.get(target)||null;
+    if(!version&&versions.has(installed)){
+      version=versions.get(installed);
+      if(cacheFile)writeFileSync(cacheFile,JSON.stringify({installed,version}));
+    }
+  }
   let notice=null,busy=false;
   let pending,lastChecked=0,lastAttempt=0,status=sha.test(installed)?'checking':'unknown';
   async function run(){
@@ -48,6 +79,8 @@ export function updateChecker(installed,request=fetch){
       notice=result||null;
       status=result===false?'different':notice?'available':'current';
       lastChecked=Date.now();
+      // A tag may still be publishing. Installation always checks the exact commit.
+      try{await lookup(notice?.target)}catch{/* Retry on the next check. */}
     }catch{status='offline'} // Keep the last verified notice while offline.
   }
   function check(manual=false){
@@ -70,7 +103,9 @@ export function updateChecker(installed,request=fetch){
       return await stage(target,root,request);
     }catch(error){busy=false;throw error}
   }
-  return {check,prepare,get notice(){return notice},get info(){return {status,lastChecked}}};
+  return {check,prepare,get notice(){return notice},get info(){
+    return {status,lastChecked,version,availableVersion:notice&&notice.target===taggedTarget?targetVersion:null};
+  }};
 }
 
 // Only application files can change. The launcher, deployment and logs stay separate.

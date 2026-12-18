@@ -3,6 +3,8 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {summarize} from './freeze.mjs';
+import {updateChecker,installedRevision} from './updates.mjs';
+const updates=updateChecker(installedRevision());
 const file = name => fileURLToPath(new URL(name,import.meta.url));
 const port = 8732, host = process.env.STATION_HOST || '127.0.0.1', home = 'http://'+host+':'+port;
 const types={'/':'text/html; charset=utf-8','/style.css':'text/css','/app.js':'text/javascript','/range.png':'image/png'};
@@ -39,7 +41,7 @@ const server=createServer(async (req,res)=>{
   const cutoff=Date.now()-day;
   return json({...indoor.live,storageOK:indoor.storageOK,rows:indoor.rows.filter(r=>r[0]>=cutoff)});
  }
- if(req.url==='/api/weather')return json(weather);
+ if(req.url==='/api/weather')return json({...weather,update:updates.notice});
  const chart=req.url.match(/^\/api\/history\/(indoor-)?(temperature|humidity|pressure)$/);
  if(chart){
   const source=chart[1]?indoor:outdoor;
@@ -55,6 +57,8 @@ server.on('error',e=>{if(e.code==='EADDRINUSE'){open();process.exit(0)}throw e})
 server.listen(port,process.env.STATION_BIND || host,()=>{
  console.log('Mountain Lodge  '+home);
  firstPoll=Promise.all([indoor.poll(),refresh()]);
+ void updates.check();
+ setInterval(updates.check,300000);
  setInterval(indoor.poll,15000);
  setInterval(refresh,15000);
  open();

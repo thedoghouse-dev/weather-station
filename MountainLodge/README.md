@@ -1,5 +1,17 @@
 # Mountain Lodge
 
+## Update notices
+
+The server checks the public GitHub main branch on startup and every five minutes. When main is ahead, tap **Update available** in place of the location name for the installed revision and a link to the changes. This covers all commits, including firmware and documentation. Nothing installs automatically. Weather collection continues if GitHub is unreachable.
+
+For Docker, package the committed app from the repository root with the following command. Git embeds the installed revision in updates.mjs via export-subst.
+
+```sh
+git archive -o dashboard.tar HEAD MountainLodge/server.mjs MountainLodge/station.mjs MountainLodge/freeze.mjs MountainLodge/updates.mjs MountainLodge/public
+```
+
+Extract the archive's MountainLodge contents into the mounted app directory, preserve data/ and recreate only the dashboard service. Refresh the browser after deployment. For manual copies set STATION_REVISION to the full installed commit hash in the container environment. In a source checkout the server can read Git HEAD at startup. Checks are skipped when the installed version is unknown.
+
 ## Home server
 
 For remote access, connect the phone to the same Tailscale network and open [weather-station](http://weather-station/) using MagicDNS or the device's Tailscale IP. Test with Wi-Fi off. The Windows PC can stay off. The dashboard has no separate password, so anyone allowed by your Tailscale policy to reach weather-station on TCP 80 can read it.
@@ -48,6 +60,6 @@ Each arrow compares the latest five-minute average with the same five minutes in
 
 Use Node.js 22 or newer. Run node server.mjs for a Windows development copy. The hub polls /readings on OUTDOOR_HOST (10.0.0.7) and INDOOR_HOST (10.0.0.12) every 15 seconds. It saves one sample per minute per sensor even when the display is closed. Outages leave gaps. No cloud account is required. Preserve both history files when moving the station. Outdoor rows contain timestamp in milliseconds, °F, RH, hPa, freeze minutes and longest minutes. Nulls mark missing fields in imported samples or a clock waiting to sync.
 
-For a new Docker installation, copy server.mjs, station.mjs, freeze.mjs and public/ into app/ beside compose.yaml. Create a data/ directory writable by the configured container user. Set the home server IP in ports, STATION_HOST and the health check, then set both sensor addresses. Run docker compose up -d. Do not overwrite an existing data directory.
+For a new Docker installation, use the archive above to populate app/ beside compose.yaml. Create a data/ directory writable by the configured container user. Set the home server IP in ports, STATION_HOST and the health check, then set both sensor addresses. Run docker compose up -d. Do not overwrite an existing data directory.
 
 The original outdoor firmware already provides /readings. To end the independent cloud uploads, flash the updated RoomComfort sketch to the outdoor board over USB. It needs WifiSettings.h only. The longest-freeze window still uses Mountain Time and requires a clock sync after power-up. During an internet outage before sync, other readings and the current freeze timer still work. Rebooting the sensor resets the running timer. The old Adafruit dashboard will stop updating. The local dashboard and Tailscale shortcut are independent of it.

@@ -30,11 +30,26 @@ function metric(id,value,suffix){
  const unit=document.createElement('span');
  unit.textContent=suffix;reading.replaceChildren(String(value),unit);
 }
+function showUpdate(notice){
+ const dialog=$('#updateInfo');
+ for(const button of document.querySelectorAll('.updateBadge')){
+  button.hidden=!notice;
+  button.onclick=()=>showTimedHistory(dialog);
+ }
+ if(!notice){
+  if(dialog.open)dialog.close();
+  return;
+ }
+ const {installed,ahead}=notice;
+ $('#versionInfo').textContent='GitHub has '+ahead+' new commit'+(ahead===1?'':'s')+' since your installed version ('+installed.slice(0,7)+').';
+ dialog.querySelector('a').href='https://github.com/thedoghouse-dev/weather-station/compare/'+installed+'...main';
+}
 async function poll(){
  try{
   const response=await fetch('/api/weather',{signal:AbortSignal.timeout(8000)});
   if(!response.ok)throw Error();
   weather=await response.json(); failed=false;
+  showUpdate(weather.update);
   const v=weather.values;
   const get=k=>v.temperature&&v[k]&&Math.abs(v.temperature.time-v[k].time)<180000?v[k].value:null;
   for(const dial of dials) dial.update(get(dial.key));

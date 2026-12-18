@@ -123,6 +123,12 @@ function showUpdate(notice){
  if(displayedVersion&&weather.revision&&displayedVersion!==weather.revision){location.reload();return}
  displayedVersion=weather.revision;
  const dialog=$('#updateInfo');
+ for(const button of document.querySelectorAll('.stationInfo')){
+  button.hidden=!!notice;
+  const version=weather.updateInfo?.version;
+  button.textContent=version?'v'+version:'Updates';
+  button.setAttribute('aria-label',button.textContent+' · Version and updates');
+ }
  for(const button of document.querySelectorAll('.updateBadge')){
   button.hidden=!notice;
  }
@@ -706,7 +712,7 @@ const dials=[
 function setTheme(theme){
  const vintage=theme==='vintage';
  document.body.classList.toggle('vintage',vintage);
- document.title=(vintage?'Vintage Instrument':'Mountain Lodge')+' · Pagosa Springs';
+ document.title=(vintage?'Vintage Instrument':'Mountain Lodge')+' · Weather Station';
  document.querySelectorAll('[data-theme]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===theme));
  localStorage.theme=theme;
  clearHover();
@@ -847,7 +853,7 @@ function setSimple(enabled){
  localStorage.simpleView=String(enabled);
  if(enabled){
   const vintage=document.body.classList.contains('vintage');
-  document.title=(vintage?'Simple Vintage Instrument':'Simple Mountain Lodge')+' · Pagosa Springs';
+  document.title=(vintage?'Simple Vintage Instrument':'Simple Mountain Lodge')+' · Weather Station';
   $('#swapStyle span').textContent=vintage?'Lodge':'Vintage';
   $('#swapStyle').setAttribute('aria-label','Switch to simple '+(vintage?'Mountain Lodge':'Vintage Instrument'));
  }

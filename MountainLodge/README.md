@@ -2,7 +2,7 @@
 
 ## Installing updates
 
-Tap **Pagosa Springs ⓘ** at the top of Detailed view or the bottom of Simple view to see the installed version, the last successful check in Mountain Time and **Check for updates**. When **Update available** replaces the station name, it opens the same panel. Checks within ten seconds share a result. Checking never installs an update.
+Tap the version button next to the clock in Detailed view or at the bottom of Simple view to see the installed version, the last successful check in Mountain Time and **Check for updates**. When **Update available** replaces the version button, it opens the same panel. Checks within ten seconds share a result. Checking never installs an update.
 
 GitHub Actions creates a lightweight tag on every push to main, starting with v1.0.0. The patch number is the version workflow run number minus one. A push containing several commits gets one version. Rerunning the same workflow run keeps its number. Failed or skipped workflows may leave gaps. The dashboard checks tags again if a new version is still publishing. Docker caches the installed number in data/dashboard-version.json for offline restarts. Installation and rollback still use exact commit IDs.
 

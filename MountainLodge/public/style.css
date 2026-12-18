@@ -7,9 +7,10 @@ header{padding:0 4%;gap:1em;border-bottom:1px solid var(--line);background:#051b
 svg{stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;fill:none;stroke-width:1.6}
 h2{font-weight:400;margin:0}
 .themes{margin-inline:auto;flex-shrink:0}
-#date,.label,nav,#status,small,#extremes,output,#empty{font-family:'Segoe UI',Arial,sans-serif}
-#date{color:#d6d6bb;font-size:.92em}
-#clock{font-size:1.36em;font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}
+.label,nav,#status,small,#extremes,output,#empty{font-family:'Segoe UI',Arial,sans-serif}
+#date,#clock{font-size:1.36em;font-weight:400;font-variant-numeric:tabular-nums}
+#date{text-wrap:balance}
+#clock{white-space:nowrap}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 button:hover{background:#ffffff12}
 #full{display:grid;place-items:center;width:2.5em;height:2.5em;color:var(--gold)}
@@ -97,7 +98,7 @@ output{position:absolute;top:0;background:#143e34;color:var(--ivory);border:1px 
 #empty{text-align:center;color:#caceb4;margin-top:4%}
 @media(max-aspect-ratio:11/10),(max-width:710px){
 main{min-height:760px;grid-template-rows:8% 30% 29% 33%}
-header{gap:.5em}#clock{font-size:1.12em}
+header{gap:.5em}#date,#clock{font-size:1.12em}
 .hero{background-size:100% 100%,100% 100%,cover;background-position:60% center}
 .reading{text-shadow:0 1px 5px #001b15,0 1px 15px black}.primary{font-size:19vw}
 .hero{background-position:center,center,40% center;background-size:145% 100%,100% 100%,cover}
@@ -128,7 +129,7 @@ header{gap:.5em}#clock{font-size:1.12em}
 .vintage .label svg{color:var(--gold);width:1.18em}
 .vintage strong{color:#ffcc7f;font-size:2em}
 .vintage small{position:static;align-self:center;font-size:.72em;color:#d7ba8e;max-width:4em;text-align:center}
-.vintage #extremes,.vintage #date{color:#ded1b5}
+.vintage #extremes{color:#ded1b5}
 .vintage #chart text{fill:#e6d6b8}
 .vintage #chart [stroke="#355148"]{stroke:#534630}
 .vintage output{background:#302418}

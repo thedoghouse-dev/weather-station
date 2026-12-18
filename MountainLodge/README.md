@@ -1,16 +1,20 @@
 # Mountain Lodge
 
-## Update notices
+## Installing updates
 
-The server checks the public GitHub main branch on startup and every five minutes. When main is ahead, tap **Update available** in place of the location name for the installed revision and a link to the changes. This covers all commits, including firmware and documentation. Nothing installs automatically. Weather collection continues if GitHub is unreachable.
+The server checks the public GitHub main branch on startup and every five minutes. Tap **Update available** in place of the location name, review the changes, then tap **Install update** and **Confirm install**. Anyone with dashboard access can do this, including through Tailscale. Keep access restricted to trusted users. Only trusted maintainers should be able to push to main.
+
+The server checks that the selected revision is still the head of main and ahead of the running version. It verifies the dashboard files against the Git tree before switching. There is a brief interruption during restart. The launcher backs up both logs to releases/ and keeps the previous application if the candidate fails its startup check. Existing tabs refresh when they detect a version change. Updates require GitHub connectivity. Weather collection works offline.
+
+Notices cover every commit. The installer updates the Node server and web assets only. Firmware, the launcher, Docker configuration, extra files outside the list in updates.mjs and the Tailscale proxy require separate maintenance. A direct Windows launch supports notifications only.
 
 For Docker, package the committed app from the repository root with the following command. Git embeds the installed revision in updates.mjs via export-subst.
 
 ```sh
-git archive -o dashboard.tar HEAD MountainLodge/server.mjs MountainLodge/station.mjs MountainLodge/freeze.mjs MountainLodge/updates.mjs MountainLodge/public
+git archive -o dashboard.tar HEAD MountainLodge/server.mjs MountainLodge/station.mjs MountainLodge/freeze.mjs MountainLodge/updates.mjs MountainLodge/launcher.mjs MountainLodge/public
 ```
 
-Extract the archive's MountainLodge contents into the mounted app directory, preserve data/ and recreate only the dashboard service. Refresh the browser after deployment. For manual copies set STATION_REVISION to the full installed commit hash in the container environment. In a source checkout the server can read Git HEAD at startup. Checks are skipped when the installed version is unknown.
+Extract the archive's MountainLodge contents into the mounted app directory. Create data/ and releases/ writable by UID 1000 before starting Compose. Preserve both directories on upgrades. The active revision in releases/active.json takes precedence over app/. To revert to the packaged app, stop the dashboard, move active.json to a backup location and start the dashboard. Old release folders remain for recovery. For manual copies set STATION_REVISION to the full installed commit hash in the container environment. In a source checkout the server can read Git HEAD at startup. Checks are skipped when the installed version is unknown.
 
 ## Home server
 

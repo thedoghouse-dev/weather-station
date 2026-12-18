@@ -4,7 +4,7 @@ services:
     image: node:24-alpine
     user: "1000:1000"
     working_dir: /app
-    command: ["node", "server.mjs"]
+    command: ["node", "launcher.mjs"]
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
@@ -22,6 +22,7 @@ services:
       OUTDOOR_FILE: /data/outdoor-history.jsonl
     volumes:
       - ./app:/app:ro
+      - ./releases:/releases
       - ./data:/data
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get({host:'127.0.0.1',port:8732,headers:{Host:'10.0.0.11:8732'}},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]

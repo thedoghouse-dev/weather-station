@@ -4,7 +4,9 @@ import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {summarize} from './freeze.mjs';
 import {updateChecker,installedRevision} from './updates.mjs';
-const updates=updateChecker(installedRevision());
+import {basename} from 'node:path';
+const revision=installedRevision(),updates=updateChecker(revision);
+const canInstall=!!process.send&&!!revision;
 const file = name => fileURLToPath(new URL(name,import.meta.url));
 const port = 8732, host = process.env.STATION_HOST || '127.0.0.1', home = 'http://'+host+':'+port;
 const types={'/':'text/html; charset=utf-8','/style.css':'text/css','/app.js':'text/javascript','/range.png':'image/png'};
@@ -34,14 +36,30 @@ async function refresh(){
 }
 const server=createServer(async (req,res)=>{
  const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':type==='image/png'?'private, max-age=3600':'no-store','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",'X-Content-Type-Options':'nosniff'});res.end(data)};
- if(req.headers.host!==host+':'+port||req.method!=='GET')return send(403,'text/plain','Forbidden');
+ if(req.headers.host!==host+':'+port)return send(403,'text/plain','Forbidden');
+ if(req.method==='POST'&&req.url==='/api/install'&&canInstall){
+  // A custom header requires cross-origin preflight, which this server rejects.
+  const target=req.headers['x-station-install'];
+  if(!target||req.headers['sec-fetch-site']==='cross-site')return send(403,'text/plain','Forbidden');
+  try{
+   const dir=await updates.prepare(target,'/releases');
+   if(!dir)return send(409,'text/plain','Update changed or already in progress');
+   send(202,'text/plain','Restarting');
+   process.send({name:basename(dir)});
+  }catch(error){
+   console.warn('Update failed',error.message);
+   send(502,'text/plain','Download or verification failed');
+  }
+  return;
+ }
+ if(req.method!=='GET')return send(403,'text/plain','Forbidden');
  const json=data=>send(200,'application/json',JSON.stringify(data));
  if(req.url.startsWith('/api/'))await firstPoll;
  if(req.url==='/api/indoor'){
   const cutoff=Date.now()-day;
   return json({...indoor.live,storageOK:indoor.storageOK,rows:indoor.rows.filter(r=>r[0]>=cutoff)});
  }
- if(req.url==='/api/weather')return json({...weather,update:updates.notice});
+ if(req.url==='/api/weather')return json({...weather,revision,canInstall,failedUpdate:process.env.FAILED_UPDATE,update:updates.notice});
  const chart=req.url.match(/^\/api\/history\/(indoor-)?(temperature|humidity|pressure)$/);
  if(chart){
   const source=chart[1]?indoor:outdoor;

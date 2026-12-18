@@ -5,15 +5,17 @@ import {updateChecker} from './updates.mjs';
 test('only a newer main branch triggers a notice, retained through outages',async()=>{
   const installed='a'.repeat(40);
   let result;
-  const checker=updateChecker(installed,async()=>{
+  const target='b'.repeat(40);
+  const checker=updateChecker(installed,async url=>{
     if(!result)throw Error('offline');
+    if(url.endsWith('/commits/main'))return {ok:true,json:async()=>({sha:target})};
     return {ok:true,json:async()=>({base_commit:{sha:installed},...result})};
   });
   await checker.check();
   assert.equal(checker.notice,null);
   result={status:'ahead',ahead_by:2};
   await checker.check();
-  assert.deepEqual(checker.notice,{installed,ahead:2});
+  assert.deepEqual(checker.notice,{installed,target,ahead:2});
   result=null;
   await checker.check();
   assert.equal(checker.notice.ahead,2);

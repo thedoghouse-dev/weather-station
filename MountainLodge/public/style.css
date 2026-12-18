@@ -347,6 +347,11 @@ header .updateBadge,#simple .simpleBottom .updateBadge{
 #updateInfo .logTop{padding:0}
 #updateInfo h2{font:1.4em Georgia,serif}
 #updateInfo a{color:var(--gold)}
+#installActions{display:flex;justify-content:flex-end;gap:.6em;flex-wrap:wrap}
+#installActions button{border:1px solid var(--gold);border-radius:.4em;min-height:44px;padding:.5em .9em}
+#install{background:var(--gold);color:#19170e;font-weight:600}
+#installStatus{font-size:.94em}
+#updateInfo{max-height:92svh;overflow:auto}
 #updateInfo::backdrop{background:#000a}
 #showSimple{border-left:1px solid var(--line);color:var(--gold)}
 @media(max-width:820px){.themes button{padding-inline:.48em}}

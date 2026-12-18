@@ -91,8 +91,13 @@
   <form method="dialog"><button autofocus>Close ×</button></form>
  </div>
  <p id="versionInfo"></p>
- <p>Your station will keep running this version until you choose to install the changes.</p>
+ <p>Only the dashboard software will change. Your readings and sensor firmware stay in place.</p>
  <a target="_blank" rel="noopener noreferrer">View changes on GitHub ↗</a>
+ <p id="installStatus" role="status"></p>
+ <div id="installActions">
+  <button id="cancelInstall" hidden>Cancel</button>
+  <button id="install" hidden>Install update</button>
+ </div>
 </dialog>
 <dialog id="simpleHistory" aria-label="Reading history">
  <div class="logTop"><span class="label" id="historyStation"></span>

@@ -30,19 +30,58 @@ function metric(id,value,suffix){
  const unit=document.createElement('span');
  unit.textContent=suffix;reading.replaceChildren(String(value),unit);
 }
+let displayedVersion,installing=false;
+const updateDialog=$('#updateInfo'),installButton=$('#install'),cancelInstall=$('#cancelInstall');
+const installStatus=$('#installStatus');
+function reviewUpdate(notice){
+ const {installed,target,ahead}=notice;
+ $('#versionInfo').textContent='GitHub has '+ahead+' new commit'+(ahead===1?'':'s')+' since your installed version ('+installed.slice(0,7)+').';
+ updateDialog.querySelector('a').href='https://github.com/thedoghouse-dev/weather-station/compare/'+installed+'...'+target;
+ installStatus.textContent=weather.canInstall?'':'This station needs a manual installation.';
+ installButton.hidden=!weather.canInstall;
+ installButton.textContent='Install update';
+ cancelInstall.hidden=true;
+ cancelInstall.onclick=()=>reviewUpdate(notice);
+ installButton.onclick=()=>{
+  installStatus.textContent='Install '+target.slice(0,7)+' now? The dashboard will restart briefly for everyone.';
+  cancelInstall.hidden=false;
+  installButton.textContent='Confirm install';
+  installButton.onclick=()=>installUpdate(target);
+ };
+}
+async function installUpdate(target){
+ if(installing)return;
+ installing=true;
+ installButton.hidden=cancelInstall.hidden=true;
+ installStatus.textContent='Downloading and verifying the update…';
+ try{
+  const res=await fetch('/api/install',{method:'POST',headers:{'X-Station-Install':target},signal:AbortSignal.timeout(70000)});
+  if(res.status===409)throw Error('The update changed or is already installing. Close and reopen to check.');
+  if(res.status!==202)throw Error('Could not verify the update. The current version is still running. Close and reopen to retry.');
+  installStatus.textContent='Restarting the dashboard…';
+  for(let i=0;i<30;i++){
+   await new Promise(resolve=>setTimeout(resolve,1000));
+   const state=await fetch('/api/weather',{signal:AbortSignal.timeout(3500)}).then(r=>r.json()).catch(()=>null);
+   if(state?.revision===target){location.reload();return}
+   if(state?.failedUpdate===target)throw Error('Startup check failed. The previous version was restored.');
+  }
+  throw Error('Waiting for the station. Refresh to check its status.');
+ }catch(error){installStatus.textContent=error.message}
+ finally{installing=false}
+}
 function showUpdate(notice){
+ if(installing)return;
+ if(displayedVersion&&weather.revision&&displayedVersion!==weather.revision){location.reload();return}
+ displayedVersion=weather.revision;
  const dialog=$('#updateInfo');
  for(const button of document.querySelectorAll('.updateBadge')){
   button.hidden=!notice;
-  button.onclick=()=>showTimedHistory(dialog);
+  button.onclick=()=>{reviewUpdate(notice);showTimedHistory(dialog)};
  }
  if(!notice){
   if(dialog.open)dialog.close();
   return;
  }
- const {installed,ahead}=notice;
- $('#versionInfo').textContent='GitHub has '+ahead+' new commit'+(ahead===1?'':'s')+' since your installed version ('+installed.slice(0,7)+').';
- dialog.querySelector('a').href='https://github.com/thedoghouse-dev/weather-station/compare/'+installed+'...main';
 }
 async function poll(){
  try{
@@ -773,7 +812,7 @@ function showTimedHistory(dialog){
  let timer;
  function resetTimer(){
   clearTimeout(timer);
-  timer=setTimeout(()=>dialog.close(),30000);
+  timer=setTimeout(()=>dialog===updateDialog&&installing?resetTimer():dialog.close(),30000);
  }
  for(const event of ['pointerdown','pointermove','pointerup','click','keydown','wheel','scroll']){
   dialog.addEventListener(event,resetTimer,{capture:true,passive:true,signal:activity.signal});

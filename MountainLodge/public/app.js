@@ -384,7 +384,7 @@ async function loadArchive(name){
 }
 // Keep the actual highs and lows in each pixel column without drawing
 // tens of thousands of overlapping line segments on the Pi.
-function visibleTrace(group){
+function visibleTrace(group,plotWidth,xPos){
  if(group.length<plotWidth*2)return group;
  const trace=[];
  for(let i=0;i<group.length;){
@@ -639,20 +639,7 @@ function draw(){
   const t=start+(end-start)*i/ticks;
   label(xPos(t),h-size*.32,i===ticks?'Now':multi?dayStamp.format(t):time.format(t),i===0?'start':i===ticks?'end':'middle');
  }
- function trace(series,color){
- const groups=[];
- for(const p of series){
-  if(!groups.length||p[0]-groups.at(-1).at(-1)[0]>180000)groups.push([]);
-  groups.at(-1).push(p);
- }
- for(const group of groups){
-  const path='M'+visibleTrace(group).map(([t,v])=>xPos(t).toFixed(2)+' '+y(v).toFixed(2)).join('L');
-  if(!comparing&&!differenceMode)parts.push('<path fill="url(#fade)" d="'+path+'V'+bottom+'H'+xPos(group[0][0])+'Z"/>');
-  parts.push('<path fill="none" stroke="'+color+'" stroke-width="'+Math.max(2,w/680)+'" d="'+path+'"/>');
-  const [t,v]=group.at(-1);
-  parts.push('<circle cx="'+xPos(t)+'" cy="'+y(v)+'" r="'+(group===groups.at(-1)?4:2)+'" fill="'+color+'"/>');
- }
- }
+ const trace=(series,color)=>addTrace(parts,series,color,w,xPos,y,!comparing&&!differenceMode?bottom:null);
  if(differenceMode&&base<=0&&base+4*step>=0)parts.push('<path stroke="#fff1cd" stroke-dasharray="5 5" d="M'+left+' '+y(0)+'H'+right+'"/>');
  trace(comparing?comparison[0]:points,differenceMode?'#8de2cd':'#f1bc6c');
  if(comparing)trace(comparison[1],'#77d6ff');
@@ -662,6 +649,20 @@ function draw(){
   label(right,line+(line<2*size?1.25:-.4)*size,'32° freezing','end');
  }
  svg.innerHTML=parts.join('');
+}
+function addTrace(parts,series,color,w,xPos,y,bottom=null){
+ const groups=[];
+ for(const p of series){
+  if(!groups.length||p[0]-groups.at(-1).at(-1)[0]>180000)groups.push([]);
+  groups.at(-1).push(p);
+ }
+ for(const group of groups){
+  const path='M'+visibleTrace(group,w,xPos).map(([t,v])=>xPos(t).toFixed(2)+' '+y(v).toFixed(2)).join('L');
+  if(bottom!==null)parts.push('<path fill="url(#fade)" d="'+path+'V'+bottom+'H'+xPos(group[0][0])+'Z"/>');
+  parts.push('<path fill="none" stroke="'+color+'" stroke-width="'+Math.max(2,w/680)+'" d="'+path+'"/>');
+  const [t,v]=group.at(-1);
+  parts.push('<circle cx="'+xPos(t)+'" cy="'+y(v)+'" r="'+(group===groups.at(-1)?4:2)+'" fill="'+color+'"/>');
+ }
 }
 function nearest(points,x){
  if(!points.length)return;
@@ -888,6 +889,53 @@ const simpleDials={
  '#simpleOutside':instrument('simpleOutdoorDial','temperature','OUTDOOR','°F',-40,120,8,1,true),
  '#simpleInside':instrument('simpleIndoorDial','temperature','INDOOR','°F',-40,120,8,1,true)
 };
+const trendSvg=$('#temperatureTrend svg');
+function drawTemperatureTrend(now){
+ const w=trendSvg.clientWidth,h=trendSvg.clientHeight;
+ if(!w||!h)return;
+ const start=now-dayMs;
+ const series=[weather?.history,indoorRecent.temperature].map(rows=>
+  (rows||[]).filter(([t,v])=>t>=start&&t<=now&&Number.isFinite(v)));
+ const values=series.flat().map(([,v])=>v);
+ if(!values.length){
+  trendSvg.innerHTML='<text x="50%" y="50%" text-anchor="middle">Waiting for readings…</text>';
+  return;
+ }
+ const size=Math.max(10,Math.min(h/7,w<600?12:w/56,32));
+ const left=3*size,right=w-6,top=size,bottom=h-2*size;
+ const freezing=32;
+ const low=Math.min(freezing,...values),high=Math.max(freezing,...values);
+ const intervals=h<115?2:4;
+ const rough=(high-low)/intervals;
+ const step=[1,2,5,10,15,20,25,30,40,50].find(n=>n>rough)??Math.ceil(rough)+1;
+ const rounding=step>=10?5:1;
+ const centered=Math.round((low+high-step*intervals)/(2*rounding))*rounding;
+ const base=Math.min(Math.floor(low),Math.max(Math.ceil(high)-step*intervals,centered));
+ const x=t=>left+(t-start)/dayMs*(right-left);
+ const y=v=>bottom-(v-base)/(step*intervals)*(bottom-top);
+ const parts=[];
+ function label(x,y,text,anchor){
+  parts.push('<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" font-size="'+size+'">'+text+'</text>');
+ }
+ for(let i=0;i<=intervals;i++){
+  const value=base+i*step,line=y(value);
+  if(Math.abs(line-y(freezing))<size*1.15)continue;
+  parts.push('<path d="M'+left+' '+line+'H'+right+'" stroke="#ffffff26" stroke-width="1"/>');
+  label(left-size*.55,line+size*.32,value+'°','end');
+ }
+ const frostY=y(freezing),dot=Math.max(2,size*.14);
+ parts.push('<path d="M'+left+' '+frostY+'H'+right+'" stroke="#b8efff" stroke-width="'+dot+'" stroke-linecap="round" stroke-dasharray="0 '+dot*3+'"/>');
+ label(left-size*.55,frostY+size*.32,freezing+'°','end');
+ const ticks=w<360?2:w<600?3:6;
+ for(let i=0;i<=ticks;i++){
+  const t=start+i*dayMs/ticks;
+  label(x(t),h-size*.45,i===ticks?'Now':time.format(t),i===0?'start':i===ticks?'end':'middle');
+ }
+ addTrace(parts,series[0],'#f1bc6c',w,x,y);
+ addTrace(parts,series[1],'#77d6ff',w,x,y);
+ trendSvg.innerHTML=parts.join('');
+}
+new ResizeObserver(()=>drawTemperatureTrend(Date.now())).observe(trendSvg);
 function updateSimple(now,live){
  $('#simpleDate').textContent=simpleDate.format(now).replace(',','');
  $('#simpleTime').textContent=time.format(now);
@@ -895,19 +943,20 @@ function updateSimple(now,live){
   const entry=weather?.values?.[key];
   return live&&entry&&now-entry.time<180000&&now-entry.time>=-60000?entry.value:null;
  };
- function station(id,f,rh){
+ function station(id,f,rh,hpa){
   const valid=Number.isFinite(f);
   $(id+' .degrees span').textContent=valid?f.toFixed(1):'—';
   $(id+' .degrees').classList.toggle('wide',valid&&f.toFixed(1).length>4);
   $(id+' .rh').textContent=valid?(Number.isFinite(rh)?Math.round(rh)+'% RH':'— RH'):'Offline';
+  $(id+' .stationPressure').textContent=(Number.isFinite(hpa)?hpa.toFixed(1):'—')+' hPa';
   if(document.body.classList.contains('vintage'))simpleDials[id].update(f,$(id+' .rh').textContent);
  }
- station('#simpleOutside',outside('temperature'),outside('humidity'));
  const pressure=outside('pressure');
- $('#simplePressure').textContent=Number.isFinite(pressure)?pressure.toFixed(1):'—';
+ station('#simpleOutside',outside('temperature'),outside('humidity'),pressure);
  if(document.body.classList.contains('vintage'))simpleDials.pressure.update(pressure);
  const room=now-indoorLiveTime<45000?indoorLive:null;
- station('#simpleInside',room?.f,room?.rh);
+ station('#simpleInside',room?.f,room?.rh,room?.hpa);
+ drawTemperatureTrend(now);
  $('#simpleCurrent').textContent=outside('freeze-time')??'—';
  $('#simpleLongest').textContent=outside('longest-freeze')??'—';
 }
@@ -945,7 +994,7 @@ function showTimedHistory(dialog){
 }
 
 // Move the live chart temporarily, preserving the detailed dashboard's selection.
-function openSimpleHistory(name,device=null){
+function openSimpleHistory(name,device=null,compareDay=false){
  if(savedGraph)return;
  extraChart=device;
  savedGraph={selected,comparing,differenceMode,hours,dailyMode,chosenDay,shownRange};
@@ -953,7 +1002,9 @@ function openSimpleHistory(name,device=null){
  shownRange=null;
  dailyMode=false;
  showTimedHistory(historyDialog);
- selectChart(name,false);
+ if(compareDay)hours=24;
+ selectChart(name,compareDay);
+ if(compareDay)selectRange(24);
 }
 historyDialog.onclose=()=>{
  extraChart=null;
@@ -992,16 +1043,17 @@ function dialTrigger(id,name,region){
 for(const [station,dial,prefix] of [['#simpleOutside','#simpleOutdoorDial',''],['#simpleInside','#simpleIndoorDial','indoor-']]){
  historyTrigger($(station+' .degrees'),prefix+'temperature');
  historyTrigger($(station+' .rh'),prefix+'humidity');
+ historyTrigger($(station+' .stationPressure'),prefix+'pressure');
  dialTrigger(dial,prefix+'temperature','tempTap');
  dialTrigger(dial,prefix+'humidity','rhTap');
 }
-historyTrigger($('.lodgePressure'),'pressure');
+$('#temperatureTrend').onclick=()=>openSimpleHistory('temperature',null,true);
 dialTrigger('#simpleBarometer','pressure','pressureTap');
 $('#showSimple').onclick=()=>{
  setSimple($('#simple').hidden);
  dismissMenu();
 };
-for(const el of document.querySelectorAll('.simpleFreezes button'))el.onclick=$('#current').parentElement.onclick;
+for(const el of document.querySelectorAll('.simpleFreezes [aria-controls="freezes"]'))el.onclick=$('#current').parentElement.onclick;
 function seriesLabel(className,text){
  const span=document.createElement('span');
  span.className=className;
@@ -1024,6 +1076,9 @@ function applyDevices(next){
  if(!changed)return;
  outsideName=outside.name;
  insideName=inside.name;
+ $('.trendKey .outsideLine').textContent=outsideName;
+ $('.trendKey .insideLine').textContent=insideName;
+ $('#temperatureTrend').setAttribute('aria-label','Compare '+outsideName+' and '+insideName+' temperatures over the last 24 hours. Dotted line marks freezing at 32°F.');
  $('#roomName').textContent=insideName;
  $('#outdoor .label').textContent=outsideName+' temperature';
  $('#indoor').setAttribute('aria-label',insideName+' readings');
@@ -1031,11 +1086,10 @@ function applyDevices(next){
  $('#differences .label').textContent=insideName+' vs '+outsideName;
  $('#differences').setAttribute('aria-label',insideName+' minus '+outsideName);
  $('#trendPicker p').textContent='Choose how far back to compare readings from '+insideName+' and '+outsideName+'.';
- for(const [id,name] of [['#simpleOutside',outsideName],['#simpleInside',insideName]]){
-  const label=$(id+' > div');
-  label.textContent=name;
-  label.style.fontSize=name.length>8?Math.max(1.45,27/name.length)+'em':'';
- }
+ $('#simpleOutside > div').textContent=outsideName;
+ $('#simpleInside > div').textContent=insideName;
+ const longest=Math.max(outsideName.length,insideName.length);
+ $('.panorama').style.setProperty('--name-size',Math.max(1.45,29/longest)+'em');
  for(const [id,name] of [['#thermometer',outsideName],['#simpleOutdoorDial',outsideName],['#simpleIndoorDial',insideName]]){
   const label=$(id+' .dialTitle');
   label.textContent=name.toUpperCase();

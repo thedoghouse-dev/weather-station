@@ -68,9 +68,11 @@
   </svg>
   <div class="station" id="simpleOutside">
    <div>Outdoor</div><div class="degrees"><span>—</span><sup>°F</sup></div><div class="rh">Connecting…</div>
+   <button class="stationPressure">— hPa</button>
   </div>
   <div class="station" id="simpleInside">
    <div>Indoor</div><div class="degrees"><span>—</span><sup>°F</sup></div><div class="rh">Connecting…</div>
+   <button class="stationPressure">— hPa</button>
   </div>
  </div>
  <div class="simpleGauges">
@@ -79,11 +81,9 @@
   <div class="dial" id="simpleIndoorDial"></div>
  </div>
  <div class="simpleFreezes">
+  <div class="trendKey"><span>24h · °F</span><span class="outsideLine"></span><span class="insideLine"></span></div>
+  <button id="temperatureTrend" aria-haspopup="dialog" aria-controls="simpleHistory"><svg aria-hidden="true"></svg></button>
   <button aria-haspopup="dialog" aria-controls="freezes"><svg viewBox="0 0 32 32" aria-hidden="true"><g id="crystal"><use href="#flake"/><use href="#flake" transform="rotate(60 16 16)"/><use href="#flake" transform="rotate(120 16 16)"/></g></svg><span>Current Freeze<b id="simpleCurrent">—</b></span></button>
-  <div class="lodgePressure" title="Outdoor station pressure">
-   <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13"/><path d="M6 16h3m-1-7 2 2m6-5v3m10 7h-3m-7 0 7-7M11 23h10"/><circle cx="16" cy="16" r="1.7"/></svg>
-   <span>Barometer<b><span id="simplePressure">—</span> <span class="pressureUnit">hPa</span></b></span>
-  </div>
   <button aria-haspopup="dialog" aria-controls="freezes"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#crystal"/></svg><span>Longest Freeze<b id="simpleLongest">—</b></span></button>
  </div>
 </section>
@@ -120,6 +120,7 @@
   <summary>Changelog</summary>
   <ol>
    <li><b>1.0.10</b> Updated the setup guides and project handoff. No changes to sensor or dashboard behavior.</li>
+    <li><b>1.0.12</b> Simple Mountain Lodge now shows pressure below each humidity reading and a 24-hour temperature chart for both sensors, with a dotted 32°F line and smaller freeze timers.</li>
     <li><b>1.0.11</b> Rename devices in Settings without losing history. Add compatible Wi-Fi sensors and view their readings and graphs under More sensors.</li>
    <li><b>1.0.9</b> Moved the time next to the date. Open the upper-right menu to change themes, switch views, enter full screen or check for updates under About.</li>
    <li><b>1.0.8</b> Preview what’s changed before installing a dashboard update.</li>

@@ -1,6 +1,9 @@
 # This workspace also contains unrelated starter-kit projects.
 /*
 !/.gitignore
+!/README.md
+!/PROJECT_CONTEXT.md
+/PROJECT_LOCAL.md
 !/.github/
 !/IndoorWeather/
 !/RoomComfort/

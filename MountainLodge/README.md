@@ -1,4 +1,4 @@
-# Mountain Lodge
+# Weather Station dashboard
 
 ## Installing updates
 
@@ -6,7 +6,7 @@ Open the upper-right menu and tap **About** to see the installed version, the la
 
 GitHub Actions creates a lightweight tag on every push to main, starting with v1.0.0. The patch number is the version workflow run number minus one. A push containing several commits gets one version. Rerunning the same workflow run keeps its number. Failed or skipped workflows may leave gaps. The dashboard checks tags again if a new version is still publishing. Docker caches the installed number in data/dashboard-version.json for offline restarts. Installation and rollback still use exact commit IDs.
 
-The server checks the public GitHub main branch on startup and every five minutes. Tap **Update available** to read **What’s new** for the versions since your last install. If the comparison lacks complete release notes, the dashboard shows up to 12 recent commit summaries and links to the full comparison. **Changelog** lists releases already installed. To proceed, tap **Install update** and **Confirm install**. Anyone with dashboard access can do this, including through Tailscale. Keep access restricted to trusted users. Only trusted maintainers should be able to push to main.
+The server checks the public GitHub main branch on startup and every five minutes. Open **☰ → About** to read **What’s new** for the versions since your last install. If the comparison lacks complete release notes, the dashboard shows up to 12 recent commit summaries and links to the full comparison. **Changelog** lists releases already installed. To proceed, tap **Install update** and **Confirm install**. Anyone with dashboard access can do this, including through Tailscale. Keep access restricted to trusted users. Only trusted maintainers should be able to push to main.
 
 The server checks that the selected revision is still the head of main and ahead of the running version. It verifies the dashboard files against the Git tree before switching. There is a brief interruption during restart. The launcher backs up both logs to releases/ and keeps the previous application if the candidate fails its startup check. Existing tabs refresh when they detect a version change. Updates require GitHub connectivity. Weather collection works offline.
 
@@ -40,13 +40,13 @@ Tap Temperature, Humidity or Pressure in **Indoor vs outdoor** to graph the diff
 
 The Indoor panel reads temperature, relative humidity and station pressure from the IndoorWeather ESP32 every 15 seconds over home Wi-Fi. The dashboard server must be able to reach http://10.0.0.12/readings. If the address changes, set the INDOOR_HOST environment variable to the new IP address before starting the server, or reserve the original address for the device on your router.
 
-Tap an indoor reading to graph it with the same ranges and daily summaries as the outdoor station. Freeze counters use only the outdoor station. While the computer is awake and the server is running, it records about one indoor sample per minute in MountainLodge/indoor-history.jsonl, even when the browser is closed. The dashboard shows up to 30 days and trims the file daily. Each computer keeps its own file. Offline intervals cannot be filled in later.
+Tap an indoor reading to graph it with the same ranges and daily summaries as the outdoor station. Freeze counters use only the outdoor station. The server collects samples even when the browser is closed. The Windows development copy saves separate logs under MountainLodge/ by default. The dashboard shows up to 30 days and trims the file daily. Each computer keeps its own file. Offline intervals cannot be filled in later.
 
-Double-click **Start Weather Station.cmd** on Windows. Open [the dashboard](http://127.0.0.1:8732/) on this computer. Leave the terminal open while using it. If the dashboard is already running the launcher opens the existing page. The first development session runs in the background until sign-out or restart.
+For local development, double-click **Start Weather Station.cmd** on Windows. Open [the dashboard](http://127.0.0.1:8732/) on this computer. Leave the terminal open while using it. If the dashboard is already running the launcher opens the existing page.
 
-The top-right button toggles full screen. Select a history range and touch or hover over the graph to see individual readings. High and low refer to the selected period, including any time the sensor spent indoors. Gaps of more than three minutes are left blank. The dotted freezing line appears when 32°F falls inside the plot. The sun and moon are decorative day and night indicators using 7 AM and 6 PM Mountain Time.
+Choose **☰ → Full screen** to enter full screen. Select a history range and touch or hover over the graph to see individual readings. High and low refer to the selected period, including any time the sensor spent indoors. Gaps of more than three minutes are left blank. The dotted freezing line appears when 32°F falls inside the plot. The sun and moon are decorative day and night indicators using 7 AM and 6 PM Mountain Time.
 
-Use the Mountain Lodge and Vintage Instrument buttons at the top of the screen to change styles. Your choice is stored in this browser. The barometer uses local station pressure in hPa. Its scale is tailored to Pagosa Springs (750–850 hPa). The numeric reading continues beyond the dial limits even if the pointer reaches the end.
+Choose **Mountain Lodge** or **Vintage Instrument** from the upper-right menu. Your choice is stored in this browser. The barometer uses local station pressure in hPa. Its scale is tailored to Pagosa Springs (750–850 hPa). The numeric reading continues beyond the dial limits even if the pointer reaches the end.
 
 Tap the outdoor temperature, humidity or pressure reading in either theme to switch the history graph. The selected measurement and time range are remembered on this device. Pressure is the station reading in hPa. Tap the graph to inspect a past reading.
 
@@ -70,4 +70,4 @@ Use Node.js 22 or newer. Run node server.mjs for a Windows development copy. The
 
 For a new Docker installation, use the archive above to populate app/ beside compose.yaml. Create a data/ directory writable by the configured container user. Set the home server IP in ports, STATION_HOST and the health check, then set both sensor addresses. Run docker compose up -d. Do not overwrite an existing data directory.
 
-The original outdoor firmware already provides /readings. To end the independent cloud uploads, flash the updated RoomComfort sketch to the outdoor board over USB. It needs WifiSettings.h only. The longest-freeze window still uses Mountain Time and requires a clock sync after power-up. During an internet outage before sync, other readings and the current freeze timer still work. Rebooting the sensor resets the running timer. The old Adafruit dashboard will stop updating. The local dashboard and Tailscale shortcut are independent of it.
+The current RoomComfort sketch serves /readings directly and uses WifiSettings.h for Wi-Fi. Adafruit IO is no longer required. The longest freeze is tracked from noon to noon Mountain Time and needs a clock sync after power-up. Other readings and the current freeze timer work while waiting for sync. Rebooting the sensor resets the running timer.

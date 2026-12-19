@@ -1354,9 +1354,7 @@ function renderForecast(){
   forecastStrip.append(badge);
  }
 }
-async function syncForecast(changed){
- const place=settings.location;
- const point=place?[place.latitude,place.longitude].map(n=>n.toFixed(2)).join(','):'';
+async function syncForecast(changed,point){
  if(point!==forecastPoint){
   forecastRequest?.abort();
   forecastRequest=forecastData=null;
@@ -1386,12 +1384,95 @@ async function syncForecast(changed){
   }
  }
 }
+const alertBanner=$('#alertBanner'),alertInfo=$('#alertInfo'),alertStatus=$('#alertStatus');
+let alertPoint,alertRequest,alertData,alertSignature;
+const alertTime=stamp=>dayStamp.format(stamp)+' at '+time.format(stamp)+' MT';
+function renderAlerts(){
+ const now=Date.now();
+ const checked=alertData?.checked;
+ const current=checked&&now-checked<150000;
+ const alerts=current?alertData.alerts.filter(a=>a.expires>now):[];
+ const status=!alertPoint?'Set a station location':!current?
+  (alertRequest&&!alertData?'Checking…':'Unavailable'):alerts.length?alerts.length+' active':'None active';
+ alertStatus.textContent=status;
+ $('#alertSource').textContent='National Weather Service · '+(settings?.location?.name||'Station')+
+  (current?' · Checked '+time.format(checked)+' MT':'');
+ const signature=JSON.stringify([status,alerts]);
+ if(signature===alertSignature)return;
+ alertSignature=signature;
+ const list=$('#alertList');
+ list.replaceChildren();
+ alertBanner.hidden=!alerts.length;
+ if(!alerts.length){
+  list.textContent=current?'No active alerts for this location.':alertPoint?
+   'Unable to confirm current alerts. Check weather.gov for local warnings.':'Choose a location in Settings to check for alerts.';
+  return;
+ }
+ const first=alerts[0];
+ alertBanner.classList.toggle('warning',['Extreme','Severe'].includes(first.severity)||/warning/i.test(first.event));
+ alertBanner.querySelector('strong').textContent=first.event;
+ $('#alertUntil').textContent='Until '+alertTime(first.expires);
+ $('#alertMore').textContent=alerts.length>1?'+'+(alerts.length-1)+' more':'';
+ for(const a of alerts){
+  const details=document.createElement('details');
+  details.open=a===first;
+  function add(tag,text){
+   if(!text)return;
+   const el=document.createElement(tag);
+   el.textContent=text;
+   details.append(el);
+  }
+  add('summary',a.event);
+  add('strong',a.severity+' · Until '+alertTime(a.expires));
+  if(a.onset&&a.onset>now)add('p','Expected onset '+alertTime(a.onset));
+  add('p',a.headline);
+  add('p',a.area);
+  if(a.instruction){add('strong','Instructions');add('p',a.instruction)}
+  add('p',a.description);
+  add('p',a.office);
+  list.append(details);
+ }
+}
+function openAlerts(){
+ renderAlerts();
+ alertInfo.showModal();
+ alertInfo.scrollTop=0;
+}
+alertBanner.onclick=openAlerts;
+$('#alertMenu').onclick=()=>{dismissMenu();openAlerts()};
+async function syncAlerts(point){
+ if(point!==alertPoint){
+  alertRequest?.abort();
+  alertRequest=alertData=null;
+  alertPoint=point;
+  alertInfo.close();
+ }
+ if(!point||alertRequest){renderAlerts();return}
+ const request=alertRequest=new AbortController();
+ if(!alertData)renderAlerts();
+ try{
+  const response=await fetch('/api/alerts',{signal:AbortSignal.any([request.signal,AbortSignal.timeout(12000)])});
+  if(!response.ok)throw Error();
+  const data=await response.json();
+  if(request===alertRequest)alertData=data.point===point?data:null;
+ }catch{
+  if(!request.signal.aborted)alertData=null;
+ }finally{
+  if(request===alertRequest){
+   alertRequest=null;
+   renderAlerts();
+  }
+ }
+}
 function applyDevices(next){
  if(settings&&next.version<settings.version)return;
  const changed=next.version!==settings?.version;
  settings=next;
  applyTemperatureUnit(next.temperatureUnit);
- void syncForecast(changed);
+ const place=settings.location;
+ const point=place?[place.latitude,place.longitude].map(n=>n.toFixed(2)).join(','):'';
+ void syncForecast(changed,point);
+ void syncAlerts(point);
  const [outside,inside,...extras]=settings.devices;
  $('#settings').disabled=false;
  $('#sensors').hidden=!extras.length;
@@ -1582,4 +1663,6 @@ $('#sensors').onclick=()=>{
  showSensors();
  $('#sensorList').showModal();
 };
-selectRange(hours);setSimple(localStorage.simpleView==='true');setInterval(clock,5000);poll();
+selectRange(hours);setSimple(localStorage.simpleView==='true');setInterval(clock,5000);
+setInterval(()=>{if(alertData?.checked)renderAlerts()},5000);
+poll();

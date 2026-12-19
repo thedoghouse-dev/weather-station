@@ -49,6 +49,7 @@ test('shared device settings and independent history survive a restart',async t=
  assert.deepEqual(await search('00000'),[]);
  assert.deepEqual(await search('Denver, ZZ'),[]);
  assert.deepEqual(await search('123 Main St'),[]);
+ assert.deepEqual(await get('/api/alerts'),{alerts:[],checked:null});
  const {settings}=await get('/api/weather');
  assert.equal(settings.temperatureUnit,'F');
  const before=readFileSync(file('out.jsonl'),'utf8');
@@ -90,7 +91,7 @@ test('shared device settings and independent history survive a restart',async t=
  assert.equal(JSON.parse(readFileSync(file(third.id+'-history.jsonl'),'utf8'))[1],33);
 });
 
-test('NWS forecast shares requests, handles overnight and expires offline without mixing locations',async t=>{
+test('NWS forecast and alerts share requests, filter expired messages and handle outages and location changes',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'weather-forecast-'));
  const location={latitude:39.741,longitude:-104.991};
  const devices=[{id:'outdoor',name:'Outside'},{id:'indoor',name:'Inside'}];
@@ -99,8 +100,29 @@ test('NWS forecast shares requests, handles overnight and expires offline withou
   let now=Date.parse('2026-01-01T03:00:00-07:00'),count=0;
   Date.now=()=>now;
   process.on('message',minutes=>{now+=minutes*60000;process.send(count)});
+  let requests=0;
+  const alerts='https://api.weather.gov/alerts/active?point=39.74,-104.99';
+  const start=now;
+  const stamp=ms=>new Date(start+ms).toISOString();
+  const sample={event:'Wind Advisory',status:'Actual',messageType:'Alert',severity:'Moderate',
+   effective:stamp(-10000),expires:stamp(600000),instruction:'Example instructions'};
+  function feature(id,overrides={}){
+   return {properties:{...sample,id,...overrides}};
+  }
+  function bulletin(){
+   requests++;
+   if(requests===1)return Response.json({features:[
+    feature('a'),feature('a'),feature('test',{status:'Test'}),feature('old',{expires:stamp(-1000)}),
+    feature('ended',{ends:stamp(-1000)}),feature('future',{effective:stamp(5000)}),
+    feature('cancel',{messageType:'Cancel'}),
+    feature('b',{event:'Storm Warning',messageType:'Update',severity:'Severe',ends:stamp(2000),onset:stamp(1000)})
+   ]});
+   if(requests===2)return Response.json({features:[]});
+   throw Error('Offline');
+  }
   const forecast='https://api.weather.gov/gridpoints/BOU/63,62/forecast';
   globalThis.fetch=async url=>{
+   if(url===alerts)return bulletin();
    if(url==='https://api.weather.gov/points/39.74,-104.99')
     return Response.json({properties:{forecast,timeZone:'America/Denver'}});
    if(url===forecast&&++count===1){
@@ -129,6 +151,19 @@ test('NWS forecast shares requests, handles overnight and expires offline withou
   worker.send(minutes);
   return (await message)[0];
  };
+ const alerts=async()=> (await fetch(base+'/api/alerts')).json();
+ const [initial,shared]=await Promise.all([alerts(),alerts()]);
+ assert.deepEqual(initial,shared);
+ assert.deepEqual(initial.alerts.map(a=>a.id),['b','a']);
+ assert.equal(initial.alerts[0].instruction,'Example instructions');
+ await advance(0.05);
+ assert.deepEqual((await alerts()).alerts.map(a=>a.id),['a']);
+ await advance(1);
+ const clear=await alerts();
+ assert.ok(clear.checked);
+ assert.deepEqual(clear.alerts,[]);
+ await advance(1);
+ assert.equal((await alerts()).checked,null);
  const [first,second]=await Promise.all([get(),get()]);
  assert.deepEqual(first,second);
  assert.equal(first.days.length,5);
@@ -143,5 +178,6 @@ test('NWS forecast shares requests, handles overnight and expires offline withou
  const change=await fetch(base+'/api/devices',{method:'POST',headers:{'X-Station-Settings':'1'},
   body:JSON.stringify({version:1,devices,location:{latitude:40,longitude:-105}})});
  assert.equal(change.status,200);
+ assert.deepEqual(await alerts(),{point:'40.00,-105.00',alerts:[],checked:null});
  assert.deepEqual(await get(),{point:'40.00,-105.00',days:[]});
 });

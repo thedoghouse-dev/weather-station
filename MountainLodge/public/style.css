@@ -590,9 +590,9 @@ body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-ind
 
 /* Shared five-day strip below the active dashboard. */
 body:has(#forecast:not([hidden])){--strip:clamp(68px,11svh,128px)}
-body:has(#forecast:not([hidden])) #simple{height:calc(100svh - var(--strip))}
+body:has(#forecast:not([hidden])) #simple{height:calc(100svh - var(--strip) - var(--banner,0px))}
 @media(min-width:711px) and (min-aspect-ratio:11/10){
- body:has(#forecast:not([hidden])) main{height:calc(100svh - var(--strip));min-height:530px}
+ body:has(#forecast:not([hidden])) main{height:calc(100svh - var(--strip) - var(--banner,0px));min-height:530px}
  body:has(#forecast:not([hidden])) .primary{font-size:min(12vw,16svh)}
  body:has(#forecast:not([hidden])) #indoor{font-size:clamp(11px,min(1.36vw,1.8svh),32px);padding-block:.35em}
  body.vintage:has(#forecast:not([hidden])) .instruments .dial{width:min(19vw,26svh)}
@@ -628,4 +628,39 @@ body:has(#forecast:not([hidden])) #simple{height:calc(100svh - var(--strip))}
  #forecast svg{grid-row:2;width:30px;justify-self:center}
  #forecast b{grid-column:1;font-size:1em}
  #forecast small{grid-row:4;font-size:.9em}
+}
+
+/* Only reserve banner space while an NWS alert is active. */
+body:has(#alertBanner:not([hidden])){--banner:clamp(44px,6svh,76px)}
+#alertBanner:not([hidden]){
+ display:flex;align-items:center;justify-content:center;gap:.65em;width:100%;height:var(--banner);
+ padding:0 3%;background:#ffca69;color:#30200b;font:600 clamp(15px,2.5svh,26px)/1.2 'Segoe UI',sans-serif
+}
+#alertBanner.warning{background:#a72124;color:white}
+#alertBanner:hover{filter:brightness(1.1)}
+#alertBanner svg{width:1.3em;flex:none;stroke-width:2}
+#alertBanner strong{font:700 1.1em/1.15 'Segoe UI',sans-serif;color:inherit;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#alertList strong{font:600 1em/1.35 'Segoe UI',sans-serif;color:var(--gold);white-space:normal}
+#alertBanner span{font-size:.9em;white-space:nowrap}
+#alertMore:empty{display:none}
+#alertMore{padding:.15em .55em;background:#0002;border:1px solid currentColor;border-radius:1em}
+#alertStatus{color:var(--gold);font-size:.82em;text-align:right}
+#alertInfo{width:min(94vw,660px);overflow-wrap:anywhere}
+#alertInfo form{float:right}
+#alertList{clear:both}
+#alertList details{border-block-start:1px solid var(--line)}
+#alertList summary{cursor:pointer;padding:.8em 0;font-size:1.2em;font-weight:600;color:var(--gold)}
+#alertList p{white-space:pre-line;font-size:1em}
+@media(max-width:710px){
+ #alertUntil{display:none}
+ body:has(#alertBanner:not([hidden])) #simple{min-height:480px}
+ #alertBanner:not([hidden]){font-size:clamp(14px,3.8vw,17px);gap:.45em}
+}
+@media(min-width:711px) and (min-aspect-ratio:11/10){
+ body:has(#alertBanner:not([hidden])) main{min-height:486px}
+ body:has(#alertBanner:not([hidden])) .primary{font-size:min(12vw,13svh)}
+ body:has(#alertBanner:not([hidden])) #indoor{font-size:clamp(10px,min(1.36vw,1.65svh),32px)}
+ body.vintage:has(#alertBanner:not([hidden])) .instruments .dial{width:min(19vw,23svh)}
+ body.vintage:has(#alertBanner:not([hidden])) .instruments #barometer{width:min(21vw,25svh)}
+ body:has(#alertBanner:not([hidden])) #simple{font-size:min(1vw,1.34svh)}
 }

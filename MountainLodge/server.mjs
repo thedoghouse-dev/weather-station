@@ -173,11 +173,14 @@ async function refresh(){
 // Only the hub contacts NWS. Share one request and cache across all displays.
 const nws='https://api.weather.gov';
 let forecastCache;
-async function nwsProperties(url){
+async function nwsJSON(url){
  const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(8000),
   headers:{'User-Agent':'WeatherStation/1.0 (https://github.com/thedoghouse-dev/weather-station)',Accept:'application/geo+json'}});
  if(!response.ok)throw Error('NWS '+response.status);
- return (await response.json()).properties;
+ return response.json();
+}
+async function nwsProperties(url){
+ return (await nwsJSON(url)).properties;
 }
 async function refreshForecast(cache){
  try{
@@ -231,6 +234,43 @@ async function forecastFor(location){
  if(early&&days.length)days[0].early=early;
  return {point,updated:cache.updated,stale:cache.failed,days:days.slice(0,5)};
 }
+// Active bulletins are independent of the slower five-day forecast cache.
+let alertCache;
+const severityRank=['Extreme','Severe','Moderate','Minor','Unknown'];
+async function refreshAlerts(cache){
+ try{
+  const {features}=await nwsJSON(nws+'/alerts/active?point='+cache.point);
+  const alerts=new Map();
+  for(const {properties:p} of features){
+   if(p.status!=='Actual'||!['Alert','Update'].includes(p.messageType))continue;
+   const effective=Date.parse(p.effective||p.sent);
+   const expires=Math.min(Date.parse(p.expires),p.ends?Date.parse(p.ends):Infinity);
+   if(!p.id||!p.event||!Number.isFinite(effective)||!Number.isFinite(expires))continue;
+   const severity=severityRank.includes(p.severity)?p.severity:'Unknown';
+   alerts.set(p.id,{id:p.id,event:p.event,severity,effective,expires,onset:Date.parse(p.onset)||null,
+    area:p.areaDesc,office:p.senderName,headline:p.headline,description:p.description,instruction:p.instruction});
+  }
+  cache.alerts=[...alerts.values()].sort((a,b)=>severityRank.indexOf(a.severity)-severityRank.indexOf(b.severity)
+   ||a.expires-b.expires);
+  cache.checked=Date.now();
+ }catch{
+  cache.alerts=[];
+  cache.checked=null;
+ }
+ cache.retry=Date.now()+60000;
+}
+async function alertsFor(location){
+ if(!location)return {alerts:[],checked:null};
+ const point=[location.latitude,location.longitude].map(n=>n.toFixed(2)).join(',');
+ if(alertCache?.point!==point)alertCache={point,retry:0};
+ const cache=alertCache;
+ if(Date.now()>=cache.retry){
+  cache.pending??=refreshAlerts(cache).finally(()=>{cache.pending=null});
+  await cache.pending;
+ }
+ const now=Date.now();
+ return {point,checked:cache.checked,alerts:cache.alerts.filter(a=>a.effective<=now&&a.expires>now)};
+}
 const server=createServer(async (req,res)=>{
  const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':type==='image/png'?'private, max-age=3600':'no-store','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",'X-Content-Type-Options':'nosniff'});res.end(data)};
  if(req.headers.host!==host+':'+port)return send(403,'text/plain','Forbidden');
@@ -252,6 +292,7 @@ const server=createServer(async (req,res)=>{
  }
  if(req.method!=='GET')return send(403,'text/plain','Forbidden');
  const json=data=>send(200,'application/json',JSON.stringify(data));
+ if(req.url==='/api/alerts')return json(await alertsFor(config.location));
  if(req.url==='/api/forecast')return json(await forecastFor(config.location));
  if(req.url.startsWith('/api/locations?')){
   const query=new URLSearchParams(req.url.split('?')[1]).get('q')||'';

@@ -1,7 +1,22 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mountain Lodge · Weather Station</title><link rel="icon" href="range.png"><link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head>
-<body><main>
+<body>
+<div aria-live="polite" aria-atomic="true">
+ <button id="alertBanner" hidden aria-haspopup="dialog" aria-controls="alertInfo">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3Q12 1 13 3L23 20Q24 22 21 22H3Q0 22 1 20Z M12 9v5m0 4v.2"/></svg>
+  <strong></strong><span id="alertUntil"></span><span id="alertMore"></span>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+ </button>
+</div>
+<dialog class="devicePanel" id="alertInfo" aria-labelledby="alertHeading">
+ <form method="dialog"><button autofocus>Close ×</button></form>
+ <h2 id="alertHeading">Weather alerts</h2>
+ <p id="alertSource"></p>
+ <div id="alertList"></div>
+ <p>Keep official warning notifications enabled. This display depends on internet access and periodic updates.</p>
+</dialog>
+<main>
 <header>
 <span id="date"></span>
 <b id="clock"></b>
@@ -15,6 +30,7 @@
 <button id="showSimple" aria-controls="simple">Simple view</button>
 <button id="full">Full screen</button>
 <button id="sensors" aria-haspopup="dialog" hidden>More sensors</button>
+<button id="alertMenu" aria-haspopup="dialog">Weather alerts <span id="alertStatus">Checking…</span></button>
 <button id="settings" aria-haspopup="dialog" disabled>Settings</button>
 <button id="about" aria-haspopup="dialog">About <span>Updates</span></button>
 </div>
@@ -139,7 +155,7 @@
    <button id="findPlace" type="button">Find location</button>
    <div id="placeResults" role="status"></div>
    <p>Search runs offline on the hub. ZIP and town coordinates are approximate. Times use Mountain Time.</p>
-   <p>For forecasts, the hub sends coordinates rounded to two decimal places to the National Weather Service. Sensor readings stay local.</p>
+   <p>For forecasts and weather alerts, the hub sends coordinates rounded to two decimal places to the National Weather Service. Sensor readings stay local.</p>
    <p>Adapted from <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a> US postal data (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>).</p>
    <details id="manualPlace"><summary>Enter coordinates manually</summary>
     <label>Latitude<input type="number" id="latitude" min="-90" max="90" step="any"></label>
@@ -173,6 +189,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.25</b> Tap the banner for active National Weather Service alerts, affected areas and instructions. Check alert status in the menu.</li>
     <li><b>1.0.24</b> The date and time are now centered together in both themes and views. The menu stays on the right.</li>
     <li><b>1.0.23</b> Tap any day in the five-day National Weather Service forecast for details. US ZIP and town searches now work offline.</li>
     <li><b>1.0.22</b> A gold sun and blue crescent moon now mark the ends of the Mountain Lodge progress bar. They switch sides at sunrise and sunset.</li>

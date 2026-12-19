@@ -2,7 +2,9 @@
 :root{color-scheme:dark;--gold:#edbc71;--line:#ab915658;--ivory:#fff1cd;--pine:#061f1b}
 body{margin:0;background:var(--pine);color:var(--ivory);font-family:Georgia,serif}
 main{width:100%;height:100svh;min-height:560px;display:grid;grid-template-rows:9% 39% 17% 6% 29%;font-size:clamp(14px,min(1.4vw,2.2vh),32px)}
-header,.tools,.label,nav{display:flex;align-items:center}
+.tools,.label,nav{display:flex;align-items:center}
+header,.simpleTop{display:grid;align-items:center;grid-template-columns:minmax(44px,1fr) auto auto minmax(44px,1fr)}
+#date,#simpleDate{grid-column:2;text-align:center}
 header{padding:0 4%;gap:1em;border-bottom:1px solid var(--line);background:#051b18}
 svg{stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;fill:none;stroke-width:1.6}
 h2{font-weight:400;margin:0}
@@ -417,7 +419,7 @@ main[hidden]{display:none}
 }
 #simple:not([hidden]){display:grid;grid-template-rows:12% 56% 32%}
 #simple>.panorama,#simple>.simpleGauges,.vintage #simple>.simpleFreezes{border-top:max(1px,.13em) solid var(--brass)}
-.simpleTop,.panorama{display:flex;align-items:center;justify-content:space-between}
+.panorama{display:flex;align-items:center;justify-content:space-between}
 .simpleTop{padding:0 .4em;text-transform:uppercase;font-size:3.35em;letter-spacing:.055em}
 .panorama{isolation:isolate;position:relative;text-align:center}
 /* A single landscape spans the readings and the transparent chart. */

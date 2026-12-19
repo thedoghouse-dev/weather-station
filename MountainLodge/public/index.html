@@ -70,9 +70,10 @@
   <span id="simpleTime"></span></div>
  <div class="panorama">
   <button class="simpleSky" aria-haspopup="dialog">
-   <span>Sunrise<b id="sunrise"></b></span>
+   <span><span id="skyStartLabel">Sunrise</span><b id="skyStart"></b></span>
    <svg class="skyIcon" viewBox="0 0 64 64" aria-hidden="true"></svg>
-   <span>Sunset<b id="sunset"></b></span>
+   <span><span id="skyEndLabel">Sunset</span><b id="skyEnd"></b></span>
+   <span id="skyTrack" aria-hidden="true" hidden></span>
    <small id="phaseName"></small>
   </button>
   <div class="station" id="simpleOutside">
@@ -153,6 +154,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.21</b> Mountain Lodge now tracks daylight from sunrise to sunset in gold and nighttime from sunset to the next sunrise in blue. Tap the sun or moon for dates, times and the percentage elapsed.</li>
     <li><b>1.0.20</b> Choose Fahrenheit or Celsius in Settings for all screens. In Simple view, tap the ice cube beside the current freeze duration to see the longest freeze and its timing above the history table.</li>
     <li><b>1.0.19</b> Both Simple themes now show the duration and timing of the longest recorded freeze in the past 30 days. Tap Longest Freeze to see the matching history.</li>
     <li><b>1.0.18</b> Both Simple themes now show a droplet for humidity and a barometer for pressure. Tap either icon to see that sensor’s history.</li>

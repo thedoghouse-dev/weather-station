@@ -434,6 +434,13 @@ body:not(.vintage) #temperatureTrend svg{filter:drop-shadow(0 1px 2px #000)}
  font:500 clamp(12px,1.4em,40px)/1.25 'Segoe UI',sans-serif;padding:0;border-radius:1em;text-shadow:0 1px 4px #001810}
 .simpleSky span{color:var(--brass)}
 .simpleSky b{display:block;color:var(--paper);font-weight:500;white-space:nowrap}
+#skyTrack{grid-column:1/-1;justify-self:center;width:62%;height:max(3px,.18em);margin:.45em 0 .55em;
+ color:#a9ddff;background:#d0e6ff42;border-radius:1em;position:relative}
+.day #skyTrack{color:var(--brass);background:#ffe1a842}
+#skyTrack::before,#skyTrack::after{content:"";position:absolute;background:currentColor}
+#skyTrack::before{inset:0 auto 0 0;width:var(--elapsed);border-radius:inherit}
+#skyTrack::after{left:var(--elapsed);top:50%;transform:translate(-50%,-50%);width:.48em;height:.48em;
+ border-radius:50%;box-shadow:0 0 .45em currentColor}
 .simpleSky small{position:static;grid-column:1/-1;font-size:.94em;letter-spacing:.04em;color:#e1e9d8}
 body:not(.day,.vintage) #simple{background:radial-gradient(ellipse at 50% 38%,#1a3758,#081829 60%,#030e1b)}
 body:not(.day,.vintage) #simple::before{filter:grayscale(1) sepia(.8) hue-rotate(165deg) saturate(1.9) brightness(.74)}

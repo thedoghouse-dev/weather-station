@@ -466,29 +466,59 @@ function moonShape(angle){
   '<path fill="#fff4d9" d="M32 8 A24 24 0 0 '+sweep+' 32 56 A'+width+' 24 0 0 '+inner+' 32 8Z"/>';
 }
 let skyKey='';
+// Use actual adjacent events so a night spans midnight and clock changes.
+function skyInterval(now,location){
+ const today=ordinal(now);
+ const events=[];
+ for(const day of [today-1,today,today+1]){
+  const {rise,set}=sunTimes(day,location);
+  if(Number.isFinite(rise))events.push({at:rise,rise:true});
+  if(Number.isFinite(set))events.push({at:set,rise:false});
+ }
+ events.sort((a,b)=>a.at-b.at);
+ const i=events.findIndex(event=>event.at>now);
+ if(i<1||events[i-1].rise===events[i].rise)return null;
+ const start=events[i-1].at,end=events[i].at;
+ return {day:events[i-1].rise,start,end,elapsed:(now-start)/(end-start)};
+}
 function updateSky(now){
  const key=Math.floor(now/60000)+'/'+settings?.version;
  if(key===skyKey)return;
  skyKey=key;
  const location=settings?.location,phase=lunarPhase(now);
- const {rise,set}=location?sunTimes(ordinal(now),location):{};
+ const interval=location&&skyInterval(now,location);
  const hour=Number(fmt({hour:'numeric',hourCycle:'h23'}).format(now));
- const timed=Number.isFinite(rise)&&Number.isFinite(set);
- const day=timed?now>=rise&&now<set:location?rise==='Polar day':hour>=7&&hour<18;
+ const polar=location&&!interval?sunTimes(ordinal(now),location).rise:null;
+ const day=interval?.day??(location?polar==='Polar day':hour>=7&&hour<18);
  document.body.classList.toggle('day',day);
- $('#sunrise').textContent=timed?time.format(rise):'—';
- $('#sunset').textContent=timed?time.format(set):'—';
- const evening=timed?set:now+((18-hour)*60-new Date(now).getUTCMinutes())*60000;
+ const first=day?'Sunrise':'Sunset',last=day?'Sunset':'Sunrise';
+ $('#skyStartLabel').textContent=first;
+ $('#skyEndLabel').textContent=last;
+ $('#skyStart').textContent=interval?time.format(interval.start):'—';
+ $('#skyEnd').textContent=interval?time.format(interval.end):'—';
+ const track=$('#skyTrack');
+ track.hidden=!interval;
+ let progress='';
+ if(interval){
+  track.style.setProperty('--elapsed',interval.elapsed*100+'%');
+  progress=Math.floor(interval.elapsed*100)+'% of '+(day?'daylight':'the night')+' elapsed';
+ }
+ const evening=interval?.end??now+((18-hour)*60-new Date(now).getUTCMinutes())*60000;
  const caption=day?'Tonight’s moon: '+lunarPhase(evening).name.toLowerCase():phase.name;
  $('#phaseName').textContent=caption+(location?'':' · Set location');
+ $('.simpleSky').title=progress;
+ const schedule=interval?first+' '+time.format(interval.start)+' · '+last+' '+time.format(interval.end)+' · '+progress+' · ':'';
+ $('.simpleSky').setAttribute('aria-label',schedule+$('#phaseName').textContent);
  const moon=moonShape(phase.angle);
  for(const [i,icon] of document.querySelectorAll('.skyIcon').entries()){
   icon.innerHTML=day?'<defs><linearGradient id="sunlight'+i+'" x2="1" y2="1"><stop stop-color="#fff2c2"/><stop offset=".55" stop-color="#ffba52"/><stop offset="1" stop-color="#fff3b4"/></linearGradient></defs><circle cx="32" cy="32" r="23" fill="url(#sunlight'+i+')"/>':moon;
  }
  $('#moonDisc').innerHTML=moon;
  $('#phaseDetails').textContent=phase.name+' · '+phase.percent+'% illuminated';
- $('#solarDetails').textContent=location?(location.name||'Station')+' · '+(timed?
-  'Sunrise '+time.format(rise)+' · Sunset '+time.format(set)+' MT':rise):
+ const stamp=t=>dayStamp.format(t)+' '+time.format(t);
+ $('#solarDetails').textContent=location?(location.name||'Station')+' · '+(interval?
+  first+' '+stamp(interval.start)+' → '+last+' '+stamp(interval.end)+' MT · '+progress:
+  typeof polar==='string'?polar:'Sun times unavailable'):
   'Set a station location for sunrise and sunset. The current day schedule is 7 AM to 6 PM Mountain Time.';
  $('#editLocation').disabled=!settings;
 }

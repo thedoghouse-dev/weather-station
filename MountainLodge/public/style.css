@@ -133,11 +133,14 @@ header{gap:.5em}#date,#clock{font-size:1.3em}
 .vintage{--pine:#171512;--gold:#efc17b;--line:#b98950aa;--ivory:#ffedc5}
 .vintage button[aria-pressed=true]{color:#311a09;background:linear-gradient(165deg,#bf8942,#ffdf96 46%,#c79449)}
 .dial{position:relative;aspect-ratio:1;height:87%;max-width:28vw;border-radius:50%;
- background:conic-gradient(from 25deg,#91521e,#ffedab 8%,#c08736 14%,#673307 23%,#f1be61 35%,#ffe5a0 40%,#9a601d 50%,#fbd680 59%,#71400e 69%,#d99136 78%,#fff4bb 85%,#cc8848 91%,#91521e);
- box-shadow:0 .35em .72em #000b,inset 0 0 0 1px #ffde91,inset 0 0 0 .14em #553318,inset 0 0 0 .2em #ffdc86}
+ background:#39220e;
+ box-shadow:0 .25em .35em #000e,.2em .7em 1.25em #000b,inset 0 0 0 1px #fdde9b}
+.dial canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;pointer-events:none}
+.walnut{display:none}
+.vintage .walnut{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:.5;mask-image:radial-gradient(ellipse at 45% 35%,#000 10%,#0006 85%);z-index:-1;pointer-events:none}
 .dial>svg{position:absolute;inset:0;width:100%;height:100%;stroke:none}
 .dial text{fill:#271a10;stroke:none;text-anchor:middle;font-family:Georgia,'Times New Roman',serif;font-variant-numeric:lining-nums}
-.hand{opacity:0;transform-origin:50% 126px;transform-box:fill-box;transition:transform 1.1s cubic-bezier(.23,.86,.36,1);filter:drop-shadow(1px 2px 1.4px #45230266)}
+.hand{opacity:0;transform-origin:50% 115px;transform-box:fill-box;transition:transform 1.1s cubic-bezier(.23,.86,.36,1);filter:drop-shadow(1px 2.5px 1.1px #36150280)}
 .vintage .label svg{color:var(--gold);width:1.18em}
 .vintage strong{color:#ffcc7f;font-size:2em}
 .vintage small{position:static;align-self:center;font-size:.72em;color:#d7ba8e;max-width:4em;text-align:center}
@@ -337,7 +340,7 @@ body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-ind
 .vintage #skyTrack{width:68%;margin:1.35em 0 1em}
 .vintage #phaseName{max-width:none;text-align:center;font:italic 1em/1.25 Georgia,serif;color:var(--paper)}
 .vintage .simpleSky:focus-visible{outline:2px solid var(--brass)}
-.vintage #simple{--brass:#ecc17f;--paper:#ffedc5;background:radial-gradient(ellipse at 50% 40%,#392d20 0%,#201912 54%,#120f0d 95%);box-shadow:inset 0 0 5em #070503aa}
+.vintage #simple{position:relative;isolation:isolate;--brass:#ecc17f;--paper:#ffedc5;background:radial-gradient(ellipse at 50% 40%,#392d20 0%,#201912 54%,#120f0d 95%);box-shadow:inset 0 0 5em #070503aa}
 .vintage .simpleGauges{grid-area:2/1;display:grid;grid-template-columns:34% 34%;justify-content:space-between;place-items:center;container-type:size}
 .simpleGauges .dial{height:auto;width:min(31vw,93cqh);max-width:none;margin:0;container-type:inline-size}
 .simpleGauges .dial button{position:absolute;padding:0}
@@ -345,8 +348,8 @@ body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-ind
  left:29%;width:42%;height:7.6%;border-radius:.3em;white-space:nowrap;
  font:bold 7cqw/1 Georgia,serif;color:#562d0e
 }
-.simpleGauges .gaugeHumidity{top:77%}
-.simpleGauges .gaugePressure{top:84.6%;font-size:5.8cqw}
+.simpleGauges .gaugeHumidity{top:73.8%}
+.simpleGauges .gaugePressure{top:80.7%;font-size:5.8cqw}
 /* Expand touch targets away from the shared boundary on small dials. */
 .simpleGauges .gaugeHumidity::before,.simpleGauges .gaugePressure::before{
  content:"";position:absolute;left:0;width:100%;height:max(100%,24px)
@@ -402,7 +405,7 @@ body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-ind
 }
 @media(max-height:480px){#freezeRecord:not([hidden]){padding:.35em 1em}}
 @media(max-width:360px){.simpleFreezes{font-size:11px}}
-.simpleGauges .dialTap{inset:0 0 23%;border-radius:50% 50% 25% 25%}
+.simpleGauges .dialTap{inset:0 0 26.2%;border-radius:50% 50% 25% 25%}
 .simpleGauges .dial button:focus-visible{outline:2px solid #472a0f;outline-offset:-2px}
 #simpleHistory{width:min(94vw,78em);max-width:96vw;height:min(82svh,42em);max-height:96svh;padding:0;border:1px solid var(--gold);border-radius:.7em;color:var(--ivory);background:var(--pine);box-shadow:0 1em 4em #000a;font:clamp(15px,1.4vw,30px) Georgia,serif}
 #simpleHistory[open]{display:flex;flex-direction:column}

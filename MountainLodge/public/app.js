@@ -865,8 +865,80 @@ document.addEventListener('fullscreenchange',()=>{
  $('#full').textContent=document.fullscreenElement?'Exit full screen':'Full screen';
 });
 new ResizeObserver(draw).observe(plot);
+// Render the static brass once, independently of sensor updates. Each step
+// describes the radius, surface tilt and brightness of a turned section.
+function brassRing(){
+ const profile=[
+  [125,-1.4,.15],[127,-1.3,.42],[129,-.6,.85],[130,.22,1.12],
+  [131,.7,.64],[132,-.7,.22],[133,-.55,.94],[134,.4,1.05],
+  [135,.7,.5],[136,-.85,.72],[139,-.42,1],[142,0,1.1],
+  [145,.45,1],[147,.93,.93],[148,1.3,.55],[149,-.5,.92],[150,1.25,.55]
+ ];
+ const rim=document.createElement('canvas');
+ const size=rim.width=rim.height=900;
+ const ctx=rim.getContext('2d'),pixels=ctx.createImageData(size,size);
+ // Broad room reflections and narrow highlights from a window on the left.
+ const light=(distance,width)=>Math.exp(-((distance/width)**2));
+ const reflection=(angle,width)=>light(2*Math.sin(angle/2),width);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const u=(x+.5)*300/size-150,v=(y+.5)*300/size-150;
+  const r=Math.sqrt(u*u+v*v);
+  if(r<125||r>150)continue;
+  let i=1;
+  while(profile[i][0]<r)i++;
+  const [a,tilt,gain]=profile[i-1],[b,next,brightness]=profile[i];
+  const t=(r-a)/(b-a),angle=Math.atan2(v,u);
+  const slope=tilt+(next-tilt)*t+.016*Math.sin(7*r)+.012*Math.sin(15*r);
+  const ray=angle+.48*slope;
+  const shine=.42+.21*Math.cos(ray+2.2)+.15*Math.cos(5*ray)+.12*Math.sin(9*ray)
+   +1.45*reflection(ray+2.25,.32)+.94*reflection(ray+.43,.18)+.84*reflection(ray-1.02,.31)
+   +.84*reflection(ray-2.85,.19)+.78*light(slope+.22,.09)+.44*light(slope-.48,.12);
+  const grain=.035*Math.sin(14*r)+.08*(Math.random()-.5);
+  const exposure=Math.max(0,(shine+grain)*(gain+(brightness-gain)*t));
+  const l=exposure<.8?exposure:.8+1.05*(1-Math.exp(.8-exposure));
+  const j=(y*size+x)*4;
+  pixels.data[j]=255*l;
+  pixels.data[j+1]=188*l+30*l*l;
+  pixels.data[j+2]=76*l+47*l*l;
+  pixels.data[j+3]=255;
+ }
+ ctx.putImageData(pixels,0,0);
+ return rim;
+}
+
+// A single shared grain pattern follows the full length of the walnut panel.
+function finishInstruments(){
+ if($('.dial canvas'))return;
+ const rim=brassRing();
+ for(const dial of document.querySelectorAll('.simpleGauges .dial')){
+  const layer=rim.cloneNode();
+  layer.setAttribute('aria-hidden','true');
+  layer.width=layer.height=600;
+  const brush=layer.getContext('2d');
+  brush.imageSmoothingQuality='high';
+  brush.drawImage(rim,0,0,600,600);
+  dial.prepend(layer);
+ }
+ const wood=document.createElement('canvas');
+ wood.className='walnut';
+ wood.setAttribute('aria-hidden','true');
+ const w=wood.width=1024,h=wood.height=640;
+ const ctx=wood.getContext('2d'),pixels=ctx.createImageData(w,h);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const line=y+5*Math.sin(x*.008+y*.025)+2*Math.sin(x*.016-y*.04)+.4*Math.sin(x*.043+y*.13);
+  const value=46+7*Math.sin(line*.09)+5*Math.sin(line*.41)+5*Math.cos(line*1.6)
+    +3*Math.sin(line*2.8)+9*(Math.random()-.5);
+  const j=(y*w+x)*4;
+  pixels.data[j]=value*1.23;
+  pixels.data[j+1]=value*.73;
+  pixels.data[j+2]=value*.42;
+  pixels.data[j+3]=255;
+ }
+ ctx.putImageData(pixels,0,0);
+ $('#simple').prepend(wood);
+}
 // Each engraved scale and its needle use the same 240-degree sweep.
-function instrument(id,key,title,unit,min,max,major,precision,simple=false){
+function instrument(id,key,title,unit,min,max,major,precision){
  const face=$('#'+id);
  const angle=f=>240*f-120;
  function dialTicks(){
@@ -874,28 +946,50 @@ function instrument(id,key,title,unit,min,max,major,precision,simple=false){
   for(let i=0;i<=major*10;i++){
    const rad=angle(i/(major*10)),a=rad*Math.PI/180;
    const big=i%10===0,mid=i%5===0;
-   ticks.push(`<path transform="rotate(${rad})" stroke-width="${big?2:mid?1.3:.72}" d="M0 -131V-${big?113:mid?118:123}"/>`);
-   if(big)ticks.push(`<text x="${99*Math.sin(a)}" y="${5-99*Math.cos(a)}" font-size="16">${Math.round(min+(max-min)*i/(major*10))}</text>`);
+   ticks.push(`<path transform="rotate(${rad})" stroke-width="${big?2:mid?1.3:.72}" d="M0 -116V-${big?101:mid?105:109}"/>`);
+   if(big)ticks.push(`<text x="${87*Math.sin(a)}" y="${5-87*Math.cos(a)}" font-size="16">${Math.round(min+(max-min)*i/(major*10))}</text>`);
   }
   return ticks.join('');
  }
  face.innerHTML=`<svg viewBox="-150 -150 300 300" role="img">
  <defs>
- <radialGradient id="${id}paper" cx=".46" cy=".44" r=".58"><stop stop-color="#fff9df"/><stop offset=".74" stop-color="#f7e7bc"/><stop offset=".89" stop-color="#e3c792"/><stop offset="1" stop-color="#805521"/></radialGradient>
- <radialGradient id="${id}cap" cx=".32" cy=".24" r=".8"><stop stop-color="#fff7be"/><stop offset=".4" stop-color="#edb554"/><stop offset=".83" stop-color="#724016"/><stop offset="1" stop-color="#321b07"/></radialGradient>
- <filter id="${id}grain"><feTurbulence baseFrequency=".54" numOctaves="3" stitchTiles="stitch"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+ <radialGradient id="${id}paper" cx=".56" cy=".6" r=".6">
+  <stop stop-color="#fff6db"/><stop offset=".7" stop-color="#efdfb9"/><stop offset="1" stop-color="#c9aa76"/>
+ </radialGradient>
+ <radialGradient id="${id}recess" cx=".5" cy=".5" fx=".63" fy=".65" r=".5">
+  <stop offset=".77" stop-color="#321901" stop-opacity="0"/><stop offset=".94" stop-color="#321901" stop-opacity=".18"/><stop offset="1" stop-color="#170c03" stop-opacity=".85"/>
+ </radialGradient>
+ <radialGradient id="${id}cap" cx=".3" cy=".22" r=".82">
+  <stop stop-color="#fffce5"/><stop offset=".18" stop-color="#ffe7a0"/><stop offset=".44" stop-color="#dc9d44"/>
+  <stop offset=".72" stop-color="#79400f"/><stop offset=".9" stop-color="#412206"/><stop offset="1" stop-color="#eebf78"/>
+ </radialGradient>
+ <linearGradient id="${id}glass" x1=".22" y1="0" x2=".6" y2=".8">
+  <stop stop-color="white" stop-opacity=".51"/><stop offset=".48" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+ </linearGradient>
+ <filter id="${id}grain"><feTurbulence baseFrequency=".6" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
  </defs>
- <circle r="141" fill="url(#${id}paper)" stroke="#422506" stroke-width="2"/>
- <circle r="138" fill="white" filter="url(#${id}grain)" opacity=".17"/>
- <circle r="133" stroke="#815b2b" stroke-width=".9"/>
- <g class="dialTicks" stroke="#412d1c">${dialTicks()}</g>
- ${simple?'':'<path d="M-72 105Q0 155 72 105M-68 105Q0 150 68 105" fill="none" stroke="#936929" stroke-width=".7"/>'}
- <g class="hand"><path d="M0 -126L4 0L2 16L-2 16L-4 0Z" fill="#112b3d" stroke="#081a22" stroke-width="1"/>
- <path d="M0 -113L-2 0" stroke="#6292ad" stroke-width="1.2"/><circle cy="19" r="5" stroke="#142c39" stroke-width="3" fill="none"/></g>
- <circle r="11" fill="url(#${id}cap)" stroke="#694720"/><circle r="7.5" fill="url(#${id}cap)" stroke="#f3c16b" stroke-width=".8"/>
- <text class="dialTitle" y="46" font-size="13" letter-spacing="1.5" font-weight="bold">${title}</text>
- <text y="${simple?78:82}" font-size="${key==='pressure'?34:37}" font-weight="bold" class="number">—</text>
- ${simple?'':'<g class="trendTarget"><title>Change trend period</title><rect x="-76" y="86" width="152" height="44" fill="transparent"/><text y="108" class="direction"></text></g>'}
+ <circle r="126" fill="url(#${id}paper)" stroke="#241507" stroke-width="2"/>
+ <circle r="125" fill="white" filter="url(#${id}grain)" opacity=".19"/>
+ <circle r="125" fill="url(#${id}recess)"/>
+ <circle r="119" stroke="#67401d" stroke-width=".85"/>
+ <circle r="117" stroke="#815e36" stroke-width=".45"/>
+ <g class="dialTicks" stroke="#332313">${dialTicks()}</g>
+ ${[-1,1].map(side=>`<g transform="translate(${side*73} 70) rotate(${side*37})">
+  <circle r="5" fill="#5c3b1a" stroke="#fff2c6" stroke-width=".8"/>
+  <circle r="4" fill="url(#${id}cap)"/><path d="M-3.3 0h6.6" stroke="#482500" stroke-width="1.3"/>
+ </g>`).join('')}
+ <path d="M-50 83h18m64 0h18" stroke="#a28250" stroke-width=".7"/>
+ <text class="dialTitle" y="36" font-size="13" letter-spacing="1.5" font-weight="bold">${title}</text>
+ <text y="67" font-size="37" font-weight="bold" class="number">—</text>
+ <g class="hand">
+  <path d="M0 -115L4.5 -6L2 15H-2L-4.5 -6Z" fill="#152a39" stroke="#0b151c" stroke-width="1"/>
+  <path d="M0 -110L0 -5H-3.8Z" fill="#688292"/>
+  <circle cy="17" r="4.8" stroke="#182733" stroke-width="3.4" fill="none"/>
+ </g>
+ <circle r="11.5" fill="url(#${id}cap)" stroke="#492a0b"/>
+ <circle r="8.4" fill="url(#${id}cap)" stroke="#ffdd91" stroke-width=".8"/>
+ <path d="M-122 3A122 122 0 0 1 100 -70Q-14 -28 -97 62Z" fill="url(#${id}glass)"/>
+ <path d="M-112 -43A120 120 0 0 1 -45 -111M101 64A120 120 0 0 1 76 93" fill="none" stroke="#fff" opacity=".36" stroke-width="1.8"/>
  </svg>`;
  const hand=face.querySelector('.hand'),number=face.querySelector('.number');
  return {key,update(value){
@@ -915,14 +1009,13 @@ function instrument(id,key,title,unit,min,max,major,precision,simple=false){
    suffix.setAttribute('font-size',unit===' hPa'?'17':'25');
    suffix.textContent=unit;number.append(suffix);
   }
-  if(simple){
-   number.setAttribute('font-size',valid&&value.toFixed(1).length>4?'32':'37');
-  }
+  number.setAttribute('font-size',valid&&value.toFixed(1).length>4?'30':'34');
   face.querySelector('svg').setAttribute('aria-label',face.querySelector('.dialTitle').textContent+' '+number.textContent);
  }};
 }
 function setTheme(theme){
  const data=theme==='data',vintage=theme==='vintage';
+ if(vintage)finishInstruments();
  document.body.classList.toggle('vintage',vintage);
  document.body.classList.toggle('dataView',data);
  $('main').hidden=!data;
@@ -1053,8 +1146,8 @@ async function pollIndoor(){
 pollIndoor();
 const simpleDate=fmt({weekday:'short',month:'short',day:'numeric'});
 const simpleDials={
- '#simpleOutside':instrument('simpleOutdoorDial','temperature','OUTDOOR','°F',-40,120,8,1,true),
- '#simpleInside':instrument('simpleIndoorDial','temperature','INDOOR','°F',-40,120,8,1,true)
+ '#simpleOutside':instrument('simpleOutdoorDial','temperature','OUTDOOR','°F',-40,120,8,1),
+ '#simpleInside':instrument('simpleIndoorDial','temperature','INDOOR','°F',-40,120,8,1)
 };
 const trendSvg=$('#temperatureTrend svg');
 function drawTemperatureTrend(now){
@@ -1469,7 +1562,7 @@ function applyDevices(next){
  for(const [id,name] of [['#simpleOutdoorDial',outsideName],['#simpleIndoorDial',insideName]]){
   const label=$(id+' .dialTitle');
   label.textContent=name.toUpperCase();
-  label.setAttribute('font-size',Math.min(18,164/name.length));
+  label.setAttribute('font-size',Math.min(16,140/name.length));
  }
  for(const [key,chart] of Object.entries(charts)){
   graphTypes[key]={...chart,title:outsideName==='Outdoor'?chart.title:outsideName+' '+key};

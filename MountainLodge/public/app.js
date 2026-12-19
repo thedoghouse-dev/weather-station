@@ -1272,11 +1272,126 @@ function applyTemperatureUnit(unit){
  $('#roomTemp').textContent=indoorLive?temperature(indoorLive.f).toFixed(1)+tempUnit:'—';
  updateToday(Date.now());
 }
+// Local SVGs keep the display independent of remote icon downloads.
+function forecastIcon({summary,day}){
+ const sun='<g stroke="#ffc764"><circle cx="16" cy="16" r="6" fill="#efb453"/><path d="M16 3v4m0 18v4M3 16h4m18 0h4M7 7l3 3m12 12 3 3M7 25l3-3m12-12 3-3"/></g>';
+ const moon='<path fill="#ffdf94" stroke="#ffe9b7" d="M19 4a12 12 0 1 0 9 19A13 13 0 0 1 19 4Z"/>';
+ const cloud='<path stroke="#eff6ff" fill="#97bdd3" d="M8 21a5 5 0 0 1 0-10 8 8 0 0 1 15 2 4 4 0 1 1 1 8Z"/>';
+ const precip=/snow|flurr|sleet|ice/i.test(summary)?'<path stroke="#cff5ff" d="M10 23v7m-3-5 6 3m0-3-6 3m15-5v7m-3-5 6 3m0-3-6 3"/>':
+  /thunder/i.test(summary)?'<path fill="#ffce62" stroke="#ffce62" d="M16 18h5l-5 6h3l-7 7 2-6h-3Z"/>':
+  /rain|shower|drizzle/i.test(summary)?'<path stroke="#7dcfff" stroke-width="2.5" d="M10 24l-2 4m9-4-2 5m9-5-2 4"/>':
+  /fog|haze|smoke/i.test(summary)?'<path d="M5 25h18m-13 4h17"/>':'';
+ const sky=day?sun:moon;
+ const art=precip?cloud+precip:/partly|mostly sunny|mostly clear/i.test(summary)?
+  '<g transform="translate(10 -1) scale(.7)">'+sky+'</g><g transform="translate(0 6)">'+cloud+'</g>':
+  /cloud|overcast/i.test(summary)?'<g transform="translate(0 3)">'+cloud+'</g>':sky;
+ return '<svg viewBox="0 0 32 32" aria-hidden="true">'+art+'</svg>';
+}
+const forecastStrip=$('#forecast'),forecastDialog=$('#forecastInfo');
+let forecastPoint,forecastData,forecastDue=0,forecastRequest;
+function forecastDate(day,weekday){
+ return new Date(day.date+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',weekday,
+  ...(weekday==='long'?{month:'short',day:'numeric'}:{})});
+}
+function forecastTemp(period){
+ return Math.round(temperature(period.f));
+}
+function openForecast(day){
+ $('#forecastHeading').textContent=forecastDate(day,'long');
+ $('#forecastLocation').textContent=settings.location.name||'Station location';
+ const list=$('#forecastPeriods');
+ list.replaceChildren();
+ for(const p of [day.early,...day.periods].filter(Boolean)){
+  const section=document.createElement('section');
+  const heading=document.createElement('strong'),stats=document.createElement('div'),text=document.createElement('p');
+  heading.innerHTML=forecastIcon(p);
+  heading.append((p===day.early?'Overnight':p.day?'Day':'Night')+' · '+forecastTemp(p)+tempUnit);
+  stats.textContent=[p.wind&&'Wind '+p.wind,p.chance!=null?'Precipitation '+p.chance+'%':''].filter(Boolean).join(' · ');
+  text.textContent=p.details;
+  section.append(heading,stats,text);
+  list.append(section);
+ }
+ $('#forecastSource').textContent='National Weather Service · '+(forecastData.stale?'Cached · ':'')+
+  'Updated '+dayStamp.format(forecastData.updated)+' at '+time.format(forecastData.updated)+' MT'+
+  (tempUnit==='°C'?' · NWS descriptions use °F.':'');
+ showTimedHistory(forecastDialog);
+ forecastDialog.scrollTop=0;
+}
+function renderForecast(){
+ forecastStrip.hidden=!forecastPoint;
+ forecastStrip.replaceChildren();
+ if(!forecastPoint)return;
+ if(!forecastData?.days.length){
+  forecastStrip.textContent=forecastRequest?'Getting NWS forecast…':'NWS forecast unavailable';
+  return;
+ }
+ for(const [i,day] of forecastData.days.entries()){
+  const [first,night]=day.periods;
+  const button=document.createElement('button');
+  const label=i?forecastDate(day,'short'):first.day?'Today':'Tonight';
+  const chance=first.chance==null?'':first.chance+'%';
+  button.type='button';
+  button.setAttribute('aria-haspopup','dialog');
+  button.innerHTML=forecastIcon(first)+'<span></span><small></small><b></b>';
+  button.querySelector('span').textContent=label;
+  const temps=button.querySelector('b');
+  if(first.day)temps.append(forecastTemp(first)+'°');
+  const low=first.day?night:first;
+  if(low){
+   const value=document.createElement('em');
+   value.textContent=(first.day?'  ':'')+forecastTemp(low)+'°';
+   temps.append(value);
+  }
+  button.querySelector('small').textContent=chance;
+  button.setAttribute('aria-label',[label,first.summary,first.day?'High '+forecastTemp(first)+tempUnit:'',
+   low?'Low '+forecastTemp(low)+tempUnit:'',chance&&chance+' precipitation'].filter(Boolean).join(', '));
+  button.onclick=()=>openForecast(day);
+  forecastStrip.append(button);
+ }
+ if(forecastData.stale){
+  const badge=document.createElement('span');
+  badge.textContent='Cached';
+  forecastStrip.append(badge);
+ }
+}
+async function syncForecast(changed){
+ const place=settings.location;
+ const point=place?[place.latitude,place.longitude].map(n=>n.toFixed(2)).join(','):'';
+ if(point!==forecastPoint){
+  forecastRequest?.abort();
+  forecastRequest=forecastData=null;
+  forecastPoint=point;
+  forecastDue=0;
+  forecastDialog.close();
+ }
+ if(!point||forecastRequest||Date.now()<forecastDue){
+  if(changed)renderForecast();
+  return;
+ }
+ const request=forecastRequest=new AbortController();
+ if(!forecastData)renderForecast();
+ try{
+  const response=await fetch('/api/forecast',{signal:AbortSignal.any([request.signal,AbortSignal.timeout(20000)])});
+  if(!response.ok)throw Error();
+  const data=await response.json();
+  if(data.point!==point)return;
+  forecastData=data;
+ }catch{
+  if(!request.signal.aborted)forecastData=null;
+ }finally{
+  if(request===forecastRequest){
+   forecastRequest=null;
+   forecastDue=Date.now()+5*60000;
+   renderForecast();
+  }
+ }
+}
 function applyDevices(next){
  if(settings&&next.version<settings.version)return;
  const changed=next.version!==settings?.version;
  settings=next;
  applyTemperatureUnit(next.temperatureUnit);
+ void syncForecast(changed);
  const [outside,inside,...extras]=settings.devices;
  $('#settings').disabled=false;
  $('#sensors').hidden=!extras.length;

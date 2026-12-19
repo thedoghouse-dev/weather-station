@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
@@ -38,6 +38,17 @@ test('shared device settings and independent history survive a restart',async t=
   method:'POST',headers,body:JSON.stringify({version,devices,location,temperatureUnit})
  });
  await start();
+ // All non-sensor requests from the worker are blocked above.
+ const search=query=>get('/api/locations?q='+encodeURIComponent(query));
+ const [zip]=await search('10001');
+ assert.equal(zip.name,'New York, New York');
+ assert.ok(zip.latitude>40&&zip.latitude<41&&zip.longitude<-73&&zip.longitude>-75);
+ assert.equal((await search('02108'))[0].name,'Boston, Massachusetts');
+ assert.deepEqual(await search('denver, co'),await search('Denver, Colorado'));
+ assert.equal((await search('Denver, CO')).length,1);
+ assert.deepEqual(await search('00000'),[]);
+ assert.deepEqual(await search('Denver, ZZ'),[]);
+ assert.deepEqual(await search('123 Main St'),[]);
  const {settings}=await get('/api/weather');
  assert.equal(settings.temperatureUnit,'F');
  const before=readFileSync(file('out.jsonl'),'utf8');
@@ -77,4 +88,60 @@ test('shared device settings and independent history survive a restart',async t=
  assert.equal((await get('/api/weather')).settings.location,null);
  assert.equal((await fetch(url+path)).status,404);
  assert.equal(JSON.parse(readFileSync(file(third.id+'-history.jsonl'),'utf8'))[1],33);
+});
+
+test('NWS forecast shares requests, handles overnight and expires offline without mixing locations',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'weather-forecast-'));
+ const location={latitude:39.741,longitude:-104.991};
+ const devices=[{id:'outdoor',name:'Outside'},{id:'indoor',name:'Inside'}];
+ writeFileSync(join(dir,'devices.json'),JSON.stringify({version:1,location,devices}));
+ const worker=spawn(process.execPath,['--input-type=module','-e',`
+  let now=Date.parse('2026-01-01T03:00:00-07:00'),count=0;
+  Date.now=()=>now;
+  process.on('message',minutes=>{now+=minutes*60000;process.send(count)});
+  const forecast='https://api.weather.gov/gridpoints/BOU/63,62/forecast';
+  globalThis.fetch=async url=>{
+   if(url==='https://api.weather.gov/points/39.74,-104.99')
+    return Response.json({properties:{forecast,timeZone:'America/Denver'}});
+   if(url===forecast&&++count===1){
+    const start=Date.parse('2025-12-31T18:00:00-07:00');
+    const iso=i=>new Date(start+i*43200000-7*3600000).toISOString().slice(0,19)+'-07:00';
+    const periods=Array.from({length:13},(_,i)=>({startTime:iso(i),endTime:iso(i+1),isDaytime:i%2===1,
+     temperature:20+i,temperatureUnit:'F',shortForecast:'Snow',probabilityOfPrecipitation:{value:i}}));
+    return Response.json({properties:{periods}});
+   }
+   throw Error('Offline');
+  };
+  await import('./server.mjs');
+ `],{cwd:new URL('.',import.meta.url),stdio:['ignore','pipe','inherit','ipc'],env:{
+  ...process.env,STATION_HOST:'127.0.0.1',STATION_BIND:'127.0.0.1',STATION_PORT:'0',
+  INDOOR_FILE:join(dir,'in.jsonl'),OUTDOOR_FILE:join(dir,'out.jsonl')
+ }});
+ t.after(async()=>{
+  if(worker.exitCode===null){const exit=once(worker,'exit');worker.kill();await exit}
+  rmSync(dir,{recursive:true,force:true});
+ });
+ const [line]=await Promise.race([once(worker.stdout,'data'),once(worker,'exit')]);
+ const base=String(line).trim().split(' ').at(-1);
+ const get=async()=> (await fetch(base+'/api/forecast')).json();
+ const advance=async minutes=>{
+  const message=once(worker,'message');
+  worker.send(minutes);
+  return (await message)[0];
+ };
+ const [first,second]=await Promise.all([get(),get()]);
+ assert.deepEqual(first,second);
+ assert.equal(first.days.length,5);
+ assert.equal(first.days[0].early.chance,0);
+ assert.deepEqual(first.days[0].periods.map(p=>p.f),[21,22]);
+ assert.equal(await advance(31),1);
+ const backup=await get();
+ assert.equal(backup.stale,true);
+ assert.deepEqual(backup.days,first.days);
+ assert.equal(await advance(360),2);
+ assert.deepEqual((await get()).days,[]);
+ const change=await fetch(base+'/api/devices',{method:'POST',headers:{'X-Station-Settings':'1'},
+  body:JSON.stringify({version:1,devices,location:{latitude:40,longitude:-105}})});
+ assert.equal(change.status,200);
+ assert.deepEqual(await get(),{point:'40.00,-105.00',days:[]});
 });

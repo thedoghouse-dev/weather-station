@@ -103,6 +103,14 @@
   <button id="freezeButton" aria-haspopup="dialog" aria-controls="freezes" title="Current freeze · Show freeze history"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#iceCube"/></svg><b id="simpleCurrent">—</b></button>
  </div>
 </section>
+<section id="forecast" hidden aria-label="Five-day National Weather Service forecast"></section>
+<dialog class="devicePanel" id="forecastInfo" aria-labelledby="forecastHeading">
+ <form method="dialog"><button autofocus>Close ×</button></form>
+ <h2 id="forecastHeading"></h2>
+ <p id="forecastLocation"></p>
+ <div id="forecastPeriods"></div>
+ <p id="forecastSource"></p>
+</dialog>
 <dialog class="devicePanel" id="skyInfo" aria-labelledby="skyHeading">
  <form method="dialog"><button>Close ×</button></form>
  <h2 id="skyHeading">Sun &amp; Moon</h2>
@@ -130,7 +138,9 @@
    <label>US ZIP, city and state, or full address<input id="place" maxlength="200" placeholder="ZIP or City, ST" autocomplete="off"></label>
    <button id="findPlace" type="button">Find location</button>
    <div id="placeResults" role="status"></div>
-   <p>Search sends only a ZIP or city and state to <a href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noreferrer">Open-Meteo / GeoNames</a>. The hub shares the selected town and coordinates. Times use Mountain Time.</p>
+   <p>Search runs offline on the hub. ZIP and town coordinates are approximate. Times use Mountain Time.</p>
+   <p>For forecasts, the hub sends coordinates rounded to two decimal places to the National Weather Service. Sensor readings stay local.</p>
+   <p>Adapted from <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a> US postal data (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>).</p>
    <details id="manualPlace"><summary>Enter coordinates manually</summary>
     <label>Latitude<input type="number" id="latitude" min="-90" max="90" step="any"></label>
     <label>Longitude (negative for west)<input type="number" id="longitude" min="-180" max="180" step="any"></label>
@@ -151,6 +161,7 @@
  <div class="logTop"><h2 id="updateTitle">Update available</h2>
   <form method="dialog"><button autofocus>Close ×</button></form>
  </div>
+ <p class="tagline">No subscription, no account required. Your weather data stays in your home.</p>
  <div class="versionRow">Installed version <code id="installedVersion"></code></div>
  <p id="versionInfo" role="status"></p>
  <p id="lastChecked"></p>
@@ -162,6 +173,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.23</b> Tap any day in the five-day National Weather Service forecast for details. US ZIP and town searches now work offline.</li>
     <li><b>1.0.22</b> A gold sun and blue crescent moon now mark the ends of the Mountain Lodge progress bar. They switch sides at sunrise and sunset.</li>
     <li><b>1.0.21</b> Mountain Lodge now tracks daylight from sunrise to sunset in gold and nighttime from sunset to the next sunrise in blue. Tap the sun or moon for dates, times and the percentage elapsed.</li>
     <li><b>1.0.20</b> Choose Fahrenheit or Celsius in Settings for all screens. In Simple view, tap the ice cube beside the current freeze duration to see the longest freeze and its timing above the history table.</li>

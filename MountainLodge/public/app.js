@@ -1043,14 +1043,20 @@ function updateSimple(now,live){
   const valid=Number.isFinite(f);
   $(id+' .degrees span').textContent=valid?f.toFixed(1):'—';
   $(id+' .degrees').classList.toggle('wide',valid&&f.toFixed(1).length>4);
-  $(id+' .rh').textContent=valid?(Number.isFinite(rh)?Math.round(rh)+'% RH':'— RH'):'Offline';
-  $(id+' .stationPressure').textContent=(Number.isFinite(hpa)?hpa.toFixed(1):'—')+' hPa';
-  if(document.body.classList.contains('vintage')){
-   simpleDials[id].update(f);
-   const gauge=$(id==='#simpleOutside'?'#simpleOutdoorDial':'#simpleIndoorDial');
-   gauge.querySelector('.gaugeHumidity').textContent=$(id+' .rh').textContent;
-   gauge.querySelector('.gaugePressure').textContent=$(id+' .stationPressure').textContent;
+  const indoor=id==='#simpleInside',prefix=indoor?'indoor-':'';
+  function reading(metric,text,description){
+   const label=(indoor?insideName:outsideName)+' '+description+' · Show history';
+   for(const el of document.querySelectorAll('[data-history="'+prefix+metric+'"]')){
+    el.querySelector('span').textContent=text;
+    el.title=label;
+    el.setAttribute('aria-label',label);
+   }
   }
+  const humidity=valid?(Number.isFinite(rh)?Math.round(rh)+'%':'—'):'Offline';
+  const pressure=Number.isFinite(hpa)?hpa.toFixed(1):'—';
+  reading('humidity',humidity,'relative humidity '+humidity);
+  reading('pressure',pressure,'barometric pressure '+pressure+' hPa');
+  if(document.body.classList.contains('vintage'))simpleDials[id].update(f);
  }
  station('#simpleOutside',outside('temperature'),outside('humidity'),outside('pressure'));
  const room=now-indoorLiveTime<45000?indoorLive:null;
@@ -1119,6 +1125,13 @@ historyDialog.onclose=()=>{
 };
 function historyTrigger(el,name){
  el.dataset.history=name;
+ const metric=graphTypes[name].metric||name;
+ if(metric==='humidity'||metric==='pressure'){
+  const icon=$('#'+metric).parentElement.querySelector('.label svg').cloneNode(true);
+  icon.classList.add('readingIcon');
+  icon.setAttribute('aria-hidden','true');
+  el.replaceChildren(document.createElement('span'),icon);
+ }
  const label=graphTypes[name].title+' history';
  el.title=label;
  el.setAttribute('aria-label',label);

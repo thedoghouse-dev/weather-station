@@ -16,8 +16,17 @@
  <div id="alertList"></div>
  <p>Keep official warning notifications enabled. This display depends on internet access and periodic updates.</p>
 </dialog>
-<main>
+<template id="readingIcons"><svg viewBox="0 0 32 32"><path d="M16 2C13 9 6 15 6 20a10 10 0 0 0 20 0C26 15 19 9 16 2ZM10 20q0 5 5 6"/></svg><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><path d="M7 16h2m7-9v2m-6 1 1 1m12 5h2M16 16l6-6m-9 13h6"/><circle cx="16" cy="16" r="1.5"/></svg></template>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="iceCube" stroke="#dff8ff" stroke-width="1.8">
+  <path fill="#54aedb" d="M3 10Q3 7 6 6L14 3Q16 2 18 3L26 6Q29 7 29 10V21Q29 24 26 25L18 29Q16 30 14 29L6 25Q3 24 3 21Z"/>
+  <path fill="#8bd9f7" d="M3 9L16 14V29L6 25Q3 24 3 21Z"/>
+  <path fill="#bceeff" d="M3 9Q3 7 6 6L14 3Q16 2 18 3L26 6Q29 7 29 9L16 14Z"/>
+  <path d="M7 15V20L10 21.5M21 16L25 14" stroke="white" stroke-width="2.4"/>
+ </g>
+</defs></svg>
+<main id="dataView" hidden>
 <header>
+<div class="dataBrand"><svg viewBox="0 0 30 20" aria-hidden="true"><path d="M1 11h6l4-8 6 14 4-9 3 3h5"/></svg>Data View</div>
 <span id="date"></span>
 <b id="clock"></b>
 <div id="dashboardMenu">
@@ -25,9 +34,9 @@
 <div id="menuPanel" hidden>
 <div role="group" aria-label="Display theme">
 <button data-theme="lodge" aria-pressed="true">Mountain Lodge</button>
-<button data-theme="vintage" aria-pressed="false">Vintage Instrument</button>
+<button data-theme="vintage" aria-pressed="false">Vintage Instruments</button>
+<button data-theme="data" aria-pressed="false">Data View</button>
 </div>
-<button id="showSimple" aria-controls="simple">Simple view</button>
 <button id="full">Full screen</button>
 <button id="sensors" aria-haspopup="dialog" hidden>More sensors</button>
 <button id="alertMenu" aria-haspopup="dialog">Weather alerts <span id="alertStatus">Checking…</span></button>
@@ -36,41 +45,30 @@
 </div>
 </div>
 </header>
-<section class="hero">
-<button class="sky" aria-haspopup="dialog" aria-label="Sunrise, sunset and moon phase"><svg viewBox="0 0 64 64" aria-hidden="true" class="skyIcon"></svg></button>
-<div class="reading"><div id="outdoor"><div class="label">Outdoor temperature</div>
-<div class="primary"><span id="temp">—</span><sup>°F</sup></div></div>
-<div id="status"><span role="status">Connecting to station…</span><button id="trendPeriod" aria-haspopup="dialog">1h trends</button></div></div>
+<section id="dataReadings" aria-label="Sensor measurements">
+ <div class="dataHead"><h2>Live readings</h2><span id="dataCount"></span></div>
+ <div id="readingScroll">
+  <table id="dataTable" aria-label="Latest readings">
+   <thead><tr><th>Sensor</th><th>Temp <span id="dataUnit">°F</span></th><th>RH %</th><th>hPa</th></tr></thead>
+   <tbody></tbody>
+   <tfoot><tr><th>Difference<span id="deltaNames"></span></th>
+    <td><button id="diffTemp">—</button></td><td><button id="diffHumidity">—</button></td><td><button id="diffPressure">—</button></td>
+   </tr></tfoot>
+  </table>
+ </div>
+ <div id="dayStats">
+  <div class="dataHead"><h2>Today</h2><span id="statsName"></span></div>
+  <table aria-label="Today's extremes"><thead><tr><th>Measurement</th><th>Low</th><th>High</th></tr></thead><tbody></tbody></table>
+ </div>
 </section>
-<section class="instruments" aria-label="Outdoor instruments">
-<div class="dial" id="thermometer"></div><div class="dial" id="barometer"></div><div class="dial" id="hygrometer"></div>
-</section>
-<section class="metrics">
-<div><span class="label"><svg viewBox="0 0 32 32"><path d="M16 2C13 9 6 15 6 20a10 10 0 0 0 20 0C26 15 19 9 16 2ZM10 20q0 5 5 6"/></svg>Humidity</span><strong id="humidity">—</strong></div>
-<div><span class="label"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><path d="M7 16h2m7-9v2m-6 1 1 1m12 5h2M16 16l6-6m-9 13h6"/><circle cx="16" cy="16" r="1.5"/></svg>Station pressure</span><strong id="pressure">—</strong></div>
-<div><span class="label"><svg viewBox="0 0 32 32" aria-hidden="true">
- <g id="iceCube" stroke="#dff8ff" stroke-width="1.8">
-  <path fill="#54aedb" d="M3 10Q3 7 6 6L14 3Q16 2 18 3L26 6Q29 7 29 10V21Q29 24 26 25L18 29Q16 30 14 29L6 25Q3 24 3 21Z"/>
-  <path fill="#8bd9f7" d="M3 9L16 14V29L6 25Q3 24 3 21Z"/>
-  <path fill="#bceeff" d="M3 9Q3 7 6 6L14 3Q16 2 18 3L26 6Q29 7 29 9L16 14Z"/>
-  <path d="M7 15V20L10 21.5M21 16L25 14" stroke="white" stroke-width="2.4"/>
- </g>
-</svg>Current freeze</span><strong id="current">—</strong></div>
-<div><span class="label"><svg viewBox="0 0 32 32"><circle cx="16" cy="18" r="12"/><path d="M13 2h6m-3 0v4m0 5v7l5 3M25 9l2-2"/></svg>Longest freeze</span><strong id="longest">—</strong><small>Since noon MT</small></div>
-</section>
-<section id="indoor" aria-label="Indoor readings">
- <div class="roomName"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9"/></svg><span id="roomName">Indoor</span> <span id="roomStatus" role="status">Connecting</span></div>
- <div class="roomTemperature"><b id="roomTemp">—</b></div>
- <div>Humidity <b id="roomHumidity">—</b></div>
- <div>Pressure <b id="roomPressure"><span id="roomPressureValue">—</span><span class="unit" hidden> hPa</span></b></div>
-</section>
-<section id="differences" aria-label="Current indoor differences from outdoors">
- <span class="label">Indoor vs outdoor</span>
- <div>Temperature <b id="diffTemp">—</b></div>
- <div title="Humidity difference in percentage points">Humidity <b id="diffHumidity">—</b></div>
- <div>Pressure <b id="diffPressure">—</b></div>
-</section>
+<div id="dataFooter">
+ <button id="trendPeriod" aria-haspopup="dialog">1h trends</button>
+ <button>Freeze <b id="current">—</b></button>
+ <button>Longest since noon <b id="longest">—</b></button>
+ <button class="sky" aria-haspopup="dialog">Sun &amp; Moon</button>
+</div>
 <section class="history">
+<div id="seriesName"></div>
 <div class="tools"><h2>Temperature history</h2><button id="compare" aria-pressed="false" aria-controls="plot" aria-label="Compare indoor and outdoor temperatures">Compare</button><span id="extremes"></span><nav aria-label="History range"><button data-hours="3">3h</button><button data-hours="6">6h</button><button data-hours="12">12h</button><button data-hours="24">24h</button><button data-hours="168" aria-label="7 days">7d</button><button data-hours="720" aria-label="30 days">30d</button></nav></div>
 <div id="dailyTools" hidden>
  <div role="group" aria-label="History view"><button id="perDay">Daily highs &amp; lows</button><button id="trend">Trend</button></div>
@@ -81,7 +79,7 @@
 <div id="plot"><svg id="chart" role="img" aria-label="Outdoor temperature over time"></svg><div id="cursor" hidden></div><output hidden></output><p id="empty">Loading readings…</p></div>
 </section>
 </main>
-<section id="simple" aria-label="Simple weather station" hidden>
+<section id="simple" aria-label="Weather instruments" hidden>
  <div class="simpleTop"><span id="simpleDate"></span>
   <span id="simpleTime"></span></div>
  <div class="panorama">
@@ -189,6 +187,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.26</b> Choose Mountain Lodge, Vintage Instruments or Data View. Tap any sensor reading in Data View to graph its history.</li>
     <li><b>1.0.25</b> Tap the banner for active National Weather Service alerts, affected areas and instructions. Check alert status in the menu.</li>
     <li><b>1.0.24</b> The date and time are now centered together in both themes and views. The menu stays on the right.</li>
     <li><b>1.0.23</b> Tap any day in the five-day National Weather Service forecast for details. US ZIP and town searches now work offline.</li>

@@ -17,30 +17,19 @@ const dayStamp=fmt({month:'short',day:'numeric'});
 const time=fmt({hour:'numeric',minute:'2-digit'}),date=fmt({weekday:'long',month:'short',day:'numeric'});
 let weather=null,failed=false,hours=Number(localStorage.range)||3,points=[],xPos,plotWidth;
 if(![3,6,12,24,168,720].includes(hours))hours=3;
+function outdoorOnline(now){
+ const t=weather?.values?.temperature?.time;
+ return !!(t&&!failed&&!weather.problem&&now-t<180000&&now-t>=-60000);
+}
 function clock(){
  const now=Date.now();
  if(summaryDay!==ordinal(now))updateToday(now);
  $('#clock').textContent=time.format(now);
  $('#date').textContent=date.format(now);
  updateSky(now);
- const t=weather?.values?.temperature?.time;
- const live=t&&!failed&&!weather.problem&&now-t<180000&&now-t>=-60000;
- updateTrends(now,live);
- updateDifferences(now,live);
+ const live=outdoorOnline(now);
  if(!$('#simple').hidden)updateSimple(now,live);
- const el=$('#status');
- el.classList.toggle('live',!!live);
- el.querySelector('span').textContent=t?(live?'Live  ·  Updated ':failed||weather.problem?'Offline  ·  Last reading ':'Delayed  ·  Last reading ')+
- (date.format(now)===date.format(t)?'':date.format(t)+' ')+time.format(t)+' MT':
- failed||weather?.problem?'Station unavailable · Retrying…':'Connecting to station…';
-}
-function metric(id,value,suffix){
- const el=$(id);
- const reading=el.querySelector('b')||document.createElement('b');
- if(!reading.parentNode)el.replaceChildren(reading);
- if(value==null){reading.textContent='—';return}
- const unit=document.createElement('span');
- unit.textContent=suffix;reading.replaceChildren(String(value),unit);
+ else renderReadings(now,live);
 }
 let displayedVersion,installing=false;
 const updateDialog=$('#updateInfo'),installButton=$('#install'),cancelInstall=$('#cancelInstall');
@@ -191,14 +180,6 @@ async function poll(){
   weather=await response.json(); failed=false;
   if(weather.settings)applyDevices(weather.settings);
   showUpdate(weather.update);
-  const v=weather.values;
-  const get=k=>v.temperature&&v[k]&&Math.abs(v.temperature.time-v[k].time)<180000?v[k].value:null;
-  for(const dial of dials) dial.update(get(dial.key));
-  $('#temp').textContent=temperature(v.temperature?.value)?.toFixed(1)??'—';
-  metric('#humidity',get('humidity'),'%');
-  metric('#pressure',get('pressure')?.toFixed(1),' hPa');
-  $('#current').textContent=get('freeze-time')??'—';
-  $('#longest').textContent=get('longest-freeze')??'—';
   updateToday(Date.now());
   draw();
  }catch{failed=true}
@@ -207,7 +188,7 @@ async function poll(){
 const svg=$('#chart'),plot=$('#plot');
 const charts={
  temperature:{title:'Temperature',field:'history',unit:'°F',digits:1,axis:'°',scale:1},
- humidity:{title:'Humidity',field:'humidityHistory',unit:'%',digits:0,axis:'%',scale:1},
+ humidity:{title:'Humidity',field:'humidityHistory',unit:'%',digits:1,axis:'%',scale:1},
  pressure:{title:'Pressure',field:'pressureHistory',unit:' hPa',digits:1,axis:'',scale:10}
 };
 const graphTypes={...charts};
@@ -234,7 +215,7 @@ function updateDifferences(now,live){
   const delta=Number(displayValue(key,inside).toFixed(1))-Number(displayValue(key,outdoor.value).toFixed(1));
   const magnitude=Math.abs(delta).toFixed(1);
   const direction=delta>0?above:below;
-  el.textContent=delta===0?'Equal':magnitude+unit+' '+direction;
+  el.textContent=(delta>0?'+':delta<0?'−':'')+magnitude+(key==='humidity'?' pts':'');
   el.title=delta===0?'Both readings match':insideName+' is '+magnitude+
    (key==='humidity'?' percentage points':unit)+' '+direction+' than '+outsideName;
  }
@@ -292,42 +273,72 @@ function periodTrend(key,series,stamp,now,period){
  const sign=magnitude==='0.0'?'':change>0?'+':'−';
  return {direction,delta:sign+magnitude};
 }
-function updateTrends(now,live){
- $('#trendPeriod').textContent=trendHours+'h trends';
- for(const [key,{title,field,metric,unit:readingUnit}] of Object.entries(graphTypes)){
-  const series=(metric?indoorRecent[metric]:weather?.[field])||[];
-  const stamp=metric?series.at(-1)?.[0]:weather?.values?.[key]?.time;
-  const connected=metric?indoorLiveTime&&now-indoorLiveTime<45000
-   :live&&Math.abs(stamp-weather.values.temperature.time)<180000;
-  const trend=connected?periodTrend(key,series,stamp,now,trendHours):null;
-  const direction=trend?.direction??'unavailable';
-  const label=trend?arrows[direction]+' '+trend.delta:arrows.unavailable;
-  const unit=(metric||key)==='humidity'?'percentage points':readingUnit.trim();
-  const detail=trendHours+'-hour trend '+direction+(trend?' ('+trend.delta+' '+unit+')':'');
-  const description=title+' · '+detail;
-  const host=metric?$('#indoor [data-chart="'+key+'"]'):$(key==='temperature'?'.primary':'#'+key);
-  let indicator=host.querySelector('.direction');
-  if(!indicator){
-   indicator=document.createElement('button');
-   indicator.className='direction';
-   indicator.setAttribute('aria-haspopup','dialog');
-   indicator.onclick=openPeriods;
-   if(metric)host.querySelector('b').after(indicator);
-   else host.append(indicator);
+const dataTable=$('#dataTable tbody'),statsBody=$('#dayStats tbody');
+const sampleTime=fmt({hour:'numeric',minute:'2-digit',second:'2-digit'});
+const primaryKey=(index,key)=>index===1?'indoor-'+key:key;
+function buildRows(){
+ dataTable.replaceChildren();
+ settings.devices.forEach((device,index)=>{
+  const row=dataTable.insertRow(),head=document.createElement('th');
+  head.scope='row';
+  head.textContent=device.name;
+  head.append(document.createElement('span'));
+  row.append(head);
+  for(const [key] of differences){
+   const button=document.createElement('button');
+   button.innerHTML='<b>—</b><span></span>';
+   button.dataset.reading=primaryKey(index,key);
+   button.setAttribute('aria-controls','plot');
+   button.onclick=()=>{
+    extraChart=index>1?settings.devices.find(d=>d.id===device.id):null;
+    selectChart(button.dataset.reading,index<2&&comparing);
+   };
+   row.insertCell().append(button);
   }
-  indicator.textContent=label;
-  indicator.dataset.state=direction;
-  indicator.title=description+' · Change trend period';
-  indicator.setAttribute('aria-label',indicator.title);
-  if(metric)continue;
-  const dial=document.querySelector('.dial[data-chart="'+key+'"]');
-  const pointer=dial.querySelector('.direction');
-  pointer.parentNode.onclick=openPeriods;
-  pointer.textContent=label;
-  pointer.dataset.state=direction;
-  dial.querySelector('svg').setAttribute('aria-label',title+' '+dial.querySelector('.number').textContent+' · '+detail);
-  dial.title=description+' · Show history';
- }
+ });
+ $('#deltaNames').textContent=insideName+' − '+outsideName;
+}
+function dataSelection(){
+ const key=graphTypes[selected].metric||selected;
+ const id=extraChart?.id||(graphTypes[selected].metric?'indoor':'outdoor');
+ return {key,id};
+}
+function renderReadings(now,live){
+ if(!settings)return;
+ const active=dataSelection();
+ let count=0;
+ $('#dataUnit').textContent=tempUnit;
+ $('#trendPeriod').textContent=trendHours+'h trends';
+ settings.devices.forEach((device,index)=>{
+  const row=dataTable.rows[index];
+  const outside=index===0,inside=index===1;
+  const data=inside?indoorLive:device.live;
+  const stamp=outside?weather?.values.temperature?.time:data?.time;
+  const online=outside?live:!!(stamp&&now-stamp<45000&&now-stamp>=-60000);
+  const saved=outside?weather?.storageOK:inside?indoorSaved:device.storageOK;
+  if(online)count++;
+  row.classList.toggle('online',!!online);
+  row.cells[0].querySelector('span').textContent=saved===false?'Check storage':online?sampleTime.format(stamp):'Offline';
+  differences.forEach(([key,field],i)=>{
+   const button=row.cells[i+1].firstChild;
+   const raw=outside?weather?.values[key]?.value:data?.[field];
+   const valid=online&&Number.isFinite(raw);
+   const value=valid?displayValue(key,raw).toFixed(1):'—';
+   const series=outside?weather?.[charts[key].field]:inside?indoorRecent[key]:null;
+   const trend=valid&&series?periodTrend(button.dataset.reading,series,stamp,now,trendHours):null;
+   button.querySelector('b').textContent=value;
+   button.querySelector('span').textContent=trend?arrows[trend.direction]+' '+trend.delta:'';
+   button.title=device.name+' · '+charts[key].title+' '+value+charts[key].unit+
+    (trend?' · '+trendHours+'h change '+trend.delta+(key==='humidity'?' pts':charts[key].unit):'')+' · Show history';
+   button.setAttribute('aria-label',button.title);
+   button.setAttribute('aria-pressed',!differenceMode&&key===active.key&&(comparing?index<2:device.id===active.id));
+  });
+ });
+ $('#dataCount').textContent=count+' / '+settings.devices.length+' online';
+ updateDifferences(now,live);
+ for(const [key,,selector] of differences)$(selector).setAttribute('aria-pressed',differenceMode&&key===active.key);
+ $('#current').textContent=live?weather.values['freeze-time']?.value??'—':'—';
+ $('#longest').textContent=live?weather.values['longest-freeze']?.value??'—':'—';
 }
 function comparisonKeys(){
  const kind=graphTypes[selected].metric||selected;
@@ -342,10 +353,12 @@ function selectChart(name,both=localStorage.compareReadings==='true',difference=
  differenceMode=difference;
  comparing=!difference&&both;
  if(!savedGraph){
+  if(extraChart)localStorage.chartDevice=extraChart.id;
+  else if(settings)localStorage.removeItem('chartDevice');
   localStorage.chart=name;
   localStorage.differenceMode=String(difference);
   if(!difference)localStorage.compareReadings=String(comparing);
- }else{
+ }else if(savedGraph){
   $('#historyStation').textContent=extraChart?.name??(comparing?insideName+' & '+outsideName:graphTypes[name].metric?insideName:outsideName);
  }
  const keys=comparisonKeys(),chart=charts[keys[0]];
@@ -354,24 +367,12 @@ function selectChart(name,both=localStorage.compareReadings==='true',difference=
  const pairLabel=insideName+' and '+outsideName+' '+chart.title.toLowerCase();
  $('#compare').setAttribute('aria-label','Compare '+pairLabel);
  $('#compare').setAttribute('aria-pressed',comparing);
- const title=difference?chart.title+' difference':comparing||savedGraph?chart.title+' history':graphTypes[name].title+' history';
+ const title=chart.title+(difference?' difference':' history');
+ $('#seriesName').textContent=difference?insideName+' − '+outsideName:comparing?'Comparison':extraChart?.name??(graphTypes[name].metric?insideName:outsideName);
  historyPanel.querySelector('h2').textContent=title;
- svg.setAttribute('aria-label',difference?title+', '+insideName+' minus '+outsideName+' in '+(name==='humidity'?'percentage points':chart.unit.trim()):(comparing?pairLabel:title)+' in '+chart.unit.trim());
- const active=difference?['difference-'+name]:comparing?keys:[name];
- document.querySelectorAll('[data-chart]').forEach(el=>el.setAttribute('aria-pressed',active.includes(el.dataset.chart)));
+ svg.setAttribute('aria-label',difference?title+', '+insideName+' minus '+outsideName+' in '+(name==='humidity'?'percentage points':chart.unit.trim()):(comparing?pairLabel:$('#seriesName').textContent+' '+title)+' in '+chart.unit.trim());
+ if(!savedGraph&&settings){renderReadings(Date.now(),outdoorOnline(Date.now()));updateToday(Date.now())}
  draw();
-}
-function chartControl(element,name,difference=false){
- element.dataset.chart=difference?'difference-'+name:name;
- element.tabIndex=0;
- element.setAttribute('role','button');
- element.setAttribute('aria-controls','plot');
- element.title='Show '+graphTypes[name].title.toLowerCase()+(difference?' difference':'')+' history';
- element.onclick=()=>selectChart(name,undefined,difference);
- element.onkeydown=e=>{
-  if(e.target!==element)return;
-  if(e.key==='Enter'||e.key===' '){e.preventDefault();element.click()}
- };
 }
 function clearHover(){$('#cursor').hidden=$('output').hidden=true}
 const archives=new Map();
@@ -388,8 +389,11 @@ async function loadArchive(name){
   entry.state=data.backfill;
  }catch{entry.state='partial'}
  entry.loading=false;
- entry.retry=Date.now()+(name.includes('/')?15000:entry.state==='ready'?300000:10000);
- if(extraChart&&name===extraChart.id+'/'+selected)draw();
+ entry.retry=Date.now()+(name.includes('/')?60000:entry.state==='ready'?300000:10000);
+ if(extraChart&&name.startsWith(extraChart.id+'/')){
+  if(name===extraChart.id+'/'+selected)draw();
+  updateToday(Date.now());
+ }
  if(trendHours===24)clock();
  if(ordinal(Date.now()-dayMs)===ordinal(Date.now()))updateToday(Date.now());
  if(hours>24&&(name===selected||(comparing||differenceMode)&&comparisonKeys().includes(name)))draw();
@@ -550,44 +554,35 @@ function dailyExtremes(series,end,days){
  return result;
 }
 let summaryDay=null;
-function installSummaries(){
- for(const key of Object.keys(charts)){
-  const target=key==='temperature'?$('#outdoor'):$('#'+key).parentElement;
-  const indoor=$('#indoor [data-chart="indoor-'+key+'"]');
-  for(const host of [target,document.querySelector('.dial[data-chart="'+key+'"]'),indoor]){
-   const block=document.createElement('div');
-   block.className='today';
-   block.dataset.metric=host.dataset.chart;
-   block.innerHTML='<span class="todayLabel">Today</span><span class="warm">H <b>—</b><time></time></span><span class="cool">L <b>—</b><time></time></span>';
-   host.append(block);
-  }
- }
-}
 function updateToday(now){
+ if(!settings||$('main').hidden||savedGraph)return;
  summaryDay=ordinal(now);
- for(const [key,{field,unit,digits,axis,title,metric}] of Object.entries(graphTypes)){
-  let readings=(metric?indoorRecent[metric]:weather?.[field])||[];
-  // A fall clock change can put local midnight more than 24 hours ago.
-  if(ordinal(now-dayMs)===summaryDay){
-   loadArchive(key);
-   const earlier=archives.get(key)?.points||[];
-   readings=earlier.filter(([t])=>t>=now-25*3600000&&t<(readings[0]?.[0]??Infinity)).concat(readings);
+ const {id}=dataSelection(),inside=id==='indoor';
+ $('#statsName').textContent=extraChart?.name??(inside?insideName:outsideName);
+ statsBody.replaceChildren();
+ for(const [key,chart] of Object.entries(charts)){
+  const name=primaryKey(inside?1:0,key);
+  let rows=(inside?indoorRecent[key]:weather?.[chart.field])||[];
+  // On the fall clock change, midnight may be more than 24 hours ago.
+  if(extraChart||ordinal(now-dayMs)===summaryDay){
+   const path=extraChart?extraChart.id+'/'+key:name;
+   loadArchive(path);
+   const archive=archives.get(path)?.points||[];
+   const before=extraChart?Infinity:rows[0]?.[0]??Infinity;
+   rows=archive.filter(([t])=>t>=now-25*3600000&&t<before).concat(extraChart?[]:rows);
   }
-  const [day]=dailyExtremes(readings,now,1);
-  const value=(p,suffix)=>p?displayValue(metric||key,p.v).toFixed(digits)+suffix:'—';
-  const describe=p=>p?value(p,unit)+' at '+time.format(p.t)+' MT':'—';
-  const description=title+' today · High '+describe(day.high)+' · Low '+describe(day.low);
-  for(const block of document.querySelectorAll('.today[data-metric="'+key+'"]')){
-   for(const [selector,point] of [['.warm',day.high],['.cool',day.low]]){
-    const item=block.querySelector(selector),stamp=item.querySelector('time');
-    item.querySelector('b').textContent=value(point,axis);
-    stamp.textContent=point?time.format(point.t):'';
-    if(point)stamp.dateTime=new Date(point.t).toISOString();
-    else stamp.removeAttribute('datetime');
+  const [day]=dailyExtremes(rows,now,1);
+  const row=statsBody.insertRow(),head=document.createElement('th');
+  head.textContent=chart.title;
+  row.append(head);
+  for(const point of [day.low,day.high]){
+   const cell=row.insertCell();
+   cell.textContent=point?displayValue(key,point.v).toFixed(1)+chart.unit:'—';
+   if(point){
+    const stamp=document.createElement('time');
+    stamp.textContent=time.format(point.t);
+    cell.append(stamp);
    }
-   block.setAttribute('role','img');
-   block.setAttribute('aria-label',description);
-   block.title=description;
   }
  }
 }
@@ -683,6 +678,7 @@ function differenceHistory(outdoor,indoor){
  return result;
 }
 function draw(){
+ if($('main').hidden&&!savedGraph)return;
  clearHover();
  const end=Date.now(),start=end-hours*3600000;
  const [kind]=comparisonKeys();
@@ -739,8 +735,15 @@ function draw(){
  let lo=Infinity,hi=-Infinity;
  for(const [,v] of points){lo=Math.min(lo,v);hi=Math.max(hi,v)}
  if(comparing)$('#extremes').replaceChildren(seriesLabel('outsideLine','● '+outsideName),'   ',seriesLabel('insideLine','● '+insideName));
- else $('#extremes').textContent='Low  '+lo.toFixed(digits)+unit+'    High  '+hi.toFixed(digits)+unit;
- const size=Math.min(24,Math.max(11,w/82)),left=(differenceMode?5:kind==='pressure'||metric?4.5:3.8)*size,right=w-6,top=size,bottom=h-size*2.1;
+ else{
+  let summary='Low  '+lo.toFixed(digits)+unit+'    High  '+hi.toFixed(digits)+unit;
+  if(!savedGraph){
+   const mean=points.reduce((sum,p)=>sum+p[1],0)/points.length;
+   summary+='    Mean  '+mean.toFixed(1)+unit+'    n = '+points.length.toLocaleString();
+  }
+  $('#extremes').textContent=summary;
+ }
+ const size=Math.min(24,Math.max(savedGraph||w<400?11:13,w/82)),left=(differenceMode?5:kind==='pressure'||metric?4.5:3.8)*size,right=w-6,top=size,bottom=h-size*2.1;
  let step=Math.max(1,Math.ceil((hi-lo)*scale/3-1e-8))/scale;
  if(comparing&&step>=5)step=Math.ceil(step/5)*5;
  if(!differenceMode&&kind==='humidity')step=Math.min(step,25);
@@ -758,7 +761,7 @@ function draw(){
   label(left-size,y(v)+size*.34,v.toFixed(scale===10?1:0)+axis,'end');
   parts.push('<path d="M'+left+' '+y(v)+'H'+right+'" stroke="#355148" stroke-width="1"/>');
  }
- const ticks=w<600?3:hours===168?7:6;
+ const ticks=w<400?3:w<680?4:hours===168?7:6;
  for(let i=0;i<=ticks;i++){
   const t=start+(end-start)*i/ticks;
   label(xPos(t),h-size*.32,i===ticks?'Now':multi?dayStamp.format(t):time.format(t),i===0?'start':i===ticks?'end':'middle');
@@ -918,35 +921,36 @@ function instrument(id,key,title,unit,min,max,major,precision,simple=false){
   face.querySelector('svg').setAttribute('aria-label',face.querySelector('.dialTitle').textContent+' '+number.textContent);
  }};
 }
-const dials=[
- instrument('thermometer','temperature','OUTDOOR','°F',-40,120,8,1),
- instrument('barometer','pressure','BAROMETER',' hPa',750,850,10,1),
- instrument('hygrometer','humidity','HUMIDITY','%',0,100,10,0)
-];
 function setTheme(theme){
- const vintage=theme==='vintage';
+ const data=theme==='data',vintage=theme==='vintage';
  document.body.classList.toggle('vintage',vintage);
- document.title=(vintage?'Vintage Instrument':'Mountain Lodge')+' · Weather Station';
+ document.body.classList.toggle('dataView',data);
+ $('main').hidden=!data;
+ $('#simple').hidden=data;
+ const host=$(data?'header':'.simpleTop');
+ if(menu.parentElement!==host)host.append(menu);
+ document.title=(data?'Data View':vintage?'Vintage Instruments':'Mountain Lodge')+' · Weather Station';
  document.querySelectorAll('[data-theme]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===theme));
  localStorage.theme=theme;
+ localStorage.removeItem('simpleView');
  clearHover();
+ clock();
+ if(data){updateToday(Date.now());draw()}
 }
 document.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{
  setTheme(b.dataset.theme);
- if(!$('#simple').hidden)setSimple(true);
  dismissMenu();
 });
-chartControl($('#outdoor'),'temperature');
-for(const [key,,id] of differences)chartControl($(id).parentElement,key,true);
-chartControl($('#roomTemp').parentElement,'indoor-temperature');
-chartControl($('#roomHumidity').parentElement,'indoor-humidity');
-chartControl($('#roomPressure').parentElement,'indoor-pressure');
-for(const key of ['humidity','pressure'])chartControl($('#'+key).parentElement,key);
-document.querySelectorAll('.instruments .dial').forEach((el,i)=>chartControl(el,dials[i].key));
-installSummaries();
-$('h2').setAttribute('aria-live','polite');
+for(const [key,,selector] of differences){
+ const button=$(selector);
+ button.setAttribute('aria-controls','plot');
+ button.onclick=()=>{
+  extraChart=null;
+  selectChart(key,false,true);
+ };
+}
+historyPanel.querySelector('h2').setAttribute('aria-live','polite');
 selectChart(Object.hasOwn(graphTypes,localStorage.chart)?localStorage.chart:'temperature',(localStorage.compareReadings??localStorage.compareTemperatures)==='true',localStorage.differenceMode==='true'&&Object.hasOwn(charts,localStorage.chart));
-setTheme(localStorage.theme==='vintage'?'vintage':'lodge');
 let freezeDays=Number(localStorage.freezeDays);
 if(![1,7,30].includes(freezeDays))freezeDays=1;
 for(const button of document.querySelectorAll('[data-days]')){
@@ -1016,8 +1020,6 @@ function renderFreezes(){
 }
 for(const id of ['current','longest']){
  const control=$('#'+id).parentElement;
- control.tabIndex=0;
- control.setAttribute('role','button');
  control.setAttribute('aria-haspopup','dialog');
  control.setAttribute('aria-controls','freezes');
  control.title='Show freeze history';
@@ -1025,9 +1027,6 @@ for(const id of ['current','longest']){
   renderFreezes();
   showTimedHistory($('#freezes'));
   $('.logScroll').scrollTop=0;
- };
- control.onkeydown=e=>{
-  if(e.key===' '||e.key==='Enter'){e.preventDefault();control.click()}
  };
 }
 async function pollIndoor(){
@@ -1045,12 +1044,6 @@ async function pollIndoor(){
    updateToday(Date.now());
   }
  }catch{/* Clear all indoor readings while the station is unreachable. */}
- $('#roomTemp').textContent=data?temperature(data.f).toFixed(1)+tempUnit:'—';
- $('#roomHumidity').textContent=data?data.rh.toFixed(1)+'%':'—';
- $('#roomPressureValue').textContent=data?data.hpa.toFixed(1):'—';
- $('#roomPressure .unit').hidden=!data;
- $('#roomStatus').textContent=data?'Live':'Offline';
- $('#indoor').classList.toggle('connected',!!data);
  indoorLiveTime=data?.time||0;
  indoorLive=data;
  clock();
@@ -1143,21 +1136,6 @@ function updateSimple(now,live){
  $('#simpleCurrent').textContent=outside('freeze-time')??'—';
  $('#freezeButton').setAttribute('aria-label','Current freeze '+$('#simpleCurrent').textContent+' · Show freeze history');
 }
-function setSimple(enabled){
- $('main').hidden=enabled;
- $('#simple').hidden=!enabled;
- localStorage.simpleView=String(enabled);
- const host=$(enabled?'.simpleTop':'header');
- if(menu.parentElement!==host)host.append(menu);
- $('#showSimple').textContent=enabled?'Detailed view':'Simple view';
- if(enabled){
-  const vintage=document.body.classList.contains('vintage');
-  document.title=(vintage?'Simple Vintage Instrument':'Simple Mountain Lodge')+' · Weather Station';
- }
- else setTheme(localStorage.theme==='vintage'?'vintage':'lodge');
- clock();
- if(!enabled)draw();
-}
 function showTimedHistory(dialog){
  dialog.showModal();
  const activity=new AbortController();
@@ -1176,11 +1154,11 @@ function showTimedHistory(dialog){
  resetTimer();
 }
 
-// Move the live chart temporarily, preserving the detailed dashboard's selection.
+// Move the live chart temporarily, preserving the Data View selection.
 function openSimpleHistory(name,device=null,compareDay=false){
  if(savedGraph)return;
+ savedGraph={extraChart,selected,comparing,differenceMode,hours,dailyMode,chosenDay,shownRange};
  extraChart=device;
- savedGraph={selected,comparing,differenceMode,hours,dailyMode,chosenDay,shownRange};
  historyDialog.append(historyPanel);
  shownRange=null;
  dailyMode=false;
@@ -1190,8 +1168,8 @@ function openSimpleHistory(name,device=null,compareDay=false){
  if(compareDay)selectRange(24);
 }
 historyDialog.onclose=()=>{
- extraChart=null;
  const previous=savedGraph;
+ extraChart=settings?.devices.find(d=>d.id===previous.extraChart?.id)??null;
  $('main').append(historyPanel);
  hours=previous.hours;
  dailyMode=previous.dailyMode;
@@ -1205,7 +1183,7 @@ function historyTrigger(el,name){
  el.dataset.history=name;
  const metric=graphTypes[name].metric||name;
  if(metric==='humidity'||metric==='pressure'){
-  const icon=$('#'+metric).parentElement.querySelector('.label svg').cloneNode(true);
+  const icon=$('#readingIcons').content.children[metric==='humidity'?0:1].cloneNode(true);
   icon.classList.add('readingIcon');
   icon.setAttribute('aria-hidden','true');
   el.replaceChildren(document.createElement('span'),icon);
@@ -1239,10 +1217,6 @@ for(const [station,dial,prefix] of [['#simpleOutside','#simpleOutdoorDial',''],[
  dialTrigger(dial,prefix+'pressure','gaugePressure');
 }
 $('#temperatureTrend').onclick=()=>openSimpleHistory('temperature',null,true);
-$('#showSimple').onclick=()=>{
- setSimple($('#simple').hidden);
- dismissMenu();
-};
 $('#freezeButton').onclick=()=>{
  const previous=freezeDays;
  freezeDays=30;
@@ -1263,13 +1237,9 @@ function applyTemperatureUnit(unit){
  tempUnit=next;
  freezing=unit==='C'?0:32;
  charts.temperature.unit=graphTypes['indoor-temperature'].unit=tempUnit;
- for(const el of document.querySelectorAll('.primary sup,.degrees sup'))el.textContent=tempUnit;
+ for(const el of document.querySelectorAll('.degrees sup'))el.textContent=tempUnit;
  $('.trendKey span').textContent='24h · '+tempUnit;
  $('#freezes th').textContent='Below '+freezing+tempUnit;
- const outdoor=weather?.values?.temperature?.value;
- $('#temp').textContent=temperature(outdoor)?.toFixed(1)??'—';
- dials[0].update(outdoor);
- $('#roomTemp').textContent=indoorLive?temperature(indoorLive.f).toFixed(1)+tempUnit:'—';
  updateToday(Date.now());
 }
 // Local SVGs keep the display independent of remote icon downloads.
@@ -1477,10 +1447,12 @@ function applyDevices(next){
  $('#settings').disabled=false;
  $('#sensors').hidden=!extras.length;
  if($('#sensorList').open)showSensors();
+ if(!dataTable.rows.length&&!savedGraph&&localStorage.chartDevice)extraChart=extras.find(d=>d.id===localStorage.chartDevice);
  if(extraChart){
   const updated=extras.find(d=>d.id===extraChart.id);
   if(updated)extraChart=updated;
-  else historyDialog.close();
+  else if(savedGraph)historyDialog.close();
+  else extraChart=null;
  }
  if(!changed)return;
  outsideName=outside.name;
@@ -1488,21 +1460,16 @@ function applyDevices(next){
  $('.trendKey .outsideLine').textContent=outsideName;
  $('.trendKey .insideLine').textContent=insideName;
  $('#temperatureTrend').setAttribute('aria-label','Compare '+outsideName+' and '+insideName+' temperatures over the last 24 hours. Dotted line marks freezing at '+freezing+tempUnit+'.');
- $('#roomName').textContent=insideName;
- $('#outdoor .label').textContent=outsideName+' temperature';
- $('#indoor').setAttribute('aria-label',insideName+' readings');
- $('.instruments').setAttribute('aria-label',outsideName+' instruments');
- $('#differences .label').textContent=insideName+' vs '+outsideName;
- $('#differences').setAttribute('aria-label',insideName+' minus '+outsideName);
+ buildRows();
  $('#trendPicker p').textContent='Choose how far back to compare readings from '+insideName+' and '+outsideName+'.';
  $('#simpleOutside > div').textContent=outsideName;
  $('#simpleInside > div').textContent=insideName;
  const longest=Math.max(outsideName.length,insideName.length);
  $('.panorama').style.setProperty('--name-size',Math.max(1.45,29/longest)+'em');
- for(const [id,name] of [['#thermometer',outsideName],['#simpleOutdoorDial',outsideName],['#simpleIndoorDial',insideName]]){
+ for(const [id,name] of [['#simpleOutdoorDial',outsideName],['#simpleIndoorDial',insideName]]){
   const label=$(id+' .dialTitle');
   label.textContent=name.toUpperCase();
-  label.setAttribute('font-size',id==='#thermometer'?Math.min(13,121/name.length):Math.min(18,164/name.length));
+  label.setAttribute('font-size',Math.min(18,164/name.length));
  }
  for(const [key,chart] of Object.entries(charts)){
   graphTypes[key]={...chart,title:outsideName==='Outdoor'?chart.title:outsideName+' '+key};
@@ -1512,10 +1479,6 @@ function applyDevices(next){
   const key=el.dataset.history;
   el.title=(graphTypes[key].metric?insideName:outsideName)+' '+(graphTypes[key].metric||key)+' history';
   el.setAttribute('aria-label',el.title);
- }
- for(const el of document.querySelectorAll('[data-chart]')){
-  const type=graphTypes[el.dataset.chart];
-  if(type)el.title='Show '+type.title+' history';
  }
  selectChart(selected,comparing,differenceMode);
 }
@@ -1663,6 +1626,9 @@ $('#sensors').onclick=()=>{
  showSensors();
  $('#sensorList').showModal();
 };
-selectRange(hours);setSimple(localStorage.simpleView==='true');setInterval(clock,5000);
+selectRange(hours);
+const initialTheme=localStorage.simpleView==='false'?'data':localStorage.theme;
+setTheme(['data','vintage'].includes(initialTheme)?initialTheme:'lodge');
+setInterval(clock,5000);
 setInterval(()=>{if(alertData?.checked)renderAlerts()},5000);
 poll();

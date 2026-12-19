@@ -900,10 +900,34 @@ for(const button of document.querySelectorAll('[data-days]')){
   $('.logScroll').scrollTop=0;
  };
 }
+function recentFreezes(now,days){
+ return (weather?.log?.events||[]).filter(e=>e.end>=now-days*dayMs);
+}
+function freezeStatus(e,now){
+ const active=e.reason==='active'&&!failed&&!weather.problem&&now-e.last<180000;
+ const gap=e.reason==='gap'||(e.reason==='active'&&!active);
+ const duration=Math.floor(e.minutes/60)+'h '+String(e.minutes%60).padStart(2,'0')+'m'+(gap||e.partial?'+':'');
+ return {active,gap,duration};
+}
+function updateFreezeRecord(now){
+ // Events are newest first, so ties keep the most recent occurrence.
+ const best=recentFreezes(now,30).reduce((winner,e)=>!winner||e.minutes>winner.minutes?e:winner,null);
+ const value=$('#simpleLongest'),when=$('#freezeWhen');
+ if(!best){
+  value.textContent='—';
+  when.textContent=weather?.log?.coverage[30]?.first?'No freezes recorded':failed||weather?.problem?'History unavailable':'Waiting for readings';
+  return;
+ }
+ const {active,gap,duration}=freezeStatus(best,now);
+ const stamp=t=>dayStamp.format(t)+' '+time.format(t);
+ const end=ordinal(best.start)===ordinal(best.end)?time.format(best.end):stamp(best.end);
+ value.textContent=duration;
+ when.textContent=(best.partial?'First seen ':'')+stamp(best.start)+' → '+(active?'Ongoing':(gap?'Last seen ':'')+end);
+}
 function renderFreezes(){
  const list=$('#events'),empty=$('#none');
  const now=Date.now(),cutoff=now-freezeDays*86400000;
- const rows=(weather?.log?.events||[]).filter(e=>e.end>=cutoff);
+ const rows=recentFreezes(now,freezeDays);
  const longest=rows.reduce((max,event)=>Math.max(max,event.minutes),0);
  const coverage=weather?.log?.coverage[freezeDays];
  const notices=[];
@@ -923,12 +947,13 @@ function renderFreezes(){
  };
  list.replaceChildren();
  for(const e of rows){
-  const tr=list.insertRow(),active=e.reason==='active'&&!failed&&!weather.problem&&now-e.last<180000,gap=e.reason==='gap'||(e.reason==='active'&&!active);
+  const tr=list.insertRow(),{active,gap,duration}=freezeStatus(e,now);
+  if(longest>0&&e.minutes===longest)tr.dataset.longest='true';
   if(active)tr.className='ongoing';
   const startMinute=Math.floor(e.start/60000)*60000;
   cell(tr,time.format(startMinute),(e.partial?'First seen · ':'')+dayStamp.format(startMinute));
   cell(tr,active?'Still freezing':time.format(e.end),active?'As of '+time.format(e.last):gap?'Last seen':dayStamp.format(e.end));
-  cell(tr,Math.floor(e.minutes/60)+'h '+String(e.minutes%60).padStart(2,'0')+'m'+(gap||e.partial?'+':''),
+  cell(tr,duration,
     longest>0&&e.minutes===longest?'❄︎ Longest':'');
   cell(tr,e.low.toFixed(1)+'°F');
  }
@@ -1063,7 +1088,7 @@ function updateSimple(now,live){
  station('#simpleInside',room?.f,room?.rh,room?.hpa);
  drawTemperatureTrend(now);
  $('#simpleCurrent').textContent=outside('freeze-time')??'—';
- $('#simpleLongest').textContent=outside('longest-freeze')??'—';
+ updateFreezeRecord(now);
 }
 function setSimple(enabled){
  $('main').hidden=enabled;
@@ -1165,7 +1190,16 @@ $('#showSimple').onclick=()=>{
  setSimple($('#simple').hidden);
  dismissMenu();
 };
-for(const el of document.querySelectorAll('.simpleFreezes [aria-controls="freezes"]'))el.onclick=$('#current').parentElement.onclick;
+$('#simpleCurrent').closest('button').onclick=$('#current').parentElement.onclick;
+$('#freezeRecord').onclick=()=>{
+ const previous=freezeDays;
+ freezeDays=30;
+ $('#current').parentElement.click();
+ $('#events [data-longest]')?.scrollIntoView({block:'nearest'});
+ $('#freezes').addEventListener('close',()=>{
+  freezeDays=Number(localStorage.freezeDays)||previous;
+ },{once:true});
+};
 function seriesLabel(className,text){
  const span=document.createElement('span');
  span.className=className;

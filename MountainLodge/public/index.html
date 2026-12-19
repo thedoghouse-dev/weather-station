@@ -85,7 +85,7 @@
   <div class="trendKey"><span>24h · °F</span><span class="outsideLine"></span><span class="insideLine"></span></div>
   <button id="temperatureTrend" aria-haspopup="dialog" aria-controls="simpleHistory"><svg aria-hidden="true"></svg></button>
   <button aria-haspopup="dialog" aria-controls="freezes"><svg viewBox="0 0 32 32" aria-hidden="true"><g id="crystal"><use href="#flake"/><use href="#flake" transform="rotate(60 16 16)"/><use href="#flake" transform="rotate(120 16 16)"/></g></svg><span>Current Freeze<b id="simpleCurrent">—</b></span></button>
-  <button aria-haspopup="dialog" aria-controls="freezes"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#crystal"/></svg><span>Longest Freeze<b id="simpleLongest">—</b></span></button>
+  <button id="freezeRecord" aria-haspopup="dialog" aria-controls="freezes" title="Longest recorded freeze in the last 30 days · Mountain Time"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#crystal"/></svg><span>Longest Freeze · 30d<b id="simpleLongest">—</b><span id="freezeWhen"></span></span></button>
  </div>
 </section>
 <dialog class="devicePanel" id="skyInfo" aria-labelledby="skyHeading">
@@ -141,6 +141,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.19</b> Both Simple themes now show the duration and timing of the longest recorded freeze in the past 30 days. Tap Longest Freeze to see the matching history.</li>
     <li><b>1.0.18</b> Both Simple themes now show a droplet for humidity and a barometer for pressure. Tap either icon to see that sensor’s history.</li>
     <li><b>1.0.17</b> Simple Mountain Lodge now displays the 24-hour temperature chart and freeze timers over the lake and forest in both daylight and moonlight.</li>
     <li><b>1.0.16</b> Mountain Lodge shows “Tonight’s moon” with the phase expected at sunset during the day. After sunset, it shows just the current moon phase.</li>

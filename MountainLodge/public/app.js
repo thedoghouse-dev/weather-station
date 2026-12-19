@@ -1,5 +1,16 @@
 const $=s=>document.querySelector(s);
 let settings,extraChart;
+// Sensor feeds and archives always use Fahrenheit. Convert only for display.
+let tempUnit='°F',freezing=32;
+function temperature(f){
+ return freezing===0&&Number.isFinite(f)?(f-32)*5/9:f;
+}
+function displaySeries(rows){
+ return freezing===0?rows.map(([t,f])=>[t,temperature(f)]):rows;
+}
+function displayValue(key,value){
+ return key==='temperature'?temperature(value):value;
+}
 let outsideName='Outdoor',insideName='Indoor';
 const fmt=options=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Denver',...options});
 const dayStamp=fmt({month:'short',day:'numeric'});
@@ -183,7 +194,7 @@ async function poll(){
   const v=weather.values;
   const get=k=>v.temperature&&v[k]&&Math.abs(v.temperature.time-v[k].time)<180000?v[k].value:null;
   for(const dial of dials) dial.update(get(dial.key));
-  $('#temp').textContent=v.temperature?.value.toFixed(1)??'—';
+  $('#temp').textContent=temperature(v.temperature?.value)?.toFixed(1)??'—';
   metric('#humidity',get('humidity'),'%');
   metric('#pressure',get('pressure')?.toFixed(1),' hPa');
   $('#current').textContent=get('freeze-time')??'—';
@@ -204,12 +215,13 @@ const indoorRecent={};
 let indoorLoaded=false,indoorSaved=true,indoorLiveTime=0;
 let indoorLive;
 const differences=[
- ['temperature','f','#diffTemp','°F','warmer','cooler'],
+ ['temperature','f','#diffTemp',null,'warmer','cooler'],
  ['humidity','rh','#diffHumidity',' pts','higher','lower'],
  ['pressure','hpa','#diffPressure',' hPa','higher','lower']
 ];
 function updateDifferences(now,live){
- for(const [key,field,id,unit,above,below] of differences){
+ for(const [key,field,id,suffix,above,below] of differences){
+  const unit=suffix??tempUnit;
   const outdoor=weather?.values?.[key],inside=indoorLive?.[field],el=$(id);
   const available=live&&Number.isFinite(inside)&&Number.isFinite(outdoor?.value)
    &&now-indoorLiveTime<45000&&now-indoorLiveTime>=-60000
@@ -219,7 +231,7 @@ function updateDifferences(now,live){
    el.title='Waiting for recent readings from both stations';
    continue;
   }
-  const delta=Number(inside.toFixed(1))-Number(outdoor.value.toFixed(1));
+  const delta=Number(displayValue(key,inside).toFixed(1))-Number(displayValue(key,outdoor.value).toFixed(1));
   const magnitude=Math.abs(delta).toFixed(1);
   const direction=delta>0?above:below;
   el.textContent=delta===0?'Equal':magnitude+unit+' '+direction;
@@ -275,7 +287,8 @@ function periodTrend(key,series,stamp,now,period){
  const change=mean(recent)-mean(prior);
  const threshold=thresholds[graphTypes[key].metric||key];
  const direction=Math.abs(change)+1e-9<threshold?'steady':change>0?'rising':'falling';
- const magnitude=(Math.abs(change)+1e-9).toFixed(1);
+ const factor=(graphTypes[key].metric||key)==='temperature'&&freezing===0?5/9:1;
+ const magnitude=(Math.abs(change)*factor+1e-9).toFixed(1);
  const sign=magnitude==='0.0'?'':change>0?'+':'−';
  return {direction,delta:sign+magnitude};
 }
@@ -531,7 +544,7 @@ function updateToday(now){
    readings=earlier.filter(([t])=>t>=now-25*3600000&&t<(readings[0]?.[0]??Infinity)).concat(readings);
   }
   const [day]=dailyExtremes(readings,now,1);
-  const value=(p,suffix)=>p?p.v.toFixed(digits)+suffix:'—';
+  const value=(p,suffix)=>p?displayValue(metric||key,p.v).toFixed(digits)+suffix:'—';
   const describe=p=>p?value(p,unit)+' at '+time.format(p.t)+' MT':'—';
   const description=title+' today · High '+describe(day.high)+' · Low '+describe(day.low);
   for(const block of document.querySelectorAll('.today[data-metric="'+key+'"]')){
@@ -598,14 +611,18 @@ function renderDays(days,lo,hi,state){
  daily.scrollLeft=reset?daily.scrollWidth:scroll;
 }
 function historyWindow(name,start,end,note){
+ const {metric,field}=graphTypes[name];
+ function windowed(rows){
+  const visible=rows.filter(([t])=>t>=start&&t<=end);
+  return (metric||name)==='temperature'?displaySeries(visible):visible;
+ }
  if(extraChart){
   const key=extraChart.id+'/'+name;
   loadArchive(key);
   const entry=archives.get(key);
   if(entry.state!=='ready')note.textContent=entry.loading?'Loading readings…':'History unavailable · Retrying…';
-  return (entry.points||[]).filter(([t])=>t>=start&&t<=end);
+  return windowed(entry.points||[]);
  }
- const {metric,field}=graphTypes[name];
  const recent=(metric?indoorRecent[metric]:weather?.[field])||[];
  let series=recent;
  if(hours>24){
@@ -619,7 +636,7 @@ function historyWindow(name,start,end,note){
   if(older?.state==='partial')note.textContent='Partial history · Retrying…';
   else if(older?.state!=='ready')note.textContent='Loading older readings…';
  }
- return series.filter(([t])=>t>=start&&t<=end);
+ return windowed(series);
 }
 // Match each indoor sample with the closest outdoor sample in the sorted feeds.
 function differenceHistory(outdoor,indoor){
@@ -720,17 +737,17 @@ function draw(){
  if(differenceMode&&base<=0&&base+4*step>=0)parts.push('<path stroke="#fff1cd" stroke-dasharray="5 5" d="M'+left+' '+y(0)+'H'+right+'"/>');
  trace(comparing?comparison[0]:points,differenceMode?'#8de2cd':'#f1bc6c');
  if(comparing)trace(comparison[1],'#77d6ff');
- if(!differenceMode&&kind==='temperature'&&base<32&&base+4*step>32){
-  const line=y(32);
+ if(!differenceMode&&kind==='temperature'&&base<freezing&&base+4*step>freezing){
+  const line=y(freezing);
   parts.push('<path stroke="#9bd5db" stroke-dasharray="5 6" stroke-width="1.5" d="M'+left+' '+line+'H'+right+'"/>');
-  label(right,line+(line<2*size?1.25:-.4)*size,'32° freezing','end');
+  label(right,line+(line<2*size?1.25:-.4)*size,freezing+'° freezing','end');
  }
  svg.innerHTML=parts.join('');
 }
 // Lightly smooth the overview only. Taper the window at gaps and on
-// both sides of 32°F so crossing times and the latest sample stay exact.
+// both sides of freezing so crossing times and the latest sample stay exact.
 function smoothTemperature(group){
- const side=value=>Math.sign(value-32);
+ const side=value=>Math.sign(value-freezing);
  return group.map(([t,value],i)=>{
   let total=value*6,weight=6;
   for(let distance=1;distance<=5;distance++){
@@ -819,12 +836,15 @@ new ResizeObserver(draw).observe(plot);
 function instrument(id,key,title,unit,min,max,major,precision,simple=false){
  const face=$('#'+id);
  const angle=f=>240*f-120;
- const ticks=[];
- for(let i=0;i<=major*10;i++){
-  const rad=angle(i/(major*10)),a=rad*Math.PI/180;
-  const big=i%10===0,mid=i%5===0;
-  ticks.push(`<path transform="rotate(${rad})" stroke-width="${big?2:mid?1.3:.72}" d="M0 -131V-${big?113:mid?118:123}"/>`);
-  if(big)ticks.push(`<text x="${99*Math.sin(a)}" y="${5-99*Math.cos(a)}" font-size="16">${Math.round(min+(max-min)*i/(major*10))}</text>`);
+ function dialTicks(){
+  const ticks=[];
+  for(let i=0;i<=major*10;i++){
+   const rad=angle(i/(major*10)),a=rad*Math.PI/180;
+   const big=i%10===0,mid=i%5===0;
+   ticks.push(`<path transform="rotate(${rad})" stroke-width="${big?2:mid?1.3:.72}" d="M0 -131V-${big?113:mid?118:123}"/>`);
+   if(big)ticks.push(`<text x="${99*Math.sin(a)}" y="${5-99*Math.cos(a)}" font-size="16">${Math.round(min+(max-min)*i/(major*10))}</text>`);
+  }
+  return ticks.join('');
  }
  face.innerHTML=`<svg viewBox="-150 -150 300 300" role="img">
  <defs>
@@ -835,7 +855,7 @@ function instrument(id,key,title,unit,min,max,major,precision,simple=false){
  <circle r="141" fill="url(#${id}paper)" stroke="#422506" stroke-width="2"/>
  <circle r="138" fill="white" filter="url(#${id}grain)" opacity=".17"/>
  <circle r="133" stroke="#815b2b" stroke-width=".9"/>
- <g stroke="#412d1c">${ticks.join('')}</g>
+ <g class="dialTicks" stroke="#412d1c">${dialTicks()}</g>
  ${simple?'':'<path d="M-72 105Q0 155 72 105M-68 105Q0 150 68 105" fill="none" stroke="#936929" stroke-width=".7"/>'}
  <g class="hand"><path d="M0 -126L4 0L2 16L-2 16L-4 0Z" fill="#112b3d" stroke="#081a22" stroke-width="1"/>
  <path d="M0 -113L-2 0" stroke="#6292ad" stroke-width="1.2"/><circle cy="19" r="5" stroke="#142c39" stroke-width="3" fill="none"/></g>
@@ -846,6 +866,13 @@ function instrument(id,key,title,unit,min,max,major,precision,simple=false){
  </svg>`;
  const hand=face.querySelector('.hand'),number=face.querySelector('.number');
  return {key,update(value){
+  if(key==='temperature'&&unit!==tempUnit){
+   unit=tempUnit;
+   max=unit==='°C'?50:120;
+   major=unit==='°C'?9:8;
+   face.querySelector('.dialTicks').innerHTML=dialTicks();
+  }
+  value=displayValue(key,value);
   const valid=Number.isFinite(value);
   hand.style.opacity=valid?1:0;
   if(valid)hand.style.transform='rotate('+angle(Math.min(1,Math.max(0,(value-min)/(max-min))))+'deg)';
@@ -909,15 +936,10 @@ function freezeStatus(e,now){
  const duration=Math.floor(e.minutes/60)+'h '+String(e.minutes%60).padStart(2,'0')+'m'+(gap||e.partial?'+':'');
  return {active,gap,duration};
 }
-function updateFreezeRecord(now){
- // Events are newest first, so ties keep the most recent occurrence.
- const best=recentFreezes(now,30).reduce((winner,e)=>!winner||e.minutes>winner.minutes?e:winner,null);
- const value=$('#simpleLongest'),when=$('#freezeWhen');
- if(!best){
-  value.textContent='—';
-  when.textContent=weather?.log?.coverage[30]?.first?'No freezes recorded':failed||weather?.problem?'History unavailable':'Waiting for readings';
-  return;
- }
+function updateFreezeRecord(best,now){
+ $('#freezeRecord').hidden=!best;
+ if(!best)return;
+ const value=$('#recordDuration'),when=$('#freezeWhen');
  const {active,gap,duration}=freezeStatus(best,now);
  const stamp=t=>dayStamp.format(t)+' '+time.format(t);
  const end=ordinal(best.start)===ordinal(best.end)?time.format(best.end):stamp(best.end);
@@ -928,7 +950,9 @@ function renderFreezes(){
  const list=$('#events'),empty=$('#none');
  const now=Date.now(),cutoff=now-freezeDays*86400000;
  const rows=recentFreezes(now,freezeDays);
- const longest=rows.reduce((max,event)=>Math.max(max,event.minutes),0);
+ // Events are newest first, so ties keep the most recent occurrence.
+ const best=rows.reduce((winner,e)=>!winner||e.minutes>winner.minutes?e:winner,null);
+ updateFreezeRecord(best,now);
  const coverage=weather?.log?.coverage[freezeDays];
  const notices=[];
  document.querySelectorAll('[data-days]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.days)===freezeDays));
@@ -948,14 +972,13 @@ function renderFreezes(){
  list.replaceChildren();
  for(const e of rows){
   const tr=list.insertRow(),{active,gap,duration}=freezeStatus(e,now);
-  if(longest>0&&e.minutes===longest)tr.dataset.longest='true';
   if(active)tr.className='ongoing';
   const startMinute=Math.floor(e.start/60000)*60000;
   cell(tr,time.format(startMinute),(e.partial?'First seen · ':'')+dayStamp.format(startMinute));
   cell(tr,active?'Still freezing':time.format(e.end),active?'As of '+time.format(e.last):gap?'Last seen':dayStamp.format(e.end));
   cell(tr,duration,
-    longest>0&&e.minutes===longest?'❄︎ Longest':'');
-  cell(tr,e.low.toFixed(1)+'°F');
+    e.minutes===best.minutes?'❄︎ Longest':'');
+  cell(tr,temperature(e.low).toFixed(1)+tempUnit);
  }
  empty.hidden=rows.length>0;
  empty.textContent=coverage?.first?'No freezes in the available readings for this period.':
@@ -992,7 +1015,7 @@ async function pollIndoor(){
    updateToday(Date.now());
   }
  }catch{/* Clear all indoor readings while the station is unreachable. */}
- $('#roomTemp').textContent=data?data.f.toFixed(1)+'°F':'—';
+ $('#roomTemp').textContent=data?temperature(data.f).toFixed(1)+tempUnit:'—';
  $('#roomHumidity').textContent=data?data.rh.toFixed(1)+'%':'—';
  $('#roomPressureValue').textContent=data?data.hpa.toFixed(1):'—';
  $('#roomPressure .unit').hidden=!data;
@@ -1016,7 +1039,7 @@ function drawTemperatureTrend(now){
  if(!w||!h)return;
  const start=now-dayMs;
  const series=[weather?.history,indoorRecent.temperature].map(rows=>
-  (rows||[]).filter(([t,v])=>t>=start&&t<=now&&Number.isFinite(v)));
+  displaySeries((rows||[]).filter(([t,v])=>t>=start&&t<=now&&Number.isFinite(v))));
  const values=series.flat().map(([,v])=>v);
  if(!values.length){
   trendSvg.innerHTML='<text x="50%" y="50%" text-anchor="middle">Waiting for readings…</text>';
@@ -1024,7 +1047,6 @@ function drawTemperatureTrend(now){
  }
  const size=Math.max(10,Math.min(h/7,w<600?12:w/56,32));
  const left=3*size,right=w-6,top=size,bottom=h-2*size;
- const freezing=32;
  const low=Math.min(freezing,...values),high=Math.max(freezing,...values);
  const intervals=h<115?2:4;
  const rough=(high-low)/intervals;
@@ -1066,8 +1088,9 @@ function updateSimple(now,live){
  };
  function station(id,f,rh,hpa){
   const valid=Number.isFinite(f);
-  $(id+' .degrees span').textContent=valid?f.toFixed(1):'—';
-  $(id+' .degrees').classList.toggle('wide',valid&&f.toFixed(1).length>4);
+  const readingText=valid?temperature(f).toFixed(1):'—';
+  $(id+' .degrees span').textContent=readingText;
+  $(id+' .degrees').classList.toggle('wide',readingText.length>4);
   const indoor=id==='#simpleInside',prefix=indoor?'indoor-':'';
   function reading(metric,text,description){
    const label=(indoor?insideName:outsideName)+' '+description+' · Show history';
@@ -1088,7 +1111,7 @@ function updateSimple(now,live){
  station('#simpleInside',room?.f,room?.rh,room?.hpa);
  drawTemperatureTrend(now);
  $('#simpleCurrent').textContent=outside('freeze-time')??'—';
- updateFreezeRecord(now);
+ $('#freezeButton').setAttribute('aria-label','Current freeze '+$('#simpleCurrent').textContent+' · Show freeze history');
 }
 function setSimple(enabled){
  $('main').hidden=enabled;
@@ -1190,12 +1213,10 @@ $('#showSimple').onclick=()=>{
  setSimple($('#simple').hidden);
  dismissMenu();
 };
-$('#simpleCurrent').closest('button').onclick=$('#current').parentElement.onclick;
-$('#freezeRecord').onclick=()=>{
+$('#freezeButton').onclick=()=>{
  const previous=freezeDays;
  freezeDays=30;
  $('#current').parentElement.click();
- $('#events [data-longest]')?.scrollIntoView({block:'nearest'});
  $('#freezes').addEventListener('close',()=>{
   freezeDays=Number(localStorage.freezeDays)||previous;
  },{once:true});
@@ -1206,10 +1227,26 @@ function seriesLabel(className,text){
  span.textContent=text;
  return span;
 }
+function applyTemperatureUnit(unit){
+ const next=unit==='C'?'°C':'°F';
+ if(next===tempUnit)return;
+ tempUnit=next;
+ freezing=unit==='C'?0:32;
+ charts.temperature.unit=graphTypes['indoor-temperature'].unit=tempUnit;
+ for(const el of document.querySelectorAll('.primary sup,.degrees sup'))el.textContent=tempUnit;
+ $('.trendKey span').textContent='24h · '+tempUnit;
+ $('#freezes th').textContent='Below '+freezing+tempUnit;
+ const outdoor=weather?.values?.temperature?.value;
+ $('#temp').textContent=temperature(outdoor)?.toFixed(1)??'—';
+ dials[0].update(outdoor);
+ $('#roomTemp').textContent=indoorLive?temperature(indoorLive.f).toFixed(1)+tempUnit:'—';
+ updateToday(Date.now());
+}
 function applyDevices(next){
  if(settings&&next.version<settings.version)return;
  const changed=next.version!==settings?.version;
  settings=next;
+ applyTemperatureUnit(next.temperatureUnit);
  const [outside,inside,...extras]=settings.devices;
  $('#settings').disabled=false;
  $('#sensors').hidden=!extras.length;
@@ -1224,7 +1261,7 @@ function applyDevices(next){
  insideName=inside.name;
  $('.trendKey .outsideLine').textContent=outsideName;
  $('.trendKey .insideLine').textContent=insideName;
- $('#temperatureTrend').setAttribute('aria-label','Compare '+outsideName+' and '+insideName+' temperatures over the last 24 hours. Dotted line marks freezing at 32°F.');
+ $('#temperatureTrend').setAttribute('aria-label','Compare '+outsideName+' and '+insideName+' temperatures over the last 24 hours. Dotted line marks freezing at '+freezing+tempUnit+'.');
  $('#roomName').textContent=insideName;
  $('#outdoor .label').textContent=outsideName+' temperature';
  $('#indoor').setAttribute('aria-label',insideName+' readings');
@@ -1339,6 +1376,7 @@ $('#settings').onclick=()=>{
  selectPlace(settings.location);
  $('#manualPlace').open=false;
  editingVersion=settings.version;
+ $('#temperatureUnit').value=settings.temperatureUnit??'F';
  deviceFields.replaceChildren();
  settings.devices.forEach(deviceRow);
  $('#deviceError').textContent=settings.configError?'Check the device configuration on the hub before editing.':'';
@@ -1364,7 +1402,7 @@ $('#deviceForm').onsubmit=async event=>{
  $('#deviceError').textContent='';
  try{
   const response=await fetch('/api/devices',{method:'POST',headers:{'Content-Type':'application/json','X-Station-Settings':'1'},
-   body:JSON.stringify({version:editingVersion,devices,location}),signal:AbortSignal.timeout(8000)});
+   body:JSON.stringify({version:editingVersion,devices,location,temperatureUnit:$('#temperatureUnit').value}),signal:AbortSignal.timeout(8000)});
   if(!response.ok){
    $('#deviceError').textContent=await response.text();
    if(response.status===409)applyDevices((await (await fetch('/api/weather')).json()).settings);
@@ -1385,7 +1423,7 @@ function showSensors(){
   for(const [key,field] of [['temperature','f'],['humidity','rh'],['pressure','hpa']]){
    const button=document.createElement('button'),value=document.createElement('strong');
    button.textContent=charts[key].title;
-   value.textContent=device.live?device.live[field].toFixed(1)+charts[key].unit:'—';
+   value.textContent=device.live?displayValue(key,device.live[field]).toFixed(1)+charts[key].unit:'—';
    button.append(value);
    button.onclick=()=>openSimpleHistory(key,device);
    buttons.append(button);

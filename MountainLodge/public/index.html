@@ -32,7 +32,14 @@
 <section class="metrics">
 <div><span class="label"><svg viewBox="0 0 32 32"><path d="M16 2C13 9 6 15 6 20a10 10 0 0 0 20 0C26 15 19 9 16 2ZM10 20q0 5 5 6"/></svg>Humidity</span><strong id="humidity">—</strong></div>
 <div><span class="label"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><path d="M7 16h2m7-9v2m-6 1 1 1m12 5h2M16 16l6-6m-9 13h6"/><circle cx="16" cy="16" r="1.5"/></svg>Station pressure</span><strong id="pressure">—</strong></div>
-<div><span class="label"><svg viewBox="0 0 32 32"><g id="flake"><path d="M16 1v30M12 4l4 4 4-4M12 28l4-4 4 4"/></g><use href="#flake" transform="rotate(60 16 16)"/><use href="#flake" transform="rotate(120 16 16)"/></svg>Current freeze</span><strong id="current">—</strong></div>
+<div><span class="label"><svg viewBox="0 0 32 32" aria-hidden="true">
+ <g id="iceCube" stroke="#dff8ff" stroke-width="1.8">
+  <path fill="#54aedb" d="M3 10Q3 7 6 6L14 3Q16 2 18 3L26 6Q29 7 29 10V21Q29 24 26 25L18 29Q16 30 14 29L6 25Q3 24 3 21Z"/>
+  <path fill="#8bd9f7" d="M3 9L16 14V29L6 25Q3 24 3 21Z"/>
+  <path fill="#bceeff" d="M3 9Q3 7 6 6L14 3Q16 2 18 3L26 6Q29 7 29 9L16 14Z"/>
+  <path d="M7 15V20L10 21.5M21 16L25 14" stroke="white" stroke-width="2.4"/>
+ </g>
+</svg>Current freeze</span><strong id="current">—</strong></div>
 <div><span class="label"><svg viewBox="0 0 32 32"><circle cx="16" cy="18" r="12"/><path d="M13 2h6m-3 0v4m0 5v7l5 3M25 9l2-2"/></svg>Longest freeze</span><strong id="longest">—</strong><small>Since noon MT</small></div>
 </section>
 <section id="indoor" aria-label="Indoor readings">
@@ -84,8 +91,7 @@
  <div class="simpleFreezes">
   <div class="trendKey"><span>24h · °F</span><span class="outsideLine"></span><span class="insideLine"></span></div>
   <button id="temperatureTrend" aria-haspopup="dialog" aria-controls="simpleHistory"><svg aria-hidden="true"></svg></button>
-  <button aria-haspopup="dialog" aria-controls="freezes"><svg viewBox="0 0 32 32" aria-hidden="true"><g id="crystal"><use href="#flake"/><use href="#flake" transform="rotate(60 16 16)"/><use href="#flake" transform="rotate(120 16 16)"/></g></svg><span>Current Freeze<b id="simpleCurrent">—</b></span></button>
-  <button id="freezeRecord" aria-haspopup="dialog" aria-controls="freezes" title="Longest recorded freeze in the last 30 days · Mountain Time"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#crystal"/></svg><span>Longest Freeze · 30d<b id="simpleLongest">—</b><span id="freezeWhen"></span></span></button>
+  <button id="freezeButton" aria-haspopup="dialog" aria-controls="freezes" title="Current freeze · Show freeze history"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#iceCube"/></svg><b id="simpleCurrent">—</b></button>
  </div>
 </section>
 <dialog class="devicePanel" id="skyInfo" aria-labelledby="skyHeading">
@@ -99,6 +105,12 @@
 <dialog class="devicePanel" id="deviceSettings" aria-labelledby="settingsHeading">
  <form id="deviceForm">
   <h2 id="settingsHeading">Settings</h2>
+  <label class="unitChoice">Temperature on all screens
+   <select id="temperatureUnit">
+    <option value="F">Fahrenheit (°F)</option>
+    <option value="C">Celsius (°C)</option>
+   </select>
+  </label>
   <p>Device names appear on every screen connected to this hub. Renaming keeps each sensor’s history.</p>
   <div id="deviceFields"></div>
   <button type="button" id="addSensor">+ Add sensor</button>
@@ -141,6 +153,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.20</b> Choose Fahrenheit or Celsius in Settings for all screens. In Simple view, tap the ice cube beside the current freeze duration to see the longest freeze and its timing above the history table.</li>
     <li><b>1.0.19</b> Both Simple themes now show the duration and timing of the longest recorded freeze in the past 30 days. Tap Longest Freeze to see the matching history.</li>
     <li><b>1.0.18</b> Both Simple themes now show a droplet for humidity and a barometer for pressure. Tap either icon to see that sensor’s history.</li>
     <li><b>1.0.17</b> Simple Mountain Lodge now displays the 24-hour temperature chart and freeze timers over the lake and forest in both daylight and moonlight.</li>
@@ -200,6 +213,7 @@
   <div id="coverage" role="status"></div>
  </div>
  <div class="logScroll" tabindex="0">
+ <div id="freezeRecord" hidden><span>Longest freeze <b id="recordDuration"></b></span><span id="freezeWhen"></span></div>
  <table><thead><tr><th>Below 32°F</th><th>End</th><th>Duration</th><th>Low</th></tr></thead>
  <tbody id="events"></tbody></table>
  <p id="none"></p></div>

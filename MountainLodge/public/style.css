@@ -28,6 +28,11 @@ h2{font-weight:400;margin:0}
 .vintage .devicePanel{background:#271d15}
 .devicePanel::backdrop{background:#000a;backdrop-filter:blur(4px)}
 .devicePanel h2{font:1.75em Georgia;color:var(--gold)}
+.unitChoice{display:flex;align-items:center;justify-content:space-between;gap:.5em;flex-wrap:wrap;padding:1em 0;border-bottom:1px solid var(--line)}
+.unitChoice select{font:inherit;color:var(--ivory);background:var(--pine);padding:.5em;border:1px solid var(--gold);border-radius:6px;min-height:44px}
+.vintage .unitChoice select{background:#271d15}
+.unitChoice select:focus-visible{outline:2px solid var(--ivory);outline-offset:2px}
+@media(max-width:460px){.unitChoice select{width:100%}}
 .devicePanel p{color:#e4d9c1;font-size:.92em}
 .devicePanel section{border-top:1px solid var(--line);padding:.8em 0;display:grid;gap:.55em}
 .devicePanel input{display:block;width:100%;margin-top:.25em;background:#0003;color:inherit;border:1px solid #ab9156;border-radius:6px;font:inherit;padding:.6em}
@@ -519,7 +524,7 @@ body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-ind
 #simple [role=button]:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
 .panorama [aria-controls]:hover{color:var(--brass)}
 .simpleFreezes{
- display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto minmax(0,1fr);
+ display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);
  column-gap:1.5em;font:500 clamp(13px,min(1.55vw,2.65vh),36px)/1.25 'Segoe UI',sans-serif
 }
 .trendKey{display:flex;gap:1.4em;align-items:center;min-width:0}
@@ -529,30 +534,20 @@ body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-ind
 .simpleFreezes button{
  width:auto;height:100%;min-height:40px;font-size:1em;flex-direction:row;gap:.35em;padding:.5em 0;white-space:nowrap
 }
-.simpleFreezes b{margin-left:.45em;font-size:1.12em;font-weight:600}
-.simpleFreezes button svg{width:1.15em}
-#freezeRecord{padding-block:.25em;text-align:right}
-#freezeWhen{display:block;font-size:.86em;line-height:1.35;font-weight:400;color:var(--paper);white-space:normal;max-width:25em}
+.simpleFreezes b{font-size:1.12em;font-weight:600}
+#freezeButton{min-height:44px}
+#freezeButton svg{width:max(20px,1.45em)}
+#freezeRecord:not([hidden]){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.3em 1em;padding:.85em 1.25em;background:#ffbd5912;font:600 1em/1.35 'Segoe UI',sans-serif}
+#recordDuration{margin-left:.4em;color:var(--gold);font-size:1.2em}
+#freezeWhen{font-size:.9em;font-weight:400}
 #simple #temperatureTrend{grid-area:2/1/3/-1;width:100%;height:100%;min-height:0;padding:0;background:none}
 #simple #temperatureTrend svg{width:100%;height:100%;display:block}
 #temperatureTrend text{stroke:none;fill:#cddece}
-@media(max-width:760px) and (min-height:480px),(max-aspect-ratio:1/1){
- .simpleFreezes{grid-template-columns:auto 1fr;grid-template-rows:auto auto minmax(0,1fr);column-gap:.3em}
- #freezeRecord{justify-self:end}
- .trendKey{grid-column:1/-1;justify-content:space-between;gap:.6em;padding-top:.55em}
- #simple #temperatureTrend{grid-row:3}
- .simpleFreezes button svg{display:none}
-}
-@media(max-width:760px) and (max-height:479px) and (orientation:landscape){
- .simpleFreezes{font-size:11px;column-gap:.75em}
+@media(max-width:760px){
+ .simpleFreezes{column-gap:.75em}
  .trendKey{gap:.7em}
- .simpleFreezes button svg{display:none}
 }
-@media(max-width:430px){
- .simpleFreezes b{display:block;margin:0}
- #freezeRecord{white-space:normal}
- #freezeWhen{font-size:11px;text-wrap:balance}
-}
+@media(max-height:480px){#freezeRecord:not([hidden]){padding:.35em 1em}}
 @media(max-width:360px){.simpleFreezes{font-size:11px}}
 .simpleGauges .dialTap{inset:0 0 23%;border-radius:50% 50% 25% 25%}
 .simpleGauges .dial button:focus-visible{outline:2px solid #472a0f;outline-offset:-2px}

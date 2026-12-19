@@ -410,20 +410,28 @@ main[hidden]{display:none}
  font-variant-numeric:lining-nums tabular-nums;
 }
 #simple:not([hidden]){display:grid;grid-template-rows:12% 56% 32%}
-#simple>div+div{border-top:max(1px,.13em) solid var(--brass)}
+#simple>.panorama,#simple>.simpleGauges,.vintage #simple>.simpleFreezes{border-top:max(1px,.13em) solid var(--brass)}
 .simpleTop,.panorama{display:flex;align-items:center;justify-content:space-between}
 .simpleTop{padding:0 .4em;text-transform:uppercase;font-size:3.35em;letter-spacing:.055em}
 .panorama{isolation:isolate;position:relative;text-align:center}
-.panorama::before{content:"";position:absolute;inset:21% 11% 0;z-index:-1;
- background:url(range.png) center bottom/100% 100% no-repeat;
- filter:saturate(.8);mask-image:radial-gradient(ellipse 49% 85% at 50% 62%,#000 30%,transparent 80%)}
+/* A single landscape spans the readings and the transparent chart. */
+body:not(.vintage) #simple{position:relative;isolation:isolate}
+body:not(.vintage) #simple::before{
+ content:"";position:absolute;grid-area:2/1/4/2;inset:10% -3.5vw 0;z-index:-1;pointer-events:none;
+ background:linear-gradient(transparent 33%,#02151080 60%,#021510a8 100%),
+  radial-gradient(ellipse 38% 44% at 50% 30%,transparent 35%,#03151080 85%,transparent 100%),
+  url(range.png) center bottom/100% 100% no-repeat;
+ filter:saturate(.85);mask-image:radial-gradient(ellipse 75% 95% at 50% 75%,#000 44%,transparent 86%)
+}
+body:not(.vintage) .simpleFreezes{text-shadow:0 1px 4px #000,0 0 8px #000}
+body:not(.vintage) #temperatureTrend svg{filter:drop-shadow(0 1px 2px #000)}
 .simpleSky{position:absolute;top:3%;left:34%;width:32%;display:grid;align-items:center;grid-template-columns:1fr 24% 1fr;
  font:500 clamp(12px,1.4em,40px)/1.25 'Segoe UI',sans-serif;padding:0;border-radius:1em;text-shadow:0 1px 4px #001810}
 .simpleSky span{color:var(--brass)}
 .simpleSky b{display:block;color:var(--paper);font-weight:500;white-space:nowrap}
 .simpleSky small{position:static;grid-column:1/-1;font-size:.94em;letter-spacing:.04em;color:#e1e9d8}
 body:not(.day,.vintage) #simple{background:radial-gradient(ellipse at 50% 38%,#1a3758,#081829 60%,#030e1b)}
-body:not(.day) .panorama::before{filter:grayscale(1) sepia(.8) hue-rotate(165deg) saturate(1.9) brightness(.74)}
+body:not(.day,.vintage) #simple::before{filter:grayscale(1) sepia(.8) hue-rotate(165deg) saturate(1.9) brightness(.74)}
 body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-index:-2;
  background:radial-gradient(circle at 14% 19%,#d8e9ff 0 1px,transparent 1.5px) 0 0/137px 103px,
  radial-gradient(circle at 71% 45%,#c7e1ff 0 .7px,transparent 1.3px) 0 0/93px 77px;
@@ -450,16 +458,16 @@ body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-ind
  #simple{font-size:1vw;min-height:540px;grid-template-rows:11% 63% 26%}
  .simpleTop{font-size:5em}
  .panorama{display:grid;grid-template-columns:1fr 1fr;align-content:start;justify-items:center;padding-top:2svh;row-gap:2svh}
- .panorama::before{inset:42% -3% 0;background-size:cover;mask-image:radial-gradient(ellipse 75% 89% at 50% 64%,#000 30%,transparent 80%)}
+ body:not(.vintage) #simple::before{
+  top:26%;background:linear-gradient(transparent 30%,#02151099 52%,#021510a8),url(range.png) center bottom/cover no-repeat;
+  mask-image:linear-gradient(transparent,#000 26%)
+ }
  .station{width:100%}
  .station>div:first-child{font-size:clamp(12px,calc(1.33 * var(--name-size,3.4em)),4.5em)}
  .degrees{font-size:15em}
  .degrees.wide{font-size:12em}
  .rh{font-size:5.6em}
  .stationPressure{font-size:4.5em;min-height:40px}
-}
-@media(max-aspect-ratio:2/3){
- .panorama::before{inset:48% -3% 0}
 }
 .simpleTop{position:relative}
 @media(max-aspect-ratio:3/4){

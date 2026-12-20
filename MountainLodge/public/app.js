@@ -1725,3 +1725,132 @@ setTheme(['data','vintage'].includes(initialTheme)?initialTheme:'lodge');
 setInterval(clock,5000);
 setInterval(()=>{if(alertData?.checked)renderAlerts()},5000);
 poll();
+
+// Forecast Accuracy uses the hub archive only. Opening it never fetches NWS.
+{
+ const dialog=$('#accuracy'),kind=$('#accKind'),lead=$('#accLead'),range=$('#accRange');
+ const prev=$('#accPrev'),next=$('#accNext'),status=$('#accStatus'),graph=$('#accGraph');
+ const svg=$('#accGraph svg'),list=$('#accuracy tbody'),summary=$('#accSummary');
+ const stamp=fmt({month:'short',day:'numeric',year:'numeric',hour:'numeric',timeZoneName:'short'});
+ const hourLabel=fmt({hour:'numeric',timeZoneName:'short'});
+ let offset=0,request,series;
+ function ranges(){
+  const days=kind.value==='hourly'?[1,3,7]:[7,14,30];
+  range.replaceChildren(...days.map(d=>new Option(d===1?'24 hours':d+' days',d*24)));
+ }
+ function open(){
+  showTimedHistory(dialog);
+  dialog.scrollTop=0;
+  offset=0;
+  load();
+ }
+ ranges();
+ $('#accuracyMenu').onclick=()=>{dismissMenu();open()};
+ $('#checkAccuracy').onclick=()=>{forecastDialog.close();open()};
+ dialog.addEventListener('close',()=>request?.abort());
+ for(const control of [kind,range,lead])control.onchange=()=>{
+  if(control===kind)ranges();
+  offset=0;
+  load();
+ };
+ prev.onclick=()=>{offset+=Number(range.value);load()};
+ next.onclick=()=>{offset-=Number(range.value);load()};
+ $('#accRetry').onclick=load;
+ async function load(){
+  request?.abort();
+  request=new AbortController();
+  const {signal}=request;
+  const query=new URLSearchParams({kind:kind.value,hours:range.value,lead:lead.value,offset});
+  $('#accuracyLocation').textContent=[settings?.location?.name,'NWS vs. '+outsideName,tempUnit].filter(Boolean).join(' · ');
+  $('#accResults').hidden=$('#accRetry').hidden=true;
+  $('#accWindow').textContent='';
+  prev.disabled=next.disabled=true;
+  status.textContent='Reading forecast history…';
+  const timeout=setTimeout(()=>{if(!signal.aborted)request.abort('timeout')},12000);
+  try{
+   const response=await fetch('/api/history/accuracy?'+query,{signal});
+   if(!response.ok)throw Error();
+   const data=await response.json();
+   if(!signal.aborted)render(data);
+  }catch{
+   if(signal.aborted&&signal.reason!=='timeout')return;
+   status.textContent='Could not read the station history.';
+   $('#accRetry').hidden=false;
+  }finally{clearTimeout(timeout)}
+ }
+ const degrees=value=>value===null?'—':temperature(value).toFixed(1)+'°';
+ const signed=value=>(value>=.05?'+':'')+(Math.abs(value)<.05?0:value).toFixed(1)+'°';
+ function render({configured,first,start,end,rows}){
+  $('#accWindow').textContent=stamp.format(start)+' – '+stamp.format(end);
+  prev.disabled=!first||first>=start||offset+Number(range.value)>=400*24;
+  next.disabled=!offset;
+  if(!rows.length){
+   status.textContent=!configured?'Set a station location in Settings to start comparisons.':
+    !first?'Waiting for the first NWS forecast at this location.':
+    'No completed forecast periods in this range. History began '+stamp.format(first)+'.';
+   return;
+  }
+  const errors=[];
+  list.replaceChildren();
+  for(const row of rows){
+   const {forecast,actual,from,type}=row;
+   const tr=list.insertRow(0);
+   const diff=forecast===null||actual===null?null:temperature(forecast)-temperature(actual);
+   if(diff!==null)errors.push(diff);
+   const label=dayStamp.format(from)+' · '+(type==='hour'?hourLabel.format(from):type==='high'?'High':'Low');
+   for(const value of ['',degrees(forecast),degrees(actual),diff===null?'—':signed(diff)])
+    tr.insertCell().textContent=value;
+   const details=document.createElement('details'),heading=document.createElement('summary');
+   heading.textContent=label;
+   details.append(heading,(row.captured?'Saved '+stamp.format(row.captured):'No eligible forecast')+' · '+row.samples+' readings');
+   tr.cells[0].replaceChildren(details);
+  }
+  $('#accResults').hidden=false;
+  $('.accScroll').scrollTop=0;
+  const n=errors.length;
+  summary.hidden=graph.hidden=!n;
+  status.textContent=n?n+' of '+rows.length+' periods matched':
+   rows.some(r=>r.forecast!==null)?'Waiting for enough outdoor readings to score a period.':
+   'No forecast was saved this far ahead. Try a shorter lead time.';
+  if(!n)return;
+  const mean=fn=>errors.reduce((sum,e)=>sum+fn(e),0)/n;
+  $('#accError').textContent=mean(Math.abs).toFixed(1)+'°';
+  $('#accBias').textContent=signed(mean(e=>e));
+  const within=freezing===0?1:2,percent=document.createElement('strong');
+  percent.textContent=Math.round(100*mean(e=>Math.abs(e)<=within+1e-9))+'%';
+  $('#accWithin').replaceChildren('Within '+within+'°',percent);
+  series={rows,start,end};
+  plot();
+ }
+ function plot(){
+  if(!series||!svg.clientWidth||graph.hidden)return;
+  const {rows,start,end}=series,w=svg.clientWidth;
+  const paired=rows.filter(r=>r.actual!==null&&r.forecast!==null);
+  const values=paired.flatMap(r=>[temperature(r.actual),temperature(r.forecast)]);
+  const min=Math.floor(Math.min(...values))-1,max=Math.ceil(Math.max(...values))+1;
+  const x=t=>40+(w-50)*(t-start)/(end-start),y=v=>14+126*(max-v)/(max-min);
+  let markup='';
+  for(let i=0;i<=4;i++){
+   const v=min+(max-min)*i/4;
+   markup+='<path stroke="var(--line)" d="M40 '+y(v)+' H'+(w-10)+'"/><text x="34" y="'+(y(v)+4)+'" text-anchor="end">'+Number(v.toFixed(1))+'°</text>';
+  }
+  for(const fraction of [0,.5,1]){
+   const t=start+(end-start)*fraction;
+   markup+='<text x="'+x(t)+'" y="164" text-anchor="'+(fraction===0?'start':fraction===1?'end':'middle')+'">'+
+    (end-start<=86400000?time.format(t):dayStamp.format(t))+'</text>';
+  }
+  for(const field of ['forecast','actual']){
+   const forecast=field==='forecast',color=forecast?'var(--gold)':'#87dfd3';
+   let path='',dots='',last;
+   for(const r of paired){
+    const a=x((r.from+r.to)/2),b=y(temperature(r[field]));
+    path+=(last===r.from?' L':' M')+a+' '+b;
+    dots+='<circle cx="'+a+'" cy="'+b+'" r="'+(paired.length>80?1.5:forecast?3.6:2.6)+'"/>';
+    last=r.to;
+   }
+   markup+='<path fill="none" stroke="'+color+'" stroke-width="2" stroke-dasharray="'+(forecast?'5 4':'none')+'" d="'+path+'"/><g fill="'+color+'">'+dots+'</g>';
+  }
+  svg.innerHTML='<g fill="currentColor" font-size="11">'+markup+'</g>';
+ }
+ new ResizeObserver(plot).observe(svg);
+}

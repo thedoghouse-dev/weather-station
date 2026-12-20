@@ -169,6 +169,9 @@ test('NWS forecast and alerts share requests, filter expired messages and handle
  };
  // No browser forecast request yet. Both feeds must already be on disk.
  const archiveStatus=async()=> (await fetch(base+'/api/history/status')).json();
+ const comparison=base+'/api/history/accuracy?kind=hourly&hours=24&lead=0&offset=0';
+ assert.equal((await (await fetch(comparison)).json()).configured,true);
+ assert.equal((await fetch(comparison.replace('hours=24','hours=99999'))).status,400);
  const initialStatus=await archiveStatus();
  assert.ok(initialStatus.storageOK);
  assert.deepEqual(initialStatus.forecasts.map(f=>f.kind).sort(),['daily','hourly']);
@@ -247,4 +250,47 @@ test('archive imports once, keeps revised predictions, survives restart and reta
   assert.equal(db.prepare('SELECT point FROM actual ORDER BY time DESC LIMIT 1').get().point,point);
   assert.equal(db.prepare('SELECT min(time) AS t FROM actual').get().t,then);
  }finally{db.close()}
+});
+
+test('accuracy respects capture cutoff, point, sensor, coverage and hour boundaries',t=>{
+ const a=temperatureArchive(':memory:');
+ t.after(()=>a.close());
+ const h=3600000,start=Date.UTC(2026,10,1,7);
+ const period=(i,temperature)=>({temperature,startTime:new Date(start+i*h).toISOString(),endTime:new Date(start+(i+1)*h).toISOString()});
+ const save=(point,at,temp)=>a.forecast(point,'hourly','grid',start+at*h,{},[period(0,temp),period(1,60),period(2,70)]);
+ save('A',-24,48);
+ save('A',-1,52);
+ save('B',-.5,90);
+ save('A',.1,100);
+ const rows=Array.from({length:120},(_,i)=>[start+i*60000,i<30?40:60]);
+ a.readings('indoor',rows.map(([t])=>[t,90]),'A');
+ a.readings('outdoor',rows.slice(0,100),'A');
+ a.readings('outdoor',rows.slice(100),'B');
+ const compare=(lead,offset=0)=>a.accuracy('A','hourly',24,lead,offset,start+2.5*h).rows;
+ assert.deepEqual(compare(0).map(r=>[r.forecast,r.actual,r.samples]),[[52,50,60],[60,null,40]]);
+ assert.equal(compare(24)[0].forecast,48);
+ assert.equal(compare(72)[0].forecast,null);
+ assert.deepEqual(compare(0,24),[]);
+ assert.equal(a.accuracy(null,'hourly',24,0,0).configured,false);
+});
+test('daily extrema span midnight and DST and exclude long outages',t=>{
+ const a=temperatureArchive(':memory:');
+ t.after(()=>a.close());
+ const start=Date.parse('2026-10-31T06:00:00-06:00');
+ const periods=[
+  {startTime:'2026-10-31T06:00:00-06:00',endTime:'2026-10-31T18:00:00-06:00',temperature:70,isDaytime:true},
+  {startTime:'2026-10-31T18:00:00-06:00',endTime:'2026-11-01T06:00:00-07:00',temperature:35,isDaytime:false}
+ ];
+ const rows=Array.from({length:1500},(_,i)=>[start+i*60000,i===719?71:i===1499?31:50]);
+ for(const point of ['A','B'])a.forecast(point,'daily','grid',start-day,{},periods);
+ a.readings('outdoor',rows.slice(0,720),'A');
+ a.readings('outdoor',rows.slice(720,740),'B');
+ a.readings('outdoor',rows.slice(740),'A');
+ const compare=()=>a.accuracy('A','daily',168,24,0,start+25*3600000).rows;
+ assert.deepEqual(compare().map(r=>[r.type,r.actual]),[['high',71],['low',null]]);
+ const b=temperatureArchive(':memory:');
+ t.after(()=>b.close());
+ b.forecast('A','daily','grid',start-day,{},periods);
+ b.readings('outdoor',rows,'A');
+ assert.equal(b.accuracy('A','daily',168,24,0,start+25*3600000).rows[1].actual,31);
 });

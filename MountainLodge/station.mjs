@@ -1,5 +1,5 @@
 import {DatabaseSync} from 'node:sqlite';
-import {deflateRawSync} from 'node:zlib';
+import {deflateRawSync,inflateRawSync} from 'node:zlib';
 import {readFileSync,writeFileSync,appendFileSync,renameSync} from 'node:fs';
 
 export const day=86400000;
@@ -152,5 +152,51 @@ export function temperatureArchive(path){
   }catch{result.storageOK=false}
   return result;
  }
- return {readings,forecast,prune,status,close:()=>db?.close()};
+
+ // Compare completed periods by end time, so adjacent pages never split a night.
+ function accuracy(point,kind,hours,lead,offset,now=Date.now()){
+  const hour=3600000,end=Math.floor(now/hour)*hour-offset*hour,start=end-hours*hour;
+  const result={start,end,rows:[],configured:!!point};
+  if(!point)return result;
+  open();
+  const first=db.prepare('SELECT min(captured) AS t FROM forecasts WHERE point=? AND kind=?').get(point,kind).t;
+  result.first=first;
+  if(!first||first>=end)return result;
+  // A snapshot applies until the next capture, even when the feed repeats.
+  // Include the predecessor at the left edge to handle long gaps in updates.
+  const since=start-(lead+24)*hour;
+  const prior=db.prepare('SELECT max(captured) AS t FROM forecasts WHERE point=? AND kind=? AND captured<?').get(point,kind,since).t;
+  const snapshots=db.prepare('SELECT captured FROM forecasts WHERE point=? AND kind=? AND captured>=? AND captured<? ORDER BY captured').all(point,kind,prior??since,end);
+  const read=db.prepare('SELECT periods FROM forecasts WHERE point=? AND kind=? AND captured=?');
+  const targets=new Map();
+  for(const {captured} of snapshots){
+   const periods=JSON.parse(inflateRawSync(read.get(point,kind,captured).periods));
+   for(const p of periods){
+    const from=Date.parse(p.startTime),to=Date.parse(p.endTime);
+    if(to<=start||to>end||from<captured||to-from>day)continue;
+    if(kind==='daily'&&typeof p.isDaytime!=='boolean')continue;
+    const type=kind==='hourly'?'hour':p.isDaytime?'high':'low';
+    // Use the last version available at the cutoff. Never substitute a
+    // revision captured after it, even if the NWS issue time was earlier.
+    const key=from+'-'+to+'-'+type;
+    if(!targets.has(key))targets.set(key,{from,to,type,forecast:null,actual:null});
+    if(captured<=from-lead*hour)Object.assign(targets.get(key),{forecast:p.temperature,captured});
+   }
+  }
+  const samples=db.prepare("SELECT time,f FROM actual WHERE sensor='outdoor' AND time>=? AND time<? AND point=? ORDER BY time");
+  result.rows=[...targets.values()].sort((a,b)=>a.from-b.from);
+  for(const row of result.rows){
+   const {from,to,type}=row;
+   let n=0,sum=0,high=-Infinity,low=Infinity,last=from,gap=0;
+   for(const {time,f} of samples.iterate(from,to,point)){
+    n++;sum+=f;high=Math.max(high,f);low=Math.min(low,f);
+    gap=Math.max(gap,time-last);last=time;
+   }
+   row.samples=n;
+   if(n>=.8*(to-from)/60000&&Math.max(gap,to-last)<=15*60000)
+    row.actual=type==='hour'?sum/n:type==='high'?high:low;
+  }
+  return result;
+ }
+ return {readings,forecast,prune,status,accuracy,close:()=>db?.close()};
 }

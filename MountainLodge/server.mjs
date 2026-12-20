@@ -343,6 +343,15 @@ const server=createServer(async (req,res)=>{
  if(req.method!=='GET')return send(403,'text/plain','Forbidden');
  const json=data=>send(200,'application/json',JSON.stringify(data));
  if(req.url==='/api/alerts')return json(await alertsFor(config.location));
+ if(req.url.startsWith('/api/history/accuracy?')){
+  const query=new URLSearchParams(req.url.split('?')[1]);
+  const kind=query.get('kind'),hours=Number(query.get('hours')),lead=Number(query.get('lead')),offset=Number(query.get('offset'));
+  if(!(kind==='hourly'?[24,72,168]:kind==='daily'?[168,336,720]:[]).includes(hours)||
+     ![0,24,72,120].includes(lead)||!Number.isInteger(offset)||offset<0||offset>=400*24)
+   return send(400,'text/plain','Invalid comparison window');
+  try{return json(archive.accuracy(locationPoint(config.location),kind,hours,lead,offset))}
+  catch{return send(503,'text/plain','History unavailable')}
+ }
  if(req.url==='/api/history/status'){
   const status=archive.status(locationPoint(config.location));
   for(const kind of ['daily','hourly']){

@@ -14,7 +14,7 @@ const file = name => fileURLToPath(new URL(name,import.meta.url));
 const host=process.env.STATION_HOST||'127.0.0.1';
 let port=Number(process.env.STATION_PORT??8732),home='http://'+host+':'+port;
 const types={'/':'text/html; charset=utf-8','/style.css':'text/css','/app.js':'text/javascript','/range.png':'image/png'};
-import {station,day} from './station.mjs';
+import {station,day,temperatureArchive} from './station.mjs';
 const primary={outdoor:process.env.OUTDOOR_HOST||'10.0.0.7',indoor:process.env.INDOOR_HOST||'10.0.0.12'};
 const indoor=station(primary.indoor,process.env.INDOOR_FILE||file('indoor-history.jsonl'));
 const outdoor=station(primary.outdoor,process.env.OUTDOOR_FILE||file('outdoor-history.jsonl'),'outdoor');
@@ -106,7 +106,7 @@ function activate(next,updated){
  config=next;
  for(const [id,feed] of feeds)if(updated.get(id)?.sensor!==feed.sensor)feed.sensor.stop();
  for(const [id,feed] of updated){
-  if(feeds.get(id)?.sensor!==feed.sensor)void feed.sensor.poll();
+  if(feeds.get(id)?.sensor!==feed.sensor)pollExtra(id,feed.sensor);
  }
  feeds=updated;
 }
@@ -147,6 +147,7 @@ async function saveDevices(req,send){
   writeFileSync(configPath+'.tmp',JSON.stringify(next));
   renameSync(configPath+'.tmp',configPath);
   activate(next,updated);
+  collectForecast(config.location);
   send(200,'application/json',JSON.stringify(deviceStatus()));
  }catch{return send(500,'text/plain','Could not save settings. Check hub storage.')}
 }
@@ -182,44 +183,73 @@ async function nwsJSON(url){
 async function nwsProperties(url){
  return (await nwsJSON(url)).properties;
 }
-async function refreshForecast(cache){
- try{
-  if(!cache.grid||Date.now()>=cache.gridExpires){
-   const {forecast,timeZone}=await nwsProperties(nws+'/points/'+cache.point);
+function locationPoint(location){
+ return location?[location.latitude,location.longitude].map(n=>n.toFixed(2)).join(','):null;
+}
+function gridFor(cache){
+ if(cache.grid&&Date.now()<cache.gridExpires)return Promise.resolve(cache.grid);
+ if(!cache.lookup){
+  cache.lookup=nwsProperties(nws+'/points/'+cache.point).then(({forecast,timeZone})=>{
    if(!/^https:\/\/api\.weather\.gov\/gridpoints\/[A-Z0-9]{3}\/\d+,\d+\/forecast$/.test(forecast))
     throw Error('No grid forecast');
    cache.calendar=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'});
-   cache.grid=forecast;
    cache.gridExpires=Date.now()+day;
-  }
-  const {periods,updateTime,generatedAt}=await nwsProperties(cache.grid);
-  const valid=periods.filter(p=>Date.parse(p.endTime)>Date.now()&&Number.isFinite(p.temperature)&&
-   p.temperatureUnit==='F'&&typeof p.isDaytime==='boolean'&&typeof p.shortForecast==='string');
+   cache.grid=forecast;
+   return forecast;
+  }).finally(()=>{cache.lookup=null});
+ }
+ return cache.lookup;
+}
+async function refreshForecast(cache,kind){
+ const feed=cache[kind];
+ try{
+  const grid=await gridFor(cache);
+  const url=kind==='hourly'?grid+'/hourly':grid;
+  const properties=await nwsProperties(url);
+  const fetched=Date.now();
+  const valid=properties.periods.filter(p=>Date.parse(p.endTime)>fetched&&
+   Date.parse(p.startTime)<Date.parse(p.endTime)&&Number.isFinite(p.temperature)&&p.temperatureUnit==='F');
   if(!valid.length)throw Error('No current periods');
-  cache.periods=valid.map(p=>({
-   date:p.startTime.slice(0,10),end:Date.parse(p.endTime),day:p.isDaytime,f:p.temperature,
-   chance:p.probabilityOfPrecipitation?.value??null,wind:[p.windDirection,p.windSpeed].filter(Boolean).join(' '),
-   summary:p.shortForecast,details:p.detailedForecast||p.shortForecast
-  }));
-  cache.fetched=Date.now();
-  cache.updated=Date.parse(updateTime)||Date.parse(generatedAt)||cache.fetched;
-  cache.retry=cache.fetched+30*60000;
-  cache.failed=false;
+  if(kind==='daily'){
+   const display=valid.filter(p=>typeof p.isDaytime==='boolean'&&typeof p.shortForecast==='string');
+   if(!display.length)throw Error('Missing day/night forecast');
+   cache.periods=display.map(p=>({
+    date:p.startTime.slice(0,10),end:Date.parse(p.endTime),day:p.isDaytime,f:p.temperature,
+    chance:p.probabilityOfPrecipitation?.value??null,wind:[p.windDirection,p.windSpeed].filter(Boolean).join(' '),
+    summary:p.shortForecast,details:p.detailedForecast||p.shortForecast
+   }));
+   cache.fetched=fetched;
+   cache.updated=Date.parse(properties.updateTime)||Date.parse(properties.generatedAt)||fetched;
+  }
+  // Keep all valid periods, including the days beyond the five-day strip.
+  // NWS supplies ISO start/end with offsets, wind, precipitation and narrative.
+  archive.forecast(cache.point,kind,url,fetched,properties,valid);
+  feed.retry=fetched+30*60000;
+  feed.failed=false;
  }catch{
   cache.grid=null;
-  cache.failed=true;
-  cache.retry=Date.now()+5*60000;
+  feed.failed=true;
+  feed.retry=Date.now()+5*60000;
  }
 }
-async function forecastFor(location){
- if(!location)return {days:[]};
- const point=[location.latitude,location.longitude].map(n=>n.toFixed(2)).join(',');
- if(forecastCache?.point!==point)forecastCache={point,retry:0};
+function collectForecast(location){
+ const point=locationPoint(location);
+ if(!point){forecastCache=null;return null}
+ if(forecastCache?.point!==point)forecastCache={point,daily:{retry:0},hourly:{retry:0}};
  const cache=forecastCache;
- if(Date.now()>=cache.retry){
-  cache.pending??=refreshForecast(cache).finally(()=>{cache.pending=null});
-  await cache.pending;
+ for(const kind of ['daily','hourly']){
+  const feed=cache[kind];
+  if(Date.now()>=feed.retry){
+   feed.pending??=refreshForecast(cache,kind).finally(()=>{feed.pending=null});
+  }
  }
+ return cache;
+}
+async function forecastFor(location){
+ const cache=collectForecast(location);
+ if(!cache)return {days:[]};
+ const {point}=cache;
+ await cache.daily.pending;
  const now=Date.now();
  if(!cache.periods||now-cache.fetched>6*3600000)return {point,days:[]};
  const today=cache.calendar.format(now);
@@ -232,7 +262,7 @@ async function forecastFor(location){
   days.at(-1).periods.push(p);
  }
  if(early&&days.length)days[0].early=early;
- return {point,updated:cache.updated,stale:cache.failed,days:days.slice(0,5)};
+ return {point,updated:cache.updated,stale:cache.daily.failed,days:days.slice(0,5)};
 }
 // Active bulletins are independent of the slower five-day forecast cache.
 let alertCache;
@@ -271,6 +301,26 @@ async function alertsFor(location){
  const now=Date.now();
  return {point,checked:cache.checked,alerts:cache.alerts.filter(a=>a.effective<=now&&a.expires>now)};
 }
+// Import existing minute samples before polling. Historical locations are
+// unknown, so do not attribute them to today's configured forecast point.
+const archive=temperatureArchive(join(dataDir,'temperature-history.sqlite'));
+function collectReadings(point){
+ archive.readings('outdoor',outdoor.rows,point);
+ archive.readings('indoor',indoor.rows,point);
+ for(const [id,{sensor}] of feeds)archive.readings(id,sensor.rows,point);
+ archive.prune(Date.now());
+}
+collectReadings(null);
+function pollStation(){
+ const point=locationPoint(config.location);
+ const inside=indoor.poll().then(()=>archive.readings('indoor',indoor.rows,point));
+ const outside=refresh().then(()=>archive.readings('outdoor',outdoor.rows,point));
+ return Promise.all([inside,outside]);
+}
+function pollExtra(id,sensor){
+ const point=locationPoint(config.location);
+ void sensor.poll().then(()=>archive.readings(id,sensor.rows,point));
+}
 const server=createServer(async (req,res)=>{
  const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':type==='image/png'?'private, max-age=3600':'no-store','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",'X-Content-Type-Options':'nosniff'});res.end(data)};
  if(req.headers.host!==host+':'+port)return send(403,'text/plain','Forbidden');
@@ -293,6 +343,14 @@ const server=createServer(async (req,res)=>{
  if(req.method!=='GET')return send(403,'text/plain','Forbidden');
  const json=data=>send(200,'application/json',JSON.stringify(data));
  if(req.url==='/api/alerts')return json(await alertsFor(config.location));
+ if(req.url==='/api/history/status'){
+  const status=archive.status(locationPoint(config.location));
+  for(const kind of ['daily','hourly']){
+   const feed=forecastCache?.[kind];
+   status[kind]=!feed?'no location':feed.pending?'checking':feed.failed?'retrying':'current';
+  }
+  return json(status);
+ }
  if(req.url==='/api/forecast')return json(await forecastFor(config.location));
  if(req.url.startsWith('/api/locations?')){
   const query=new URLSearchParams(req.url.split('?')[1]).get('q')||'';
@@ -327,12 +385,16 @@ server.listen(port,process.env.STATION_BIND || host,()=>{
  port=server.address().port;
  home='http://'+host+':'+port;
  console.log('Mountain Lodge  '+home);
- firstPoll=Promise.all([indoor.poll(),refresh()]);
+ firstPoll=pollStation();
+ collectForecast(config.location);
  void updates.check();
  setInterval(updates.check,300000);
- setInterval(indoor.poll,15000);
- setInterval(()=>{for(const {sensor} of feeds.values())void sensor.poll()},15000);
- setInterval(refresh,15000);
+ setInterval(pollStation,15000);
+ setInterval(()=>{for(const [id,{sensor}] of feeds)pollExtra(id,sensor)},15000);
+ setInterval(()=>{
+  collectForecast(config.location);
+  archive.prune(Date.now());
+ },60000);
  open();
 });
 

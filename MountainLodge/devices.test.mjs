@@ -1,4 +1,7 @@
 import test from 'node:test';
+import {temperatureArchive,day} from './station.mjs';
+import {DatabaseSync} from 'node:sqlite';
+import {inflateRawSync} from 'node:zlib';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -99,7 +102,17 @@ test('NWS forecast and alerts share requests, filter expired messages and handle
  const worker=spawn(process.execPath,['--input-type=module','-e',`
   let now=Date.parse('2026-01-01T03:00:00-07:00'),count=0;
   Date.now=()=>now;
-  process.on('message',minutes=>{now+=minutes*60000;process.send(count)});
+  const interval=globalThis.setInterval;
+  let tick;
+  globalThis.setInterval=(fn,ms,...args)=>{
+   if(ms===60000)tick=fn;
+   return interval(fn,ms,...args);
+  };
+  process.on('message',minutes=>{
+   now+=minutes*60000;
+   process.send(count);
+   tick();
+  });
   let requests=0;
   const alerts='https://api.weather.gov/alerts/active?point=39.74,-104.99';
   const start=now;
@@ -125,6 +138,9 @@ test('NWS forecast and alerts share requests, filter expired messages and handle
    if(url===alerts)return bulletin();
    if(url==='https://api.weather.gov/points/39.74,-104.99')
     return Response.json({properties:{forecast,timeZone:'America/Denver'}});
+   if(url===forecast+'/hourly')return Response.json({properties:{periods:[
+    {startTime:stamp(0),endTime:stamp(3600000),temperature:now===start?29:28,temperatureUnit:'F'}
+   ]}});
    if(url===forecast&&++count===1){
     const start=Date.parse('2025-12-31T18:00:00-07:00');
     const iso=i=>new Date(start+i*43200000-7*3600000).toISOString().slice(0,19)+'-07:00';
@@ -151,6 +167,11 @@ test('NWS forecast and alerts share requests, filter expired messages and handle
   worker.send(minutes);
   return (await message)[0];
  };
+ // No browser forecast request yet. Both feeds must already be on disk.
+ const archiveStatus=async()=> (await fetch(base+'/api/history/status')).json();
+ const initialStatus=await archiveStatus();
+ assert.ok(initialStatus.storageOK);
+ assert.deepEqual(initialStatus.forecasts.map(f=>f.kind).sort(),['daily','hourly']);
  const alerts=async()=> (await fetch(base+'/api/alerts')).json();
  const [initial,shared]=await Promise.all([alerts(),alerts()]);
  assert.deepEqual(initial,shared);
@@ -170,8 +191,13 @@ test('NWS forecast and alerts share requests, filter expired messages and handle
  assert.equal(first.days[0].early.chance,0);
  assert.deepEqual(first.days[0].periods.map(p=>p.f),[21,22]);
  assert.equal(await advance(31),1);
+ const scheduled=await archiveStatus();
+ assert.equal(scheduled.forecasts.find(f=>f.kind==='hourly').snapshots,2);
  const backup=await get();
  assert.equal(backup.stale,true);
+ const afterFailure=await archiveStatus();
+ assert.equal(afterFailure.daily,'retrying');
+ assert.equal(afterFailure.forecasts.find(f=>f.kind==='daily').snapshots,1);
  assert.deepEqual(backup.days,first.days);
  assert.equal(await advance(360),2);
  assert.deepEqual((await get()).days,[]);
@@ -180,4 +206,45 @@ test('NWS forecast and alerts share requests, filter expired messages and handle
  assert.equal(change.status,200);
  assert.deepEqual(await alerts(),{point:'40.00,-105.00',alerts:[],checked:null});
  assert.deepEqual(await get(),{point:'40.00,-105.00',days:[]});
+});
+
+
+test('archive imports once, keeps revised predictions, survives restart and retains a leap year',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'weather-archive-'));
+ const path=join(dir,'temperature-history.sqlite');
+ let store=temperatureArchive(path);
+ t.after(()=>{store.close();rmSync(dir,{recursive:true,force:true})});
+ const now=Date.UTC(2026,11,18),then=now-366*day,expired=now-402*day;
+ const point='39.74,-104.99',grid='sample';
+ const rows=[[expired,1],[then,25],[then+60000,28]];
+ store.readings('outdoor',rows,null);
+ store.readings('indoor',rows,null);
+ const issued={updateTime:new Date(then-60000).toISOString()};
+ const record=(at,f,kind='hourly')=>store.forecast(point,kind,grid,at,issued,[{temperature:f,startTime:then+day}]);
+ record(expired,12);
+ record(then,34);
+ store.close();
+ store=temperatureArchive(path);
+ store.readings('outdoor',[...rows,[now,33]],point);
+ record(then+1000,34);
+ record(then+2000,36);
+ record(then+3000,34);
+ record(then+4000,40,'daily');
+ store.prune(now);
+ const status=store.status(point);
+ assert.ok(status.storageOK);
+ assert.equal(status.retentionDays,400);
+ assert.equal(status.sensors.find(s=>s.sensor==='outdoor').samples,3);
+ assert.equal(status.sensors.find(s=>s.sensor==='indoor').samples,2);
+ assert.equal(store.status('other').forecasts.length,0);
+ const db=new DatabaseSync(path,{readOnly:true});
+ try{
+  const saved=db.prepare("SELECT * FROM forecasts WHERE kind='hourly' ORDER BY captured").all();
+  assert.deepEqual(saved.map(r=>JSON.parse(inflateRawSync(r.periods))[0].temperature),[34,36,34]);
+  assert.equal(saved[0].captured,then);
+  assert.equal(saved[0].lastSeen,then+1000);
+  assert.equal(saved[0].issued,then-60000);
+  assert.equal(db.prepare('SELECT point FROM actual ORDER BY time DESC LIMIT 1').get().point,point);
+  assert.equal(db.prepare('SELECT min(time) AS t FROM actual').get().t,then);
+ }finally{db.close()}
 });

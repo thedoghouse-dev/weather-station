@@ -1733,7 +1733,23 @@ poll();
  const svg=$('#accGraph svg'),list=$('#accuracy tbody'),summary=$('#accSummary');
  const stamp=fmt({month:'short',day:'numeric',year:'numeric',hour:'numeric',timeZoneName:'short'});
  const hourLabel=fmt({hour:'numeric',timeZoneName:'short'});
- let offset=0,request,series;
+ const lightButtons=$('#accLight').querySelectorAll('button');
+ let offset=0,request,series,historyPage,light='all';
+ for(const button of lightButtons)button.onclick=()=>{
+  light=button.value;
+  for(const option of lightButtons)option.setAttribute('aria-pressed',String(option===button));
+  if(historyPage)render(historyPage);
+ };
+ function periodLight({type,from,to},location){
+  if(type!=='hour')return type==='high'?'day':'night';
+  // Keep sunrise/sunset hours out of both samples. An event at the
+  // exclusive end of the period belongs to the following hour.
+  const interval=skyInterval(from,location);
+  if(interval)return to>interval.end?'mixed':interval.day?'day':'night';
+  const {rise,set}=sunTimes(ordinal(from),location);
+  if(rise===set)return rise==='Polar day'?'day':'night';
+  return 'mixed';
+ }
  function ranges(){
   const days=kind.value==='hourly'?[1,3,7]:[7,14,30];
   range.replaceChildren(...days.map(d=>new Option(d===1?'24 hours':d+' days',d*24)));
@@ -1760,6 +1776,7 @@ poll();
   request?.abort();
   request=new AbortController();
   const {signal}=request;
+  historyPage=null;
   const query=new URLSearchParams({kind:kind.value,hours:range.value,lead:lead.value,offset});
   $('#accuracyLocation').textContent=[settings?.location?.name,'NWS vs. '+outsideName,tempUnit].filter(Boolean).join(' · ');
   $('#accResults').hidden=$('#accRetry').hidden=true;
@@ -1771,7 +1788,10 @@ poll();
    const response=await fetch('/api/history/accuracy?'+query,{signal});
    if(!response.ok)throw Error();
    const data=await response.json();
-   if(!signal.aborted)render(data);
+   if(!signal.aborted){
+    historyPage=data;
+    render(data);
+   }
   }catch{
    if(signal.aborted&&signal.reason!=='timeout')return;
    status.textContent='Could not read the station history.';
@@ -1790,8 +1810,25 @@ poll();
     'No completed forecast periods in this range. History began '+stamp.format(first)+'.';
    return;
   }
-  const errors=[];
+  series=null;
   list.replaceChildren();
+  $('#accResults').hidden=true;
+  if(light!=='all'){
+   if(kind.value==='hourly'&&!settings?.location){
+    status.textContent='Station location unavailable. Retry or select All Hours.';
+    $('#accRetry').hidden=false;
+    return;
+   }
+   rows=rows.filter(row=>periodLight(row,settings?.location)===light);
+   if(!rows.length){
+    const label=kind.value==='hourly'?(light==='day'?'full daylight hours':'full nighttime hours'):
+     light==='day'?'daytime highs':'overnight lows';
+    status.textContent='No completed '+label+' in this range. Try a longer range or All Hours.';
+    return;
+   }
+  }
+  $('#accRetry').hidden=true;
+  const errors=[];
   for(const row of rows){
    const {forecast,actual,from,type}=row;
    const tr=list.insertRow(0);

@@ -136,6 +136,11 @@
   <label>Forecast<select id="accLead"><option value="0">Latest before start</option><option value="24">1 day ahead</option><option value="72">3 days ahead</option><option value="120">5 days ahead</option></select></label>
   <label>Range<select id="accRange"></select></label>
  </div>
+ <div id="accLight" role="group" aria-label="Time of day">
+  <button value="all" aria-pressed="true">All Hours</button>
+  <button value="day" aria-pressed="false">Daytime</button>
+  <button value="night" aria-pressed="false">Nighttime</button>
+ </div>
  <div class="accDates"><button id="accPrev" aria-label="Earlier period">←</button><span id="accWindow"></span><button id="accNext" aria-label="Later period">→</button></div>
  <p id="accStatus" role="status"></p>
  <button id="accRetry" hidden>Retry</button>
@@ -151,6 +156,7 @@
   </div>
   <details><summary>How we compare</summary>
    <p>We use the last NWS forecast saved by the chosen cutoff before each period starts. Hourly values use the outdoor average. Daytime uses the high and overnight uses the low, listed by the night’s start date.</p>
+   <p>Daytime and Nighttime use full hours between local sunrise and sunset or sunset and sunrise. Hours that cross either event appear only in All Hours. For highs and lows, the filter follows NWS day and night periods.</p>
    <p>Average error ignores the sign. Positive differences mean the forecast was warmer. Bias is the average signed difference. Direct sun can warm the sensor.</p>
    <p>Tap a period for the capture time and reading count. Times are Mountain Time. Only completed periods count. We require at least 80% of expected minute readings with no gap over 15 minutes. A dash means no eligible forecast or insufficient readings. Only matched pairs count toward the scores.</p>
   </details>
@@ -221,6 +227,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.31</b> Filter Forecast Accuracy by All Hours, Daytime or Nighttime. Hours that cross sunrise or sunset appear only in All Hours. You can also compare daytime highs and overnight lows separately.</li>
     <li><b>1.0.30</b> Open Forecast Accuracy from the menu or forecast details to compare NWS hourly temperatures, daytime highs and overnight lows with your outdoor sensor. See how forecasts performed up to five days ahead.</li>
     <li><b>1.0.29</b> The hub now saves hourly and day/night forecasts and measured temperatures for 400 days, even when the dashboard is closed.</li>
     <li><b>1.0.28</b> Vintage Instruments now features polished brass rims, glass reflections and a walnut panel.</li>

@@ -593,6 +593,8 @@ body:has(#alertBanner:not([hidden])){--banner:clamp(44px,6svh,76px)}
 #accuracy .unitChoice{clear:both;display:grid;grid-template-columns:1fr 1.45fr .9fr;padding:.55em 0 .9em}
 #accuracy label{font-size:.87em;min-width:0}
 #accuracy select{display:block;width:100%;margin-top:.25em;font-size:16px}
+#accLight{display:grid;grid-template-columns:repeat(3,1fr);gap:.35em;margin-top:.65em}
+#accLight button{padding:.45em .1em}
 .accDates,.accKey{display:flex;align-items:center;justify-content:space-between;text-align:center;gap:.5em}
 .accDates{margin-top:.65em}
 #accuracy button:disabled{opacity:.36;cursor:default}

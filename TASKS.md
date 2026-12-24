@@ -22,7 +22,11 @@ Last updated December 24, 2026. The latest recorded dashboard installation is **
 ## Planned
 
 - [ ] Build a standalone Raspberry Pi 5 hub with a 10.1-inch touchscreen and a wooden picture frame. Validate the enclosure prototype above before final assembly.
-- [ ] Prototype battery-powered Seeed Studio XIAO ESP32-C5 sensors. Decide wiring, power budget, sleep interval and how a waking sensor will report to the hub.
+- [ ] **Outdoor Sensor V2 — XIAO ESP32-C5 Battery-Powered Conversion** (planned December 24, 2026). Build a separate prototype and keep the existing ESP32 as the primary outdoor sensor throughout testing.
+  - [ ] Confirm BME280 wiring for the Seeed Studio XIAO ESP32-C5. Decide whether to retain the OLED, choose a battery and set a battery life target.
+  - [ ] Choose a deep sleep interval and how the prototype will report to the hub when awake. Give it a separate sensor ID and history so test readings stay out of the outdoor record.
+  - [ ] Run both sensors side by side outdoors under the same conditions. Compare temperature, humidity and pressure at matching times. Check for missed reports, measure battery use and verify freeze tracking across sleep and wake cycles.
+  - [ ] Review the results before replacing the original sensor. Once the prototype passes, switch the outdoor role to V2, verify that new readings continue the existing history and keep the original board available for rollback.
 - [ ] Set up a second independent station with separate settings and history.
 
 ## Ideas

@@ -157,19 +157,29 @@ async function refresh(){
  await outdoor.poll();
  const current=outdoor.live;
  const now=Date.now(),cutoff=now-30*day;
+ const temperatures=outdoor.points(1,cutoff),counters=outdoor.points(4,cutoff);
+ const recent=points=>points.filter(([t])=>t>=now-day);
+ const history=recent(temperatures),freezeHistory=recent(counters);
+ // Include the latest poll in the freeze calculation between minute samples.
+ // Keep the chart and recorded counters on their original sampling cadence.
+ if(current&&current.time!==(temperatures.at(-1)?.[0])){
+  temperatures.push([current.time,current.f]);
+  counters.push([current.time,current.freeze]);
+ }
+ const log=summarize(temperatures,counters,now,!!current);
  if(current){
-  const {time,f,rh,hpa,freeze,longest}=current;
+  const {time,f,rh,hpa,longest}=current;
+  const active=log.events[0];
+  const freeze=active?.reason==='active'?active.minutes:0;
   checked=time;
   const reading=value=>({time,value});
   values={temperature:reading(f),humidity:reading(rh),pressure:reading(hpa),
     'freeze-duration':reading(freeze),'freeze-time':reading(duration(freeze))};
   if(longest!==null)values['longest-freeze']=reading(duration(longest));
  }
- const temperatures=outdoor.points(1,cutoff),counters=outdoor.points(4,cutoff);
- const recent=points=>points.filter(([t])=>t>=now-day);
  weather={values,checked,problem:current?'':'Outdoor sensor unavailable',storageOK:outdoor.storageOK,
-  history:recent(temperatures),humidityHistory:outdoor.points(2,now-day),pressureHistory:outdoor.points(3,now-day),
-  freezeHistory:recent(counters),log:summarize(temperatures,counters,now,!!current),backfill:'ready'};
+  history,humidityHistory:outdoor.points(2,now-day),pressureHistory:outdoor.points(3,now-day),
+  freezeHistory,log,backfill:'ready'};
 }
 // Only the hub contacts NWS. Share one request and cache across all displays.
 const nws='https://api.weather.gov';

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {freezeEvents} from './freeze.mjs';
 import {temperatureArchive,day} from './station.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {inflateRawSync} from 'node:zlib';
@@ -8,6 +9,35 @@ import {once} from 'node:events';
 import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+
+function freezes(rows,connected=true){
+ return freezeEvents(rows.map(([m,f])=>[m*60000,f]),rows.map(([m,,n])=>[m*60000,n]),
+   rows.at(-1)[0]*60000,connected);
+}
+
+test('a cold outdoor timer reset preserves the overnight duration and low',()=>{
+ const rows=[[858,0.5,858],[860,0.2,0],[861,0.6,1],[862,0.8,2]];
+ const [active,...older]=freezes(rows);
+ assert.equal(older.length,0);
+ assert.equal(active.reason,'active');
+ assert.equal(active.start,0);
+ assert.equal(active.minutes,862);
+ assert.equal(active.low,0.2);
+ assert.equal(freezes(rows,false)[0].reason,'gap');
+ const [next,ended]=freezes([...rows,[863,32,0],[864,29,0]]);
+ assert.equal(ended.reason,'ended');
+ assert.equal(ended.minutes,863);
+ assert.equal(next.minutes,0);
+});
+
+test('ambiguous resets near freezing or after missing data stay separate',()=>{
+ for(const pair of [[[10,31.9,10],[11,29,0]],[[10,29,10],[11,31.9,0]],[[10,1,10],[14,1,0]]]){
+  const [active,prior]=freezes(pair);
+  assert.equal(active.minutes,0);
+  assert.equal(prior.reason,'gap');
+ }
+ assert.equal(freezes([[10,1,10],[14,1,14]])[0].minutes,14);
+});
 
 test('shared device settings and independent history survive a restart',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'weather-devices-'));

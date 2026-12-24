@@ -3,16 +3,17 @@
 export function freezeEvents(samples,counters,now,connected){
  const minute=60000,gap=3*minute;
  const result=[];
- let event=null,index=0,previous=null;
+ let event=null,index=0,previous=null,previousTemp=null,recovered=false;
  function finish(reason,end){
   if(!event)return;
   event.reason=reason;
   event.end=end??event.last;
   const elapsed=(event.end-event.start)/minute;
-  event.minutes=reason==='active'&&event.count!=null?event.count:
+  event.minutes=reason==='active'&&!recovered&&event.count!=null?event.count:
     Math.max(event.count??0,reason==='ended'?Math.floor(event.end/minute)-Math.floor(event.start/minute):Math.floor(elapsed));
   result.push(event);
   event=null;
+  recovered=false;
  }
  for(const [t,temp] of samples){
   if(t<now-30*86400000||t>now)continue;
@@ -26,7 +27,13 @@ export function freezeEvents(samples,counters,now,connected){
   if(missing&&!continued)finish('gap');
   if(cold){
    const reset=event&&count!=null&&event.count!=null&&count<event.count;
-   if(reset)finish('gap');
+   // A reboot or read error clears the board timer. Within normal coverage,
+   // count from the original start if both readings are well below freezing.
+   // Near 32 F the board may have caught a brief thaw between samples.
+   if(reset){
+    if(!missing&&previousTemp<=30&&temp<=30)recovered=true;
+    else finish('gap');
+   }
    if(!event){
     const elapsed=(count??0)*minute;
     event={start:t-elapsed,partial:missing&&count==null,low:temp};
@@ -39,6 +46,7 @@ export function freezeEvents(samples,counters,now,connected){
    event.last=t;
   }else finish('ended',t);
   previous=t;
+  previousTemp=temp;
  }
  if(event)finish(connected&&now-event.last<gap?'active':'gap');
  return result.reverse();

@@ -1,6 +1,6 @@
 # Weather Station
 
-Open **☰ → About → Changelog** in either view to read installed release notes. A green dot means an update is available. Open **About** to preview **What’s new** before installing. The notes are stored in [the dashboard HTML](../MountainLodge/public/index.html) so they work offline. Add the newest release at the top of the list before pushing to main.
+Open **☰ → About → Changelog** in either view to read installed release notes. A green dot means an update is available. Open **About** to preview **What’s new** before installing. The notes are stored in [the dashboard HTML](../MountainLodge/public/index.html) so they work offline. Add the newest release at the top of the list before pushing installable dashboard changes to main. Documentation-only pushes need no entry.
 
 Two ESP32 stations measure indoor and outdoor temperature, humidity and pressure. A Node.js server polls them over local Wi-Fi every 15 seconds, records readings about once a minute and keeps 30 days of history. The dashboard includes Mountain Lodge and Vintage Instrument themes, indoor and outdoor comparisons, and freeze tracking.
 

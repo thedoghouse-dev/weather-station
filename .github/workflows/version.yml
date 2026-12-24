@@ -2,6 +2,16 @@ name: Version dashboard
 on:
   push:
     branches: [main]
+    # Keep in sync with the installer in MountainLodge/updates.mjs.
+    paths:
+      - MountainLodge/server.mjs
+      - MountainLodge/updates.mjs
+      - MountainLodge/station.mjs
+      - MountainLodge/freeze.mjs
+      - MountainLodge/public/app.js
+      - MountainLodge/public/style.css
+      - MountainLodge/public/index.html
+      - MountainLodge/public/range.png
 
 permissions:
   contents: write

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {updateChecker} from './updates.mjs';
+import {files,updateChecker} from './updates.mjs';
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -26,7 +26,7 @@ test('preview includes added release notes and plain commit titles for the exact
     ].join('\n')}]};
   const checker=updateChecker(installed,async url=>{
     if(url.endsWith('/commits/main'))return Response.json({sha:target});
-    if(url.includes('matching-refs'))return Response.json([]);
+    if(url.includes('matching-refs'))return Response.json([tag('1.0.9',target)]);
     if(!url.endsWith('/compare/'+installed+'...'+target))throw Error('wrong comparison');
     return Response.json(result);
   });
@@ -38,13 +38,13 @@ test('preview includes added release notes and plain commit titles for the exact
   assert.deepEqual(checker.notice.summaries,['Second','First']);
 });
 
-test('only a newer main branch triggers a notice, retained through outages',async()=>{
+test('only a newer release triggers a notice, retained through outages',async()=>{
   const installed='a'.repeat(40);
   let result;
   const target='b'.repeat(40);
   const checker=updateChecker(installed,async url=>{
     if(!result)throw Error('offline');
-    if(url.includes('matching-refs'))return Response.json([]);
+    if(url.includes('matching-refs'))return Response.json([tag('1.0.1',target)]);
     if(url.endsWith('/commits/main'))return {ok:true,json:async()=>({sha:target})};
     return {ok:true,json:async()=>({base_commit:{sha:installed},...result})};
   });
@@ -73,9 +73,8 @@ test('manual checks refresh the result, share requests and report failures',asyn
   const installed='a'.repeat(40);
   let calls=0;
   const checker=updateChecker(installed,async url=>{
-    if(url.includes('matching-refs'))return Response.json([tag('1.0.0',installed)]);
     calls++;
-    return {ok:calls===1,json:async()=>({sha:installed})};
+    return {ok:calls===1,json:async()=>[tag('1.0.0',installed)]};
   });
   await checker.check();
   assert.equal(checker.info.status,'current');
@@ -87,7 +86,7 @@ test('manual checks refresh the result, share requests and report failures',asyn
   assert.deepEqual(checker.info,{status:'offline',lastChecked:time,version:'1.0.0',availableVersion:null});
 });
 
-test('one patch per push, even with several commits, and offline restart',async t=>{
+test('wait for a published tag even with several commits, and cache for offline restart',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'station-version-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const file=join(dir,'version.json');
@@ -100,10 +99,45 @@ test('one patch per push, even with several commits, and offline restart',async 
   },file);
   await checker.check();
   assert.equal(checker.info.version,'1.0.9');
+  assert.equal(checker.notice,null);
   assert.equal(checker.info.availableVersion,null);
   tags.push(tag('1.0.10',target));
   await checker.check();
   assert.equal(checker.info.availableVersion,'1.0.10');
   assert.equal(updateChecker(installed,fetch,file).info.version,'1.0.9');
   assert.equal(updateChecker(target,fetch,file).info.version,null);
+});
+
+test('workflow triggers exactly match the files the dashboard can install',()=>{
+  const workflow=readFileSync(new URL('../.github/workflows/version.yml',import.meta.url),'utf8');
+  const paths=workflow.match(/^    paths:\r?\n((?:      - .+\r?\n)+)/m)[1].trimEnd().split(/\r?\n/).map(line=>line.slice(8));
+  assert.deepEqual(paths.sort(),files.map(name=>'MountainLodge/'+name).sort());
+  const triggers=changed=>changed.some(name=>paths.includes(name));
+  assert.equal(triggers(['TASKS.md','AGENTS.md','MountainLodge/README.md']),false);
+  assert.equal(triggers(['README.md','MountainLodge/public/app.js']),true);
+});
+
+test('documentation after a release leaves the tagged target intact and off-main tags cannot install',async()=>{
+  const installed='a'.repeat(40),target='b'.repeat(40),head='c'.repeat(40);
+  let onMain=true;
+  const request=async url=>{
+    if(url.includes('matching-refs'))return Response.json([tag('1.0.10',target),tag('1.0.9',installed)]);
+    if(url.endsWith('/commits/main'))return Response.json({sha:head});
+    if(url.endsWith('/compare/'+target+'...'+head))return Response.json({
+      base_commit:{sha:target},status:onMain?'ahead':'diverged',ahead_by:1});
+    if(url.endsWith('/compare/'+installed+'...'+target))return Response.json({
+      base_commit:{sha:installed},status:'ahead',ahead_by:1});
+    throw Error('Unexpected request');
+  };
+  const current=updateChecker(target,request);
+  await current.check();
+  assert.equal(current.info.status,'current');
+  assert.equal(current.notice,null);
+  const older=updateChecker(installed,request);
+  await older.check();
+  assert.equal(older.notice.target,target);
+  assert.equal(older.info.availableVersion,'1.0.10');
+  onMain=false;
+  assert.equal(await older.prepare(target),null);
+  assert.equal(older.info.status,'different');
 });

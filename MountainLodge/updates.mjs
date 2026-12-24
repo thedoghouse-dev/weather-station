@@ -15,10 +15,15 @@ async function github(request,url){
   return response;
 }
 
-async function available(installed,request){
-  const {sha:target}=await (await github(request,api+'/commits/main')).json();
-  if(!sha.test(target))throw Error('Invalid revision');
+async function available(installed,target,request){
   if(installed===target)return null;
+  // A documentation push can put main ahead of the newest release.
+  const {sha:head}=await (await github(request,api+'/commits/main')).json();
+  if(!sha.test(head))throw Error('Invalid revision');
+  if(head!==target){
+    const ancestry=await (await github(request,api+'/compare/'+target+'...'+head)).json();
+    if(ancestry.base_commit?.sha!==target||ancestry.status!=='ahead')return false;
+  }
   const result=await (await github(request,api+'/compare/'+installed+'...'+target)).json();
   if(result.base_commit?.sha!==installed||!Number.isSafeInteger(result.ahead_by))throw Error('Invalid comparison');
   if(result.status==='identical')return null;
@@ -70,28 +75,26 @@ export function updateChecker(installed,request=fetch,cacheFile=null){
       if(saved.installed===installed&&/^1\.0\.\d+$/.test(saved.version))version=saved.version;
     }catch{/* A new installation has no saved version yet. */}
   }
-  let taggedTarget=null,targetVersion=null;
-  async function lookup(target){
-    if(version&&(!target||(taggedTarget===target&&targetVersion)))return;
-    const refs=await (await github(request,api+'/git/matching-refs/tags/v1.0.')).json();
-    const versions=versionMap(refs);
-    taggedTarget=target;
-    targetVersion=versions.get(target)||null;
-    if(!version&&versions.has(installed)){
-      version=versions.get(installed);
-      if(cacheFile)writeFileSync(cacheFile,JSON.stringify({installed,version}));
-    }
-  }
-  let notice=null,busy=false;
+  let notice=null,targetVersion=null,busy=false;
   let pending,lastChecked=0,lastAttempt=0,status=sha.test(installed)?'checking':'unknown';
   async function run(){
     try{
-      const result=await available(installed,request);
+      const refs=await (await github(request,api+'/git/matching-refs/tags/v1.0.')).json();
+      const versions=versionMap(refs);
+      let target;
+      for(const [commit,label] of versions){
+        if(!target||Number(label.slice(4))>Number(versions.get(target).slice(4)))target=commit;
+      }
+      if(!target)throw Error('No published dashboard version');
+      if(versions.has(installed)&&version!==versions.get(installed)){
+        version=versions.get(installed);
+        try{if(cacheFile)writeFileSync(cacheFile,JSON.stringify({installed,version}))}catch{/* Cache is optional. */}
+      }
+      const result=await available(installed,target,request);
       notice=result||null;
+      targetVersion=notice?versions.get(target):null;
       status=result===false?'different':notice?'available':'current';
       lastChecked=Date.now();
-      // A tag may still be publishing. Installation always checks the exact commit.
-      try{await lookup(notice?.target)}catch{/* Retry on the next check. */}
     }catch{status='offline'} // Keep the last verified notice while offline.
   }
   function check(manual=false){
@@ -115,12 +118,12 @@ export function updateChecker(installed,request=fetch,cacheFile=null){
     }catch(error){busy=false;throw error}
   }
   return {check,prepare,get notice(){return notice},get info(){
-    return {status,lastChecked,version,availableVersion:notice&&notice.target===taggedTarget?targetVersion:null};
+    return {status,lastChecked,version,availableVersion:targetVersion};
   }};
 }
 
 // Only application files can change. The launcher, deployment and logs stay separate.
-const files=['server.mjs','updates.mjs','station.mjs','freeze.mjs',
+export const files=['server.mjs','updates.mjs','station.mjs','freeze.mjs',
   'public/app.js','public/style.css','public/index.html','public/range.png'];
 async function stage(target,root,request){
   const {tree}=await (await github(request,api+'/git/trees/'+target+'?recursive=1')).json();

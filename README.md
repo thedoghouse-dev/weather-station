@@ -7,13 +7,25 @@ Two ESP32 boards measure temperature, relative humidity and station pressure. Th
 - **At home** — [Weather Station](http://10.0.0.11:8732/)
 - **Away from home** — connect Tailscale on your phone and use your home-screen shortcut or [the private dashboard](http://weather-station/) with MagicDNS.
 
-Tap **☰** in the upper right to choose Mountain Lodge or Vintage Instrument, switch between Simple and Detailed views, or enter full screen. **About** shows the version, changelog and update controls. A green dot means an update is available. Read **What’s new** before confirming installation.
+Tap **☰** in the upper right to choose Mountain Lodge, Vintage Instruments or Data View, or enter full screen. **About** shows the version, changelog and update controls. A green dot means an update is available. Read **What’s new** before confirming installation.
 
 Tap a reading to see its graph. Use **Compare** to see both stations together. Tap a difference to see how the gap changed, or a freeze counter to see past freezes.
 
+## Data View
+
+Tap a temperature, relative humidity or station pressure reading to graph that sensor. The Today table follows the selected sensor. It shows daily lows and highs with their times in Mountain Time. The line graph summarizes the selected time range with a low, high, sample mean and reading count (n). On phones it appears below the live readings. Scroll the sensor list if more rows are available.
+
+For the original pair, use Compare for both lines or tap a Difference value for indoor minus outdoor. Humidity differences are in percentage points. The trend button controls the time interval for the changes under the two original sensors’ readings.
+
+## Name or add sensors
+
+Open **☰ → Settings** to rename the original sensors and choose **Save changes**. Names are shared across screens and can take about 15 seconds to refresh elsewhere. Each sensor keeps its history. The original outdoor board still tracks freezes, and Compare still uses the original pair.
+
+Use **Add sensor** for an always-on Wi-Fi board with a reserved local IPv4 address on the same /24 network as the outdoor sensor. Enter a unique name and the address alone. The board must serve numeric `f`, `rh` and `hpa` fields as JSON at `/readings` over HTTP. After saving, open **☰ → More sensors** and tap a measurement to see its history. Edit the address of an existing entry to keep its history. Removing an entry stops collection and retains the file. Adding it again starts a new log.
+
 ## Continue the project
 
-Start a new chat in the **Weather Station** project and ask it to read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md). That file covers wiring, deployment, release steps and future plans.
+[AGENTS.md](AGENTS.md) directs Codex to read the [project handoff](PROJECT_CONTEXT.md), private notes when available and [task tracker](TASKS.md) at the start of every task. Documentation-only pushes do not create dashboard releases.
 
 | Task | Where to start |
 | --- | --- |

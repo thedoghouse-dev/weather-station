@@ -1,6 +1,6 @@
 # Weather Station tasks
 
-Last updated December 24, 2026. The latest recorded dashboard installation is **v1.0.32** (`471a064`). The outdoor firmware has its own installation step. See [project context](PROJECT_CONTEXT.md) for architecture, release procedures and dated verification notes.
+Last updated December 24, 2026. The latest recorded dashboard installation is **v1.0.33** (`d0193f1`). The outdoor firmware has its own installation step. See [project context](PROJECT_CONTEXT.md) for architecture, release procedures and dated verification notes.
 
 ## In progress
 
@@ -8,8 +8,6 @@ Last updated December 24, 2026. The latest recorded dashboard installation is **
 - [ ] **Touchscreen enclosure** — Prepared the frame layout, vent cover, test ear, original pivot clips and recessed V2 clips. The local `Enclosure/Print-order-V2.txt` describes the six parts for one station. Only digital checks are documented. Confirm permission before sharing the original housing for outsourced printing. Trial fit one V2 clip with the actual screw, washer and cover ear before printing the full set. Dry-fit the rails, screen, Pi, cooler and cables, then check wall clearance, mounting and operating temperatures.
 
 ## Pending verification
-
-- [ ] **v1.0.33 rollout** — After publication, confirm the update notice. Installation remains a separate step. Once installed, verify a documentation-only push leaves the version and update status unchanged.
 
 - [ ] **December 20–21 overnight forecast** — No final comparison is recorded. Check archive coverage for that specific night. Compare the NWS low captured before the period with the measured minimum and its time. Separately report complete nighttime hours, mean absolute error, forecast minus measured bias and percentage within ±2°F. Use the [overnight comparison instructions](PROJECT_CONTEXT.md#next-session-on-december-21-2026).
 - [ ] **Forecast lead times** — Check completed daytime highs and overnight lows and the 1-, 3- and 5-day forecasts against stored observations as eligible pairs become available. Verify capture cutoffs, location, period boundaries and sample coverage. Record any gaps. See [comparison rules](PROJECT_CONTEXT.md#december-20-2026-forecast-accuracy-verification).
@@ -49,7 +47,7 @@ The [dashboard changelog](MountainLodge/public/index.html) records each release.
 
 | Version | Work completed |
 | --- | --- |
-| v1.0.33 | Restricted release tags to installable dashboard files and switched update checks to numbered releases. All 15 local tests passed. |
+| v1.0.33 | Restricted release tags to installable dashboard files and switched update checks to numbered releases. [Installation verified December 24](PROJECT_CONTEXT.md#december-24-2026-dashboard-update-verification) with 15 passing tests and continuous sensor history. |
 | v1.0.32 | Recovered freeze duration across counter resets when both readings are at or below 30°F and at most three minutes apart. Installation verified December 24 with 13 passing tests, matching dashboard assets, continuous logs and SQLite checks. |
 | v1.0.31 | Added All Hours, Daytime and Nighttime filters. Verified counts, chart points and scores on phone and touchscreen. |
 | v1.0.30 | Added Forecast Accuracy charts, tables, paging, lead times, coverage checks, error, bias and hit rates. Verified nine hourly pairs against raw data. |

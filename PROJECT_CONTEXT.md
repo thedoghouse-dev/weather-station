@@ -9,6 +9,12 @@ The root `AGENTS.md` directs Codex to read this handoff and then `PROJECT_LOCAL.
 - Preserve the station’s history. Limit weather work to its own services. Avoid host restarts and changes to unrelated containers.
 - Keep private settings out of chat, screenshots and commits. Both sketches use ignored `WifiSettings.h` files. An old outdoor `AdafruitSettings.h` may remain locally. The current station has no Adafruit IO dependency.
 
+## December 24, 2026 dashboard update verification
+
+The owner installed v1.0.33 from the phone. The hub matched tag `v1.0.33` at `d0193f1` and reported current. Both access paths served the tagged HTML, JavaScript, CSS and image. Both sensor logs retained their backup prefixes and appended samples. SQLite quick_check passed and archived temperatures matched both logs. All 15 tests passed.
+
+For a documentation-only push, check that GitHub advances `main` without running the version workflow or changing the latest tag. Then request a fresh update check and confirm the installed revision remains current with no update notice.
+
 ## December 24, 2026 outdoor firmware prepared locally
 
 RoomComfort.ino and FreezeDiagnostics.h are pending a USB upload to the outdoor ESP32 Dev Module when the owner brings it inside. The hub updater does not install firmware. After upload, open Outdoor sensor diagnostics on the board's own page or GET /diagnostics. Verify uptime, boot reason, BME280 failed sample count since boot and the last freeze reset in Mountain Time. The original /readings format is unchanged.

@@ -50,11 +50,12 @@ h2{font-weight:400;margin:0}
 #addPhotos{color:var(--gold)}
 .gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));gap:.7em;margin-bottom:1em}
 .gallery>div{min-width:0;text-align:center}
+#sharedPhotos,#photos{grid-template-columns:repeat(auto-fill,minmax(min(144px,100%),1fr))}
 .gallery button{width:100%}
 .gallery button[aria-pressed]{position:relative;padding:.24em .24em .4em;overflow-wrap:anywhere}
 .gallery button[aria-pressed=true]::before{content:'✓';position:absolute;top:.4em;right:.4em;background:#10231c;color:var(--gold);padding:.3em .6em;border-radius:4px}
 .gallery img{display:block;width:100%;height:clamp(75px,14vh,140px);object-fit:cover;border-radius:4px;margin-bottom:.3em;background:#193b44}
-#photos button+button{border:none;color:var(--gold)}
+#backgrounds .gallery button+button{border:none;color:var(--gold)}
 #deviceError{color:#ffbca5;margin-bottom:.6em}
 #deviceFields section button{justify-self:end}
 #sensorReadings button{flex:1 1 42%;font-size:.9em}

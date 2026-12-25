@@ -56,7 +56,7 @@ test('ambiguous resets near freezing or after missing data stay separate',()=>{
  assert.equal(freezes([[10,1,10],[14,1,14]])[0].minutes,14);
 });
 
-test('shared device settings and independent history survive a restart',async t=>{
+async function testHub(t){
  const dir=mkdtempSync(join(tmpdir(),'weather-devices-'));
  const file=name=>join(dir,name);
  let worker,url;
@@ -84,10 +84,43 @@ test('shared device settings and independent history survive a restart',async t=
   url=String(line).trim().split(' ').at(-1);
  }
  const get=async path=>(await fetch(url+path)).json();
- const save=(version,devices,headers={'X-Station-Settings':'1'},location,temperatureUnit)=>fetch(url+'/api/devices',{
+ await start();
+ return {get,url:()=>url,file,restart:async()=>{await stop();await start()}};
+}
+
+test('hub photos persist independently, reject invalid writes and support removal',async t=>{
+ const {url,get,restart}=await testHub(t);
+ const path='/api/photos';
+ const headers={'X-Station-Photo':'1','Content-Type':'image/jpeg'};
+ // One black pixel encoded by a browser canvas.
+ const jpeg=Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/2wBDAQMDAwQDBAgEBAgQCwkLEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAn/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJVAA//Z','base64');
+ const post=(body,h=headers)=>fetch(url()+path,{method:'POST',headers:h,body});
+ assert.deepEqual(await get(path),[]);
+ assert.equal((await post(jpeg,{})).status,403);
+ assert.equal((await post(jpeg,{...headers,'Sec-Fetch-Site':'cross-site'})).status,403);
+ assert.equal((await post(jpeg,{...headers,'Content-Type':'text/html'})).status,415);
+ assert.equal((await post('invalid')).status,400);
+ assert.equal((await post(jpeg.subarray(0,-2))).status,400);
+ const result=await post(jpeg);
+ assert.equal(result.status,201);
+ const {id}=await result.json();
+ await restart();
+ assert.deepEqual(await get(path),[{id,number:1}]);
+ const photo=url()+path+'/'+id;
+ const response=await fetch(photo);
+ assert.equal(response.headers.get('content-type'),'image/jpeg');
+ assert.deepEqual(Buffer.from(await response.arrayBuffer()),jpeg);
+ assert.equal((await fetch(photo,{method:'DELETE'})).status,403);
+ assert.equal((await fetch(photo,{method:'DELETE',headers})).status,204);
+ assert.equal((await fetch(photo)).status,404);
+ assert.deepEqual(await get(path),[]);
+});
+
+test('shared device settings and independent history survive a restart',async t=>{
+ const {file,get,url,restart}=await testHub(t);
+ const save=(version,devices,headers={'X-Station-Settings':'1'},location,temperatureUnit)=>fetch(url()+'/api/devices',{
   method:'POST',headers,body:JSON.stringify({version,devices,location,temperatureUnit})
  });
- await start();
  // All non-sensor requests from the worker are blocked above.
  const search=query=>get('/api/locations?q='+encodeURIComponent(query));
  const [zip]=await search('10001');
@@ -135,8 +168,7 @@ test('shared device settings and independent history survive a restart',async t=
  assert.equal(points[0][1],33);
  third.name='In the Sun';
  assert.equal((await save(1,saved.devices)).status,200);
- await stop();
- await start();
+ await restart();
  const current=(await get('/api/weather')).settings;
  assert.deepEqual(current.location,location);
  assert.equal(current.temperatureUnit,'C');
@@ -146,7 +178,7 @@ test('shared device settings and independent history survive a restart',async t=
  assert.equal((await save(2,primary,undefined,null,'F')).status,200);
  assert.equal((await get('/api/weather')).settings.temperatureUnit,'F');
  assert.equal((await get('/api/weather')).settings.location,null);
- assert.equal((await fetch(url+path)).status,404);
+ assert.equal((await fetch(url()+path)).status,404);
  assert.equal(JSON.parse(readFileSync(file(third.id+'-history.jsonl'),'utf8'))[1],33);
 });
 

@@ -9,7 +9,15 @@ The root `AGENTS.md` directs Codex to read this handoff and then `PROJECT_LOCAL.
 - Preserve the station’s history. Limit weather work to its own services. Avoid host restarts and changes to unrelated containers.
 - Keep private settings out of chat, screenshots and commits. Both sketches use ignored `WifiSettings.h` files. An old outdoor `AdafruitSettings.h` may remain locally. The current station has no Adafruit IO dependency.
 
+## December 24, 2026 shared photo gallery
+
+See [photo sharing and proxy deployment](MountainLodge/README.md#sharing-background-photos). Shared JPEGs are in a separate `station-photos.sqlite` beside the logs. GET /api/photos lists IDs and numbers. GET /api/photos/<id> serves a photo. Upload via POST to the collection or DELETE an individual photo with the X-Station-Photo header set to 1. The remote proxy requires separate deployment for these writes. Keep the live upstream host when updating it.
+
+Selections remain per browser. Existing private photos stay in IndexedDB unless explicitly copied to the hub. The gallery refreshes on opening and every 30 seconds while open or displaying a shared photo. The image policy now permits data and blob images for built-in scenes and private photos. Earlier selection checks did not establish that those images decoded.
+
 ## December 24, 2026 Digital backgrounds
+
+The owner installed v1.0.35 from the phone. GitHub main, tag and hub matched `375a194`. The updater reported current. LAN and Tailscale served identical release files. Isolated Edge checked all three views, the gallery and dew point graphs at 390×844, 1024×600 and 1280×800 on both paths. Photo import, invalid file rejection, reload, removal and scene restoration passed. Both logs retained the full backup prefix and added two readings each. First gaps were 62 and 63 seconds. SQLite quick_check passed and all archived temperatures matched the logs. All 16 Node tests passed.
 
 Digital and Analog are the menu names for Mountain Lodge and Vintage Instruments. Keep the stored theme IDs `lodge` and `vintage` for existing displays. **☰ → Digital background** opens a gallery from any theme. Choosing a tile opens Digital. Mountain Lodge remains the default. Pine Lake and Red Mesa are drawn offline by `landscape` in `public/app.js`. Add future scenes to the map in `setupBackgrounds`.
 

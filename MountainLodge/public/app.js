@@ -1813,19 +1813,19 @@ function setupBackgrounds(){
   ['lake',{name:'Pine Lake',draw:()=>landscape(false)}],
   ['mesa',{name:'Red Mesa',draw:()=>landscape(true)}]
  ]);
- const photos=new Map();
+ const photos=new Map(),shared=new Map();
  let selected=localStorage.digitalScene||'mountains';
  function source(scene){return scene.src??=scene.draw()}
  function display(id){
   selected=id;
-  const scene=scenes.get(id)||photos.get(id);
+  const scene=scenes.get(id)||photos.get(id)||shared.get(id);
   simple.classList.toggle('customScene',id!=='mountains');
   if(id==='mountains')simple.style.removeProperty('--scene');
   else simple.style.setProperty('--scene','url("'+source(scene)+'")');
  }
  function tile(id,scene){
   const box=document.createElement('div'),button=document.createElement('button'),img=new Image();
-  img.src=source(scene);img.alt='';
+  img.loading='lazy';img.src=source(scene);img.alt='';
   button.append(img,scene.name);
   button.setAttribute('aria-pressed',selected===id);
   button.onclick=()=>{
@@ -1835,6 +1835,52 @@ function setupBackgrounds(){
    dialog.close();
   };
   box.append(button);
+  return box;
+ }
+ const photoHeaders={'X-Station-Photo':'1'};
+ let generation=0;
+ async function refreshGallery(){
+  const current=++generation;
+  try{
+   const response=await fetch('/api/photos',{signal:AbortSignal.timeout(12000)});
+   if(!response.ok)throw Error();
+   const rows=await response.json();
+   if(current!==generation)return;
+   const changed=rows.length!==shared.size||rows.some(row=>!shared.has('hub-'+row.id));
+   shared.clear();
+   for(const {id,number} of rows)shared.set('hub-'+id,{name:'Photo '+number,src:'/api/photos/'+id});
+   if(selected.startsWith('hub-')){
+    if(!shared.has(selected)){
+     if(localStorage.digitalScene===selected)localStorage.removeItem('digitalScene');
+     display('mountains');
+    }else if(changed)display(selected);
+   }
+   $('#hubStatus').textContent=rows.length?rows.length+' of 50 photos':'No station photos yet.';
+   if(dialog.open&&changed)render();
+  }catch{
+   if(current===generation)$('#hubStatus').textContent='Cannot reach the hub gallery. Reopen to retry.';
+  }
+ }
+ async function upload(blob){
+  const response=await fetch('/api/photos',{method:'POST',headers:photoHeaders,body:blob,signal:AbortSignal.timeout(65000)});
+  if(response.status===409)throw Error('The hub gallery is full. Remove a photo first.');
+  if(response.status===403)throw Error('Uploads blocked. Try the home network or check the remote proxy.');
+  if(!response.ok)throw Error('The hub could not save the photo.');
+ }
+ function sharedTile(id,photo){
+  const box=tile(id,photo),remove=document.createElement('button');
+  remove.textContent='Remove from hub';
+  remove.setAttribute('aria-label','Remove '+photo.name+' from hub');
+  remove.onclick=async()=>{
+   if(!confirm('Remove '+photo.name+' from the hub for everyone? Screens using it will return to Mountain Lodge.'))return;
+   try{
+    const response=await fetch(photo.src,{method:'DELETE',headers:photoHeaders});
+    if(!response.ok&&response.status!==404)throw Error();
+    status.textContent='';
+    await refreshGallery();
+   }catch{status.textContent='Could not remove this hub photo. Try the home network.'}
+  };
+  box.append(remove);
   return box;
  }
  // Wait for commit so a quota failure never leaves a selectable but unsaved photo.
@@ -1848,6 +1894,7 @@ function setupBackgrounds(){
  }
  function render(){
   $('#scenes').replaceChildren(...Array.from(scenes,([id,scene])=>tile(id,scene)));
+  $('#sharedPhotos').replaceChildren(...Array.from(shared,([id,photo])=>sharedTile(id,photo)));
   $('#photos').replaceChildren(...Array.from(photos,([id,photo])=>{
    const box=tile(id,photo),remove=document.createElement('button');
    remove.textContent='Remove';
@@ -1860,18 +1907,31 @@ function setupBackgrounds(){
      if(localStorage.digitalScene===id)localStorage.removeItem('digitalScene');
      URL.revokeObjectURL(photo.src);
      photos.delete(id);render();
-    }catch{status.textContent='Could not remove this photo. Please try again.'}
+    }catch{$('#localStatus').textContent='Could not remove this photo. Please try again.'}
    };
-   box.append(remove);
+   const share=document.createElement('button');
+   share.textContent='Share on hub';
+   share.onclick=async()=>{
+    if(!confirm('Share a copy of '+photo.name+' with everyone who can open this station?'))return;
+    share.disabled=true;
+    try{
+     await upload(photo.blob);
+     $('#localStatus').textContent='Shared on the hub. Your private copy is still here.';
+     await refreshGallery();
+    }catch(error){$('#localStatus').textContent=error.message}
+    finally{share.disabled=false}
+   };
+   box.append(share,remove);
    return box;
   }));
  }
  $('#backgroundMenu').onclick=()=>{
-  dismissMenu();render();dialog.showModal();dialog.scrollTop=0;
+  dismissMenu();render();dialog.showModal();dialog.scrollTop=0;refreshGallery();
  };
+ setInterval(()=>{if(dialog.open||selected.startsWith('hub-'))refreshGallery()},30000);
  let db;
- const add=$('#addPhotos');
- add.disabled=true;
+ const add=$('#addPhotos'),local=$('#localPhotos');
+ local.disabled=true;
  async function restore(){
   db=await new Promise((resolve,reject)=>{
    const open=indexedDB.open('weather-backgrounds',1);
@@ -1880,22 +1940,27 @@ function setupBackgrounds(){
    open.onerror=()=>reject(open.error);
   });
   const rows=await transaction('readonly',store=>store.getAll());
-  for(const {id,name,blob} of rows)photos.set('photo-'+id,{name,src:URL.createObjectURL(blob),key:id});
+  for(const {id,name,blob} of rows)photos.set('photo-'+id,{name,blob,src:URL.createObjectURL(blob),key:id});
   if(photos.has(selected))display(selected);
-  else if(!scenes.has(selected))display('mountains');
-  add.disabled=false;
+  else if(selected.startsWith('photo-'))display('mountains');
+  local.disabled=false;
   if(dialog.open)render();
  }
  if(scenes.has(selected))display(selected);
- restore().catch(()=>{status.textContent='Photo storage is unavailable in this browser. You can still choose a scene.'});
- add.onclick=()=>input.click();
+ if(selected.startsWith('hub-'))refreshGallery();
+ restore().catch(()=>{$('#localStatus').textContent='Private storage is unavailable in this browser.'});
+ let toHub=false;
+ add.onclick=()=>{toHub=true;input.click()};
+ local.onclick=()=>{toHub=false;input.click()};
  input.onchange=async()=>{
   const files=Array.from(input.files);
   input.value='';
-  add.disabled=true;
-  let failed=0;
+  const hub=toHub;
+  add.disabled=local.disabled=true;
+  const feedback=hub?status:$('#localStatus');
+  let failed=0,reason='';
   for(const file of files){
-   status.textContent='Adding '+file.name+'…';
+   feedback.textContent='Adding '+file.name+'…';
    try{
     if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>20*1024*1024)throw Error();
     const bitmap=await createImageBitmap(file);
@@ -1908,13 +1973,20 @@ function setupBackgrounds(){
     bitmap.close();
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.9));
     if(!blob)throw Error();
+    if(hub){
+     try{await upload(blob)}catch(error){reason=error.message;throw error}
+     continue;
+    }
     const name=file.name.replace(/\.[^.]+$/,'');
     const key=await transaction('readwrite',store=>store.add({name,blob}));
-    photos.set('photo-'+key,{name,src:URL.createObjectURL(blob),key});
+    photos.set('photo-'+key,{name,blob,src:URL.createObjectURL(blob),key});
    }catch{failed++}
   }
-  render();add.disabled=false;
-  status.textContent=failed?failed+' photo(s) could not be added. Check format, size and browser storage.':'Select a photo below to use it.';
+  if(hub)await refreshGallery();
+  else render();
+  add.disabled=false;local.disabled=!db;
+  feedback.textContent=failed?failed+' photo(s) could not be added. '+(reason||'Check format, size and storage.'):
+   hub?'Saved on the hub. Open Digital background on your display to select a photo.':'Select a photo below to use it.';
  };
 }
 setupBackgrounds();

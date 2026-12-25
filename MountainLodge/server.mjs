@@ -2,6 +2,7 @@ import {brotliDecompressSync} from 'node:zlib';
 import {createServer} from 'node:http';
 import {readFileSync,writeFileSync,renameSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
+import {DatabaseSync} from 'node:sqlite';
 import {isIPv4} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
@@ -331,9 +332,73 @@ function pollExtra(id,sensor){
  const point=locationPoint(config.location);
  void sensor.poll().then(()=>archive.readings(id,sensor.rows,point));
 }
+// Keep personal images separate from the measurement archive and release files.
+let gallery;
+function photoDatabase(){
+ if(!gallery){
+  const db=new DatabaseSync(join(dataDir,'station-photos.sqlite'));
+  try{
+   db.exec('CREATE TABLE IF NOT EXISTS photos(id TEXT UNIQUE, jpeg BLOB NOT NULL)');
+   gallery=db;
+  }catch(error){db.close();throw error}
+ }
+ return gallery;
+}
+// Accept only bounded JPEG frames produced by the browser's canvas encoder.
+function validPhoto(b){
+ if(b.length<20||b.readUInt16BE(0)!==0xffd8||b.readUInt16BE(b.length-2)!==0xffd9)return false;
+ let frame=false;
+ for(let i=2;i+4<b.length;){
+  if(b[i]!==255)return false;
+  const marker=b[i+1],size=b.readUInt16BE(i+2);
+  if(size<2||i+2+size>b.length-2)return false;
+  if(marker===0xda)return frame&&size>=6&&i+2+size<b.length-2;
+  if(marker===0xc0||marker===0xc2){
+   if(frame||size<11||b[i+4]!==8)return false;
+   const h=b.readUInt16BE(i+5),w=b.readUInt16BE(i+7);
+   if(!h||!w||Math.max(h,w)>2560)return false;
+   frame=true;
+  }else if(![0xe0,0xe2,0xee,0xdb,0xc4,0xdd,0xfe].includes(marker))return false;
+  i+=2+size;
+ }
+ return false;
+}
+async function photoRequest(req,send){
+ const fail=(code,message)=>send(code,'text/plain',message);
+ const id=req.url.match(/^\/api\/photos\/([a-f0-9-]{36})$/)?.[1];
+ if(!id&&req.url!=='/api/photos')return fail(404,'Not found');
+ if(req.headers['sec-fetch-site']==='cross-site')return fail(403,'Forbidden');
+ try{
+  if(req.method==='GET'){
+   const db=photoDatabase();
+   if(!id)return send(200,'application/json',JSON.stringify(db.prepare('SELECT id,rowid AS number FROM photos ORDER BY rowid DESC').all()));
+   const row=db.prepare('SELECT jpeg FROM photos WHERE id=?').get(id);
+   return row?send(200,'image/jpeg',row.jpeg):fail(404,'Photo not found');
+  }
+  if(req.headers['x-station-photo']!=='1')return fail(403,'Forbidden');
+  if(id&&req.method==='DELETE'){
+   const result=photoDatabase().prepare('DELETE FROM photos WHERE id=?').run(id);
+   return result.changes?send(204,'text/plain',''):fail(404,'Photo not found');
+  }
+  if(id||req.method!=='POST')return fail(403,'Forbidden');
+  if(req.headers['content-type']!=='image/jpeg')return fail(415,'Expected a JPEG');
+  const length=Number(req.headers['content-length']);
+  if(!length||length>6*1024*1024)return fail(413,'Photo too large');
+  const chunks=[];
+  for await(const chunk of req)chunks.push(chunk);
+  const jpeg=Buffer.concat(chunks);
+  if(!validPhoto(jpeg))return fail(400,'Invalid photo');
+  const db=photoDatabase();
+  if(db.prepare('SELECT count(*) AS n FROM photos').get().n>=50)return fail(409,'Gallery full');
+  const key=randomUUID();
+  db.prepare('INSERT INTO photos(id,jpeg) VALUES(?,?)').run(key,jpeg);
+  return send(201,'application/json',JSON.stringify({id:key}));
+ }catch{return fail(503,'Photo storage unavailable')}
+}
 const server=createServer(async (req,res)=>{
- const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':type==='image/png'?'private, max-age=3600':'no-store','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",'X-Content-Type-Options':'nosniff'});res.end(data)};
+ const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':type==='image/png'?'private, max-age=3600':'no-store','Content-Security-Policy':"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",'X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'});res.end(data)};
  if(req.headers.host!==host+':'+port)return send(403,'text/plain','Forbidden');
+ if(req.url.startsWith('/api/photos'))return photoRequest(req,send);
  if(req.method==='POST'&&req.url==='/api/devices')return saveDevices(req,send);
  if(req.method==='POST'&&req.url==='/api/install'&&canInstall){
   // A custom header requires cross-origin preflight, which this server rejects.

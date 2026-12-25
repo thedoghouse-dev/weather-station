@@ -1,5 +1,13 @@
 # Weather Station dashboard
 
+## Sharing background photos
+
+Open **☰ → Digital background → Upload to hub** on your phone. Open **Digital background** on the display and tap the photo. Each screen remembers its own selection. Anyone with station access can view or remove shared photos. Removing a shared photo returns screens using it to Mountain Lodge on their next gallery refresh.
+
+**Add privately** keeps a browser-only copy. Use **Share on hub** to share a copy of an existing private photo. Clearing browser storage removes private photos. The browser converts JPEG, PNG or WebP files up to 20 MB to JPEG at most 2560 pixels on the long side. The hub accepts up to 50 photos of up to 6 MiB each. Original filenames stay on the device.
+
+Preserve `station-photos.sqlite` in the data directory with a consistent SQLite backup. The automatic update backup covers the sensor logs only. Remote uploads and removal require a separate update of `remote/proxy.mjs`. Preserve the installation's upstream dashboard address and port using `STATION_HOST` and `STATION_PORT` in the proxy environment or the existing local defaults. Recreate only the proxy service after replacing the bind-mounted file. Older proxies still allow viewing photos and block remote changes.
+
 ## Installing updates
 
 Open the upper-right menu and tap **About** to see the installed version, the last successful check in Mountain Time and **Check for updates**. A green dot on the menu means an update is available. Checks within ten seconds share a result. Checking never installs an update.

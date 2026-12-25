@@ -180,10 +180,18 @@
  <p>Choose a scene or photo to open Digital view.</p>
  <div id="scenes" class="gallery"></div>
  <section>
-  <footer><h3>My photos</h3><button id="addPhotos">Add photos</button></footer>
+  <footer><h3>Station photos</h3><button id="addPhotos">Upload to hub</button></footer>
   <input type="file" id="photoFiles" accept="image/jpeg,image/png,image/webp" multiple hidden>
-  <p>JPEG, PNG or WebP up to 20 MB each. Photos stay in this browser at this address. Clearing site data removes them.</p>
+  <p>Anyone with dashboard access can view or remove these photos. Choose a background separately on each screen.</p>
+  <p>JPEG, PNG or WebP up to 20 MB each. The hub holds up to 50 photos.</p>
   <div id="photoStatus" role="status"></div>
+  <div id="hubStatus" role="status"></div>
+  <div id="sharedPhotos" class="gallery"></div>
+ </section>
+ <section>
+  <footer><h3>Only in this browser</h3><button id="localPhotos">Add privately</button></footer>
+  <p>These photos stay here unless you choose Share on hub.</p>
+  <div id="localStatus" role="status"></div>
   <div id="photos" class="gallery"></div>
  </section>
 </dialog>
@@ -249,6 +257,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.36</b> Upload photos to the hub and choose them on any display. Existing browser photos stay private unless you share them.</li>
     <li><b>1.0.35</b> Choose a Digital background from three scenes or add personal photos in this browser. The vintage gauges are now called Analog.</li>
     <li><b>1.0.34</b> Tap Dew point in either instrument theme or Dew in Data View for history, daily highs and lows, and indoor and outdoor comparisons.</li>
     <li><b>1.0.33</b> Dashboard updates now follow numbered releases. Documentation changes no longer trigger update notices.</li>

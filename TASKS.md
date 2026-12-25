@@ -9,6 +9,8 @@ Last updated December 24, 2026. The latest recorded dashboard installation is **
 
 ## Pending verification
 
+- [ ] **Dew point rollout** — After phone installation, verify live and historical dew points against paired temperature and humidity samples. Check both network paths and history continuity.
+
 - [ ] **December 20–21 overnight forecast** — No final comparison is recorded. Check archive coverage for that specific night. Compare the NWS low captured before the period with the measured minimum and its time. Separately report complete nighttime hours, mean absolute error, forecast minus measured bias and percentage within ±2°F. Use the [overnight comparison instructions](PROJECT_CONTEXT.md#next-session-on-december-21-2026).
 - [ ] **Forecast lead times** — Check completed daytime highs and overnight lows and the 1-, 3- and 5-day forecasts against stored observations as eligible pairs become available. Verify capture cutoffs, location, period boundaries and sample coverage. Record any gaps. See [comparison rules](PROJECT_CONTEXT.md#december-20-2026-forecast-accuracy-verification).
 
@@ -51,6 +53,7 @@ The [dashboard changelog](MountainLodge/public/index.html) records each release.
 
 | Version | Work completed |
 | --- | --- |
+| v1.0.34 | Added dew point to all three themes, including 30-day history, daily extremes, trends, comparisons and extra sensors. All 16 tests passed. Checked phone and touchscreen layouts with simulated data. |
 | v1.0.33 | Restricted release tags to installable dashboard files and switched update checks to numbered releases. [Installation verified December 24](PROJECT_CONTEXT.md#december-24-2026-dashboard-update-verification) with 15 passing tests and continuous sensor history. |
 | v1.0.32 | Recovered freeze duration across counter resets when both readings are at or below 30°F and at most three minutes apart. Installation verified December 24 with 13 passing tests, matching dashboard assets, continuous logs and SQLite checks. |
 | v1.0.31 | Added All Hours, Daytime and Nighttime filters. Verified counts, chart points and scores on phone and touchscreen. |

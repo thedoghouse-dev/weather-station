@@ -8,8 +8,9 @@ function temperature(f){
 function displaySeries(rows){
  return freezing===0?rows.map(([t,f])=>[t,temperature(f)]):rows;
 }
+function usesDegrees(key){return key==='temperature'||key==='dewpoint'}
 function displayValue(key,value){
- return key==='temperature'?temperature(value):value;
+ return usesDegrees(key)?temperature(value):value;
 }
 let outsideName='Outdoor',insideName='Indoor';
 const fmt=options=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Denver',...options});
@@ -189,6 +190,7 @@ const svg=$('#chart'),plot=$('#plot');
 const charts={
  temperature:{title:'Temperature',field:'history',unit:'°F',digits:1,axis:'°',scale:1},
  humidity:{title:'Humidity',field:'humidityHistory',unit:'%',digits:1,axis:'%',scale:1},
+ dewpoint:{title:'Dew point',field:'dewpointHistory',unit:'°F',digits:1,axis:'°',scale:1},
  pressure:{title:'Pressure',field:'pressureHistory',unit:' hPa',digits:1,axis:'',scale:10}
 };
 const graphTypes={...charts};
@@ -198,6 +200,7 @@ let indoorLive;
 const differences=[
  ['temperature','f','#diffTemp',null,'warmer','cooler'],
  ['humidity','rh','#diffHumidity',' pts','higher','lower'],
+ ['dewpoint','dewpoint','#diffDew',null,'higher','lower'],
  ['pressure','hpa','#diffPressure',' hPa','higher','lower']
 ];
 function updateDifferences(now,live){
@@ -221,7 +224,7 @@ function updateDifferences(now,live){
  }
 }
 for(const [metric,chart] of Object.entries(charts)){
- graphTypes['indoor-'+metric]={...chart,title:'Indoor '+metric,metric,digits:1,scale:10};
+ graphTypes['indoor-'+metric]={...chart,title:'Indoor '+chart.title.toLowerCase(),metric,digits:1,scale:10};
 }
 let selected='temperature';
 const picker=$('#trendPicker');
@@ -243,7 +246,7 @@ picker.onclose=()=>{
  clock();
 };
 // Compare five-minute means independently of the graph range.
-const thresholds={temperature:0.5,humidity:2,pressure:0.3};
+const thresholds={temperature:0.5,humidity:2,dewpoint:0.5,pressure:0.3};
 const arrows={rising:'↑',falling:'↓',steady:'→',unavailable:'–'};
 function periodTrend(key,series,stamp,now,period){
  if(!stamp||now-stamp>=180000||stamp-now>60000)return null;
@@ -268,7 +271,7 @@ function periodTrend(key,series,stamp,now,period){
  const change=mean(recent)-mean(prior);
  const threshold=thresholds[graphTypes[key].metric||key];
  const direction=Math.abs(change)+1e-9<threshold?'steady':change>0?'rising':'falling';
- const factor=(graphTypes[key].metric||key)==='temperature'&&freezing===0?5/9:1;
+ const factor=usesDegrees(graphTypes[key].metric||key)&&freezing===0?5/9:1;
  const magnitude=(Math.abs(change)*factor+1e-9).toFixed(1);
  const sign=magnitude==='0.0'?'':change>0?'+':'−';
  return {direction,delta:sign+magnitude};
@@ -307,7 +310,7 @@ function renderReadings(now,live){
  if(!settings)return;
  const active=dataSelection();
  let count=0;
- $('#dataUnit').textContent=tempUnit;
+ $('#dataUnit').textContent=$('#dewUnit').textContent=tempUnit;
  $('#trendPeriod').textContent=trendHours+'h trends';
  settings.devices.forEach((device,index)=>{
   const row=dataTable.rows[index];
@@ -639,7 +642,7 @@ function historyWindow(name,start,end,note){
  const {metric,field}=graphTypes[name];
  function windowed(rows){
   const visible=rows.filter(([t])=>t>=start&&t<=end);
-  return (metric||name)==='temperature'?displaySeries(visible):visible;
+  return usesDegrees(metric||name)?displaySeries(visible):visible;
  }
  if(extraChart){
   const key=extraChart.id+'/'+name;
@@ -683,7 +686,7 @@ function draw(){
  const end=Date.now(),start=end-hours*3600000;
  const [kind]=comparisonKeys();
  const {unit,digits,axis,scale,metric}=differenceMode
-  ?{unit:kind==='humidity'?' pts':charts[kind].unit,digits:1,axis:kind==='temperature'?'°':'',scale:10}
+  ?{unit:kind==='humidity'?' pts':charts[kind].unit,digits:1,axis:usesDegrees(kind)?'°':'',scale:10}
   :graphTypes[comparing?kind:selected];
  const multi=hours>24;
  const showDays=multi&&dailyMode&&!comparing&&!differenceMode;
@@ -1132,6 +1135,7 @@ async function pollIndoor(){
    indoorSaved=payload.storageOK;
    indoorRecent.temperature=payload.rows.map(([t,f])=>[t,f]);
    indoorRecent.humidity=payload.rows.map(([t,,rh])=>[t,rh]);
+   indoorRecent.dewpoint=payload.dewpointHistory||[];
    indoorRecent.pressure=payload.rows.map(([t,,,hpa])=>[t,hpa]);
    indoorLoaded=true;
    updateToday(Date.now());
@@ -1202,7 +1206,7 @@ function updateSimple(now,live){
   const entry=weather?.values?.[key];
   return live&&entry&&now-entry.time<180000&&now-entry.time>=-60000?entry.value:null;
  };
- function station(id,f,rh,hpa){
+ function station(id,f,rh,hpa,dew){
   const valid=Number.isFinite(f);
   const readingText=valid?temperature(f).toFixed(1):'—';
   $(id+' .degrees span').textContent=readingText;
@@ -1219,12 +1223,14 @@ function updateSimple(now,live){
   const humidity=valid?(Number.isFinite(rh)?Math.round(rh)+'%':'—'):'Offline';
   const pressure=Number.isFinite(hpa)?hpa.toFixed(1):'—';
   reading('humidity',humidity,'relative humidity '+humidity);
+  const dewText=Number.isFinite(dew)?temperature(dew).toFixed(1)+tempUnit:'—';
+  reading('dewpoint',dewText,'dew point '+dewText);
   reading('pressure',pressure,'barometric pressure '+pressure+' hPa');
   if(document.body.classList.contains('vintage'))simpleDials[id].update(f);
  }
- station('#simpleOutside',outside('temperature'),outside('humidity'),outside('pressure'));
+ station('#simpleOutside',outside('temperature'),outside('humidity'),outside('pressure'),outside('dewpoint'));
  const room=now-indoorLiveTime<45000?indoorLive:null;
- station('#simpleInside',room?.f,room?.rh,room?.hpa);
+ station('#simpleInside',room?.f,room?.rh,room?.hpa,room?.dewpoint);
  drawTemperatureTrend(now);
  $('#simpleCurrent').textContent=outside('freeze-time')??'—';
  $('#freezeButton').setAttribute('aria-label','Current freeze '+$('#simpleCurrent').textContent+' · Show freeze history');
@@ -1305,6 +1311,8 @@ for(const [station,dial,prefix] of [['#simpleOutside','#simpleOutdoorDial',''],[
  historyTrigger($(station+' .degrees'),prefix+'temperature');
  historyTrigger($(station+' .rh'),prefix+'humidity');
  historyTrigger($(station+' .stationPressure'),prefix+'pressure');
+ historyTrigger($(station+' .dew'),prefix+'dewpoint');
+ historyTrigger($(dial+' + .dew'),prefix+'dewpoint');
  dialTrigger(dial,prefix+'temperature','dialTap');
  dialTrigger(dial,prefix+'humidity','gaugeHumidity');
  dialTrigger(dial,prefix+'pressure','gaugePressure');
@@ -1329,7 +1337,9 @@ function applyTemperatureUnit(unit){
  if(next===tempUnit)return;
  tempUnit=next;
  freezing=unit==='C'?0:32;
- charts.temperature.unit=graphTypes['indoor-temperature'].unit=tempUnit;
+ for(const key of ['temperature','dewpoint']){
+  charts[key].unit=graphTypes[key].unit=graphTypes['indoor-'+key].unit=tempUnit;
+ }
  for(const el of document.querySelectorAll('.degrees sup'))el.textContent=tempUnit;
  $('.trendKey span').textContent='24h · '+tempUnit;
  $('#freezes th').textContent='Below '+freezing+tempUnit;
@@ -1565,8 +1575,9 @@ function applyDevices(next){
   label.setAttribute('font-size',Math.min(16,140/name.length));
  }
  for(const [key,chart] of Object.entries(charts)){
-  graphTypes[key]={...chart,title:outsideName==='Outdoor'?chart.title:outsideName+' '+key};
-  graphTypes['indoor-'+key].title=insideName+' '+key;
+  const label=chart.title.toLowerCase();
+  graphTypes[key]={...chart,title:outsideName==='Outdoor'?chart.title:outsideName+' '+label};
+  graphTypes['indoor-'+key].title=insideName+' '+label;
  }
  for(const el of document.querySelectorAll('[data-history]')){
   const key=el.dataset.history;
@@ -1702,10 +1713,10 @@ function showSensors(){
  for(const device of settings.devices.slice(2)){
   const row=document.createElement('section'),buttons=document.createElement('div');
   row.textContent=device.name+(device.live?'':' · Waiting for readings')+(device.storageOK?'':' · Check storage');
-  for(const [key,field] of [['temperature','f'],['humidity','rh'],['pressure','hpa']]){
+  for(const [key,field] of differences){
    const button=document.createElement('button'),value=document.createElement('strong');
    button.textContent=charts[key].title;
-   value.textContent=device.live?displayValue(key,device.live[field]).toFixed(1)+charts[key].unit:'—';
+   value.textContent=Number.isFinite(device.live?.[field])?displayValue(key,device.live[field]).toFixed(1)+charts[key].unit:'—';
    button.append(value);
    button.onclick=()=>openSimpleHistory(key,device);
    buttons.append(button);

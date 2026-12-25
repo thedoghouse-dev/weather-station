@@ -1,6 +1,6 @@
 import test from 'node:test';
 import {freezeEvents} from './freeze.mjs';
-import {temperatureArchive,day} from './station.mjs';
+import {temperatureArchive,day,dewPoint,station} from './station.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {inflateRawSync} from 'node:zlib';
 import assert from 'node:assert/strict';
@@ -9,6 +9,23 @@ import {once} from 'node:events';
 import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+
+test('dew point uses paired samples, including below freezing, without changing the log',t=>{
+ assert.equal(dewPoint(11,100),11);
+ assert.ok(Math.abs(dewPoint(68,50)-48.66)<.05);
+ assert.ok(Math.abs(dewPoint(20,80)-14.8)<.2);
+ for(const rh of [0,-1,101,null,NaN])assert.equal(dewPoint(70,rh),null);
+ assert.equal(dewPoint(null,80),null);
+ const dir=mkdtempSync(join(tmpdir(),'weather-dew-'));
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const file=join(dir,'out.jsonl'),now=Date.now();
+ const rows=[[now-3000,12,100],[now-2000,null,50],[now-1000,36,null],[now,68,50]];
+ const log=rows.map(row=>JSON.stringify([...row,800,0,0])).join('\n');
+ writeFileSync(file,log);
+ const sensor=station('unused',file,'outdoor');
+ assert.deepEqual(sensor.points('dewpoint',now-2500),[[now,dewPoint(68,50)]]);
+ assert.equal(readFileSync(file,'utf8'),log);
+});
 
 function freezes(rows,connected=true){
  return freezeEvents(rows.map(([m,f])=>[m*60000,f]),rows.map(([m,,n])=>[m*60000,n]),
@@ -103,6 +120,15 @@ test('shared device settings and independent history survive a restart',async t=
  const saved=await (await save(0,devices,undefined,location,'C')).json();
  assert.equal(saved.temperatureUnit,'C');
  const third=saved.devices[2];
+ const outdoor=await get('/api/weather'),room=await get('/api/indoor');
+ assert.equal(outdoor.values.dewpoint.value,dewPoint(7,55));
+ assert.equal(room.dewpoint,dewPoint(12,55));
+ assert.equal(outdoor.settings.devices[2].live.dewpoint,dewPoint(33,55));
+ for(const [prefix,f,recent] of [['',7,outdoor.dewpointHistory],['indoor-',12,room.dewpointHistory],[third.id+'/',33]]){
+  const archive=await get('/api/history/'+prefix+'dewpoint');
+  assert.equal(archive.points[0][1],dewPoint(f,55));
+  if(recent)assert.deepEqual(recent,archive.points);
+ }
  assert.equal((await save(0,primary)).status,409);
  const path='/api/history/'+third.id+'/temperature';
  const {points}=await get(path);

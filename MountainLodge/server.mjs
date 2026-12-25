@@ -18,7 +18,7 @@ import {station,day,temperatureArchive} from './station.mjs';
 const primary={outdoor:process.env.OUTDOOR_HOST||'10.0.0.7',indoor:process.env.INDOOR_HOST||'10.0.0.12'};
 const indoor=station(primary.indoor,process.env.INDOOR_FILE||file('indoor-history.jsonl'));
 const outdoor=station(primary.outdoor,process.env.OUTDOOR_FILE||file('outdoor-history.jsonl'),'outdoor');
-const fields={temperature:1,humidity:2,pressure:3};
+const fields={temperature:1,humidity:2,dewpoint:'dewpoint',pressure:3};
 // Names are presentation only. Keep the original two feeds and logs intact.
 const dataDir=dirname(process.env.OUTDOOR_FILE||file('outdoor-history.jsonl'));
 const configPath=join(dataDir,'devices.json');
@@ -173,13 +173,13 @@ async function refresh(){
   const freeze=active?.reason==='active'?active.minutes:0;
   checked=time;
   const reading=value=>({time,value});
-  values={temperature:reading(f),humidity:reading(rh),pressure:reading(hpa),
+  values={temperature:reading(f),humidity:reading(rh),dewpoint:reading(current.dewpoint),pressure:reading(hpa),
     'freeze-duration':reading(freeze),'freeze-time':reading(duration(freeze))};
   if(longest!==null)values['longest-freeze']=reading(duration(longest));
  }
  weather={values,checked,problem:current?'':'Outdoor sensor unavailable',storageOK:outdoor.storageOK,
   history,humidityHistory:outdoor.points(2,now-day),pressureHistory:outdoor.points(3,now-day),
-  freezeHistory,log,backfill:'ready'};
+  dewpointHistory:outdoor.points('dewpoint',now-day),freezeHistory,log,backfill:'ready'};
 }
 // Only the hub contacts NWS. Share one request and cache across all displays.
 const nws='https://api.weather.gov';
@@ -383,12 +383,13 @@ const server=createServer(async (req,res)=>{
  if(req.url.startsWith('/api/'))await firstPoll;
  if(req.url==='/api/indoor'){
   const cutoff=Date.now()-day;
-  return json({...indoor.live,storageOK:indoor.storageOK,rows:indoor.rows.filter(r=>r[0]>=cutoff)});
+  return json({...indoor.live,storageOK:indoor.storageOK,rows:indoor.rows.filter(r=>r[0]>=cutoff),
+   dewpointHistory:indoor.points('dewpoint',cutoff)});
  }
  if(req.url==='/api/weather')return json({...weather,settings:deviceStatus(),revision,canInstall,failedUpdate:process.env.FAILED_UPDATE,update:updates.notice,updateInfo:updates.info});
- const extra=req.url.match(/^\/api\/history\/([-a-f0-9]{36})\/(temperature|humidity|pressure)$/);
+ const extra=req.url.match(/^\/api\/history\/([-a-f0-9]{36})\/(temperature|humidity|dewpoint|pressure)$/);
  if(extra&&feeds.has(extra[1]))return json({points:feeds.get(extra[1]).sensor.points(fields[extra[2]],Date.now()-30*day),backfill:'ready'});
- const chart=req.url.match(/^\/api\/history\/(indoor-)?(temperature|humidity|pressure)$/);
+ const chart=req.url.match(/^\/api\/history\/(indoor-)?(temperature|humidity|dewpoint|pressure)$/);
  if(chart){
   const source=chart[1]?indoor:outdoor;
   return json({points:source.points(fields[chart[2]],Date.now()-30*day),backfill:'ready'});

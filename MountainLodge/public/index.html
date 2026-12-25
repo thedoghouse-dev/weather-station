@@ -50,10 +50,10 @@
  <div class="dataHead"><h2>Live readings</h2><span id="dataCount"></span></div>
  <div id="readingScroll">
   <table id="dataTable" aria-label="Latest readings">
-   <thead><tr><th>Sensor</th><th>Temp <span id="dataUnit">°F</span></th><th>RH %</th><th>hPa</th></tr></thead>
+   <thead><tr><th>Sensor</th><th>Temp <span id="dataUnit">°F</span></th><th>RH %</th><th title="Dew point">Dew <span id="dewUnit">°F</span></th><th>hPa</th></tr></thead>
    <tbody></tbody>
    <tfoot><tr><th>Difference<span id="deltaNames"></span></th>
-    <td><button id="diffTemp">—</button></td><td><button id="diffHumidity">—</button></td><td><button id="diffPressure">—</button></td>
+    <td><button id="diffTemp">—</button></td><td><button id="diffHumidity">—</button></td><td><button id="diffDew">—</button></td><td><button id="diffPressure">—</button></td>
    </tr></tfoot>
   </table>
  </div>
@@ -102,15 +102,23 @@
   <div class="station" id="simpleOutside">
    <div>Outdoor</div><div class="degrees"><span>—</span><sup>°F</sup></div><div class="rh">Connecting…</div>
    <button class="stationPressure">—</button>
+   <button class="dew">Dew point <span>—</span></button>
   </div>
   <div class="station" id="simpleInside">
    <div>Indoor</div><div class="degrees"><span>—</span><sup>°F</sup></div><div class="rh">Connecting…</div>
    <button class="stationPressure">—</button>
+   <button class="dew">Dew point <span>—</span></button>
   </div>
  </div>
  <div class="simpleGauges">
-  <div class="dial" id="simpleOutdoorDial"></div>
-  <div class="dial" id="simpleIndoorDial"></div>
+  <div class="gaugeGroup">
+   <div class="dial" id="simpleOutdoorDial"></div>
+   <button class="dew">Dew point <span>—</span></button>
+  </div>
+  <div class="gaugeGroup">
+   <div class="dial" id="simpleIndoorDial"></div>
+   <button class="dew">Dew point <span>—</span></button>
+  </div>
  </div>
  <div class="simpleFreezes">
   <div class="trendKey"><span>24h · °F</span><span class="outsideLine"></span><span class="insideLine"></span></div>
@@ -227,6 +235,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.34</b> Tap Dew point in either instrument theme or Dew in Data View for history, daily highs and lows, and indoor and outdoor comparisons.</li>
     <li><b>1.0.33</b> Dashboard updates now follow numbered releases. Documentation changes no longer trigger update notices.</li>
     <li><b>1.0.32</b> The outdoor freeze timer and history now keep the original start time after a sensor counter reset when readings on both sides are at or below 30°F and no more than three minutes apart.</li>
     <li><b>1.0.31</b> Filter Forecast Accuracy by All Hours, Daytime or Nighttime. Hours that cross sunrise or sunset appear only in All Hours. You can also compare daytime highs and overnight lows separately.</li>

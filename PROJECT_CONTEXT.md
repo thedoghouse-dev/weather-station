@@ -9,6 +9,12 @@ The root `AGENTS.md` directs Codex to read this handoff and then `PROJECT_LOCAL.
 - Preserve the station’s history. Limit weather work to its own services. Avoid host restarts and changes to unrelated containers.
 - Keep private settings out of chat, screenshots and commits. Both sketches use ignored `WifiSettings.h` files. An old outdoor `AdafruitSettings.h` may remain locally. The current station has no Adafruit IO dependency.
 
+## December 24, 2026 dew point
+
+The hub calculates dew point in `station.mjs` using the Magnus approximation over liquid water, including below freezing. Each value uses temperature and relative humidity from the same sample. Missing inputs and zero humidity yield no value. The sensor firmware, freeze logic and stored rows are unchanged. The 400-day archive lacks humidity, so use the rolling 30-day logs for dew point.
+
+Tap **Dew point** below the readings or dials, or **Dew** in Data View. The primary history routes end in `dewpoint` and `indoor-dewpoint`. Extra sensors use `/api/history/<id>/dewpoint`. The hub returns °F and the dashboard converts values and differences for °C. Local checks covered all three themes at 360×740, 390×844, 1024×600 and 1280×800. See [the tracker](TASKS.md) for deployment status.
+
 ## December 24, 2026 dashboard update verification
 
 The owner installed v1.0.33 from the phone. The hub matched tag `v1.0.33` at `d0193f1` and reported current. Both access paths served the tagged HTML, JavaScript, CSS and image. Both sensor logs retained their backup prefixes and appended samples. SQLite quick_check passed and archived temperatures matched both logs. All 15 tests passed.

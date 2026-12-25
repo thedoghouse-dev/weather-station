@@ -3,6 +3,16 @@ import {deflateRawSync,inflateRawSync} from 'node:zlib';
 import {readFileSync,writeFileSync,appendFileSync,renameSync} from 'node:fs';
 
 export const day=86400000;
+// Magnus approximation over liquid water. Keep Fahrenheit at the API boundary.
+export function dewPoint(f,rh){
+  if(!Number.isFinite(f)||!Number.isFinite(rh)||rh<=0||rh>100)return null;
+  const c=(f-32)*5/9;
+  if(c<=-243.12)return null;
+  if(rh===100)return f;
+  const gamma=Math.log(rh/100)+17.62*c/(243.12+c);
+  const dew=32+1.8*243.12*gamma/(17.62-gamma);
+  return Number.isFinite(dew)?dew:null;
+}
 const minutes=n=>Number.isSafeInteger(n)&&n>=0;
 function valid(f,rh,hpa){
   return [f,rh,hpa].every(Number.isFinite)&&rh>=0&&rh<=100&&hpa>0;
@@ -40,6 +50,7 @@ export function station(host,path,role='indoor'){
       if(stopped)return;
       const time=Date.now();
       live=outdoor?{time,f,rh,hpa,freeze,longest}:{time,f,rh,hpa};
+      live.dewpoint=dewPoint(f,rh);
       if(time-(rows.at(-1)?.[0]??0)<59000)return;
       const row=[time,f,rh,hpa];
       if(outdoor)row.push(freeze,longest);
@@ -56,6 +67,15 @@ export function station(host,path,role='indoor'){
     }catch{live=null}
   }
   function points(index,since){
+    if(index==='dewpoint'){
+      const result=[];
+      for(const [t,f,rh] of rows){
+        if(t<since)continue;
+        const value=dewPoint(f,rh);
+        if(value!==null)result.push([t,value]);
+      }
+      return result;
+    }
     return rows.filter(r=>r[0]>=since&&Number.isFinite(r[index])).map(r=>[r[0],r[index]]);
   }
   return {poll,points,stop(){stopped=true},get rows(){return rows},get storageOK(){return storageOK},

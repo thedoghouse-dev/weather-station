@@ -56,6 +56,17 @@ h2{font-weight:400;margin:0}
 .gallery button[aria-pressed=true]::before{content:'✓';position:absolute;top:.4em;right:.4em;background:#10231c;color:var(--gold);padding:.3em .6em;border-radius:4px}
 .gallery img{display:block;width:100%;height:clamp(75px,14vh,140px);object-fit:cover;border-radius:4px;margin-bottom:.3em;background:#193b44}
 #backgrounds .gallery button+button{border:none;color:var(--gold)}
+#slideActions{margin-bottom:1em}
+#slideBar:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:.5em;position:sticky;bottom:-1.3em;
+ margin:0 -1.3em -1.3em;padding:.75em 1em;background:var(--pine);border-top:1px solid var(--gold);box-shadow:0 -6px 18px #0007}
+#slideBar label{display:flex;align-items:center;gap:.4em}
+#slideBar input{width:5em;margin:0;min-height:44px}
+#slideCount{flex:auto;font-size:.9em}
+#editSlides,#startSlides{background:var(--gold);color:#10231c;font-weight:600}
+#startSlides:disabled{opacity:.5}
+#backgrounds .gallery button[data-order]::before{content:attr(data-order)}
+#backgrounds.editing .gallery button+button{display:none}
+#backgrounds.editing{scroll-padding-bottom:9em}
 #deviceError{color:#ffbca5;margin-bottom:.6em}
 #deviceFields section button{justify-self:end}
 #sensorReadings button{flex:1 1 42%;font-size:.9em}

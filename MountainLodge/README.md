@@ -2,6 +2,8 @@
 
 ## Sharing background photos
 
+For a rotating background, open **☰ → Digital background → Create slideshow** on the display. Tap at least two scenes or photos in playback order. The numbers show the order. Tap again to deselect. Choose a whole number of minutes per image (default 5), then tap **Start slideshow**. The list loops and resumes after a reload. Use **Edit slideshow** to change it or **Stop slideshow** to keep the current background. **Clear** resets the selection without deleting photos. Each browser and dashboard address remembers its own slideshow.
+
 Open **☰ → Digital background → Upload to hub** on your phone. Open **Digital background** on the display and tap the photo. Each screen remembers its own selection. Anyone with station access can view or remove shared photos. Removing a shared photo returns screens using it to Mountain Lodge on their next gallery refresh.
 
 **Add privately** keeps a browser-only copy. Use **Share on hub** to share a copy of an existing private photo. Clearing browser storage removes private photos. The browser converts JPEG, PNG or WebP files up to 20 MB to JPEG at most 2560 pixels on the long side. The hub accepts up to 50 photos of up to 6 MiB each. Original filenames stay on the device.

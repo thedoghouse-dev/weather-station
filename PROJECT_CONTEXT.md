@@ -9,6 +9,16 @@ The root `AGENTS.md` directs Codex to read this handoff and then `PROJECT_LOCAL.
 - Preserve the station’s history. Limit weather work to its own services. Avoid host restarts and changes to unrelated containers.
 - Keep private settings out of chat, screenshots and commits. Both sketches use ignored `WifiSettings.h` files. An old outdoor `AdafruitSettings.h` may remain locally. The current station has no Adafruit IO dependency.
 
+## December 24, 2026 Digital slideshow
+
+See [slideshow controls](MountainLodge/README.md#sharing-background-photos). The browser stores ordered background IDs, minutes per image and start time in `digitalSlideshow`. The Digital view uses elapsed time to resume after a reload or sleeping tab. A successful gallery refresh prunes deleted photos. A failed request preserves the selection. With one image left the slideshow ends on that image. With none left it returns to Mountain Lodge. Private photos stay local. No server or proxy change is needed.
+
+## December 24, 2026 indoor polling verification
+
+The owner installed v1.0.37 from the phone. GitHub main, tag and hub matched `5aedce9`. The updater reported current. LAN and Tailscale served the exact assets and fresh readings. Both SQLite quick checks passed. Both backups matched log prefixes with four new indoor and three new outdoor rows, strictly increasing timestamps and no temperature mismatches against the archive. All 18 tests passed.
+
+Both paths showed two indoor retries, one recovery and one failed poll with a timeout since startup. Counters stayed unchanged during monitoring. All 41 checks over two minutes returned a reading (nine distinct timestamps, oldest observed age 12.2 seconds). Both boards answered 90 of 90 pings and 12 of 12 direct requests. Indoor responses took 25–419 ms. The previous indoor test lost 23 of 90 pings. The improvement in packet loss may be temporary and cannot be attributed to the retry logic.
+
 ## December 24, 2026 indoor polling investigation
 
 On v1.0.36 a failed request immediately cleared the indoor sample. Direct hub checks found intermittent communication delays on both boards and higher packet loss indoors. An indoor connection took 4.24 seconds to establish and returned valid readings after 7.40 seconds. No BME280 error response was observed. The exact cause of packet loss remains unknown.

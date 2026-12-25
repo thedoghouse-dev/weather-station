@@ -177,7 +177,11 @@
 <dialog class="devicePanel" id="backgrounds" aria-labelledby="backgroundTitle">
  <form method="dialog"><button>Close</button></form>
  <h2 id="backgroundTitle">Digital background</h2>
- <p>Choose a scene or photo to open Digital view.</p>
+ <p id="slideSummary">Choose a scene or photo to open Digital view.</p>
+ <div id="slideActions">
+  <button id="editSlides">Create slideshow</button>
+  <button id="stopSlides" hidden>Stop slideshow</button>
+ </div>
  <div id="scenes" class="gallery"></div>
  <section>
   <footer><h3>Station photos</h3><button id="addPhotos">Upload to hub</button></footer>
@@ -194,6 +198,13 @@
   <div id="localStatus" role="status"></div>
   <div id="photos" class="gallery"></div>
  </section>
+ <div id="slideBar" hidden>
+  <label>Change every <input id="slideMinutes" type="number" inputmode="numeric" min="1" step="1" required value="5"> min</label>
+  <span id="slideCount" role="status"></span>
+  <button id="clearSlides">Clear</button>
+  <button id="cancelSlides">Cancel</button>
+  <button id="startSlides">Start slideshow</button>
+ </div>
 </dialog>
 <dialog class="devicePanel" id="skyInfo" aria-labelledby="skyHeading">
  <form method="dialog"><button>Close ×</button></form>
@@ -257,6 +268,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.38</b> Create a slideshow in Digital background. Select photos and scenes in order and choose how many minutes each stays on screen.</li>
     <li><b>1.0.37</b> Retry interrupted indoor connections and keep the last valid reading visible for up to 45 seconds without duplicating history.</li>
     <li><b>1.0.36</b> Upload photos to the hub and choose them on any display. Existing browser photos stay private unless you share them.</li>
     <li><b>1.0.35</b> Choose a Digital background from three scenes or add personal photos in this browser. The vintage gauges are now called Analog.</li>

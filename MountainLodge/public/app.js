@@ -1815,6 +1815,94 @@ function setupBackgrounds(){
  ]);
  const photos=new Map(),shared=new Map();
  let selected=localStorage.digitalScene||'mountains';
+ const minutes=$('#slideMinutes'),start=$('#startSlides'),edit=$('#editSlides'),stop=$('#stopSlides');
+ let show=null,draft=null,timer;
+ try{
+  const saved=JSON.parse(localStorage.getItem('digitalSlideshow'));
+  if(Array.isArray(saved?.ids)&&saved.ids.length>=2&&saved.ids.every(id=>typeof id==='string')
+    &&Number.isSafeInteger(saved.minutes)&&saved.minutes>0&&Number.isFinite(saved.since))show=saved;
+ }catch{/* A damaged preference should not prevent the dashboard from loading. */}
+ const available=id=>scenes.has(id)||photos.has(id)||shared.has(id);
+ const usesHub=()=>selected.startsWith('hub-')||show?.ids.some(id=>id.startsWith('hub-'));
+ function mark(button){
+  const id=button.dataset.scene;
+  button.setAttribute('aria-pressed',draft?draft.has(id):selected===id);
+  if(draft?.has(id))button.dataset.order=[...draft].indexOf(id)+1;
+  else delete button.dataset.order;
+ }
+ function updateSlideControls(){
+  dialog.classList.toggle('editing',!!draft);
+  $('#slideActions').hidden=!!draft;
+  $('#slideBar').hidden=!draft;
+  edit.textContent=show?'Edit slideshow':'Create slideshow';
+  stop.hidden=!show;
+  $('#slideSummary').textContent=draft?'Tap at least two photos or scenes in playback order. Tap again to deselect.':
+   show?'Slideshow on this display · '+show.ids.length+' backgrounds · every '+show.minutes+' min. Choose one background to stop.':
+   'Choose one background or create a slideshow for this display.';
+  if(draft){
+   const missing=[...draft].filter(id=>!available(id)).length;
+   $('#slideCount').textContent=draft.size+' selected'+(missing?' · '+missing+' unavailable':'');
+   $('#clearSlides').disabled=!draft.size;
+   start.textContent=show?'Save slideshow':'Start slideshow';
+   start.disabled=draft.size<2||missing>0||!minutes.validity.valid||!Number.isSafeInteger(minutes.valueAsNumber);
+  }
+  dialog.querySelectorAll('[data-scene]').forEach(mark);
+ }
+ function single(id){
+  clearTimeout(timer);
+  show=null;
+  localStorage.removeItem('digitalSlideshow');
+  localStorage.digitalScene=id;
+  // On startup the remaining photo may still be loading from the other gallery.
+  if(available(id))display(id);
+  else{display('mountains');selected=id}
+ }
+ // Use elapsed time so a suspended tab or a reload resumes at the right slide.
+ function rotate(){
+  clearTimeout(timer);
+  if(!show)return;
+  const ids=show.ids.filter(available);
+  const period=show.minutes*60000,elapsed=Math.max(0,Date.now()-show.since);
+  const next=ids.length?ids[Math.floor(elapsed/period)%ids.length]:'mountains';
+  if(next!==selected)display(next);
+  timer=setTimeout(rotate,Math.min(2147483647,period-elapsed%period));
+  if(dialog.open)updateSlideControls();
+ }
+ // Prune only after a successful read of that gallery. A network error
+ // must not erase shared selections or an in-progress edit.
+ function reconcile(prefix){
+  const missing=id=>id.startsWith(prefix)&&!available(id);
+  if(draft)for(const id of draft)if(missing(id))draft.delete(id);
+  if(!show)return;
+  if(show.ids.some(missing)){
+   show.ids=show.ids.filter(id=>!missing(id));
+   if(show.ids.length<2){
+    single(show.ids[0]||'mountains');
+    return;
+   }
+   localStorage.digitalSlideshow=JSON.stringify(show);
+  }
+  rotate();
+ }
+ edit.onclick=()=>{
+  draft=new Set(show?.ids||[]);
+  minutes.value=show?.minutes??5;
+  updateSlideControls();
+ };
+ minutes.oninput=updateSlideControls;
+ $('#clearSlides').onclick=()=>{draft.clear();updateSlideControls()};
+ $('#cancelSlides').onclick=()=>{draft=null;updateSlideControls()};
+ dialog.addEventListener('close',()=>{draft=null});
+ stop.onclick=()=>{single(available(selected)?selected:'mountains');updateSlideControls()};
+ start.onclick=()=>{
+  show={ids:[...draft],minutes:minutes.valueAsNumber,since:Date.now()};
+  localStorage.digitalSlideshow=JSON.stringify(show);
+  draft=null;
+  rotate();
+  setTheme('lodge');
+  dialog.close();
+ };
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)rotate()});
  function source(scene){return scene.src??=scene.draw()}
  function display(id){
   selected=id;
@@ -1827,10 +1915,15 @@ function setupBackgrounds(){
   const box=document.createElement('div'),button=document.createElement('button'),img=new Image();
   img.loading='lazy';img.src=source(scene);img.alt='';
   button.append(img,scene.name);
-  button.setAttribute('aria-pressed',selected===id);
+  button.dataset.scene=id;
+  mark(button);
   button.onclick=()=>{
-   display(id);
-   localStorage.digitalScene=id;
+   if(draft){
+    if(!draft.delete(id))draft.add(id);
+    updateSlideControls();
+    return;
+   }
+   single(id);
    setTheme('lodge');
    dialog.close();
   };
@@ -1849,7 +1942,8 @@ function setupBackgrounds(){
    const changed=rows.length!==shared.size||rows.some(row=>!shared.has('hub-'+row.id));
    shared.clear();
    for(const {id,number} of rows)shared.set('hub-'+id,{name:'Photo '+number,src:'/api/photos/'+id});
-   if(selected.startsWith('hub-')){
+   reconcile('hub-');
+   if(!show&&selected.startsWith('hub-')){
     if(!shared.has(selected)){
      if(localStorage.digitalScene===selected)localStorage.removeItem('digitalScene');
      display('mountains');
@@ -1872,7 +1966,7 @@ function setupBackgrounds(){
   remove.textContent='Remove from hub';
   remove.setAttribute('aria-label','Remove '+photo.name+' from hub');
   remove.onclick=async()=>{
-   if(!confirm('Remove '+photo.name+' from the hub for everyone? Screens using it will return to Mountain Lodge.'))return;
+   if(!confirm('Remove '+photo.name+' from the hub for everyone? Slideshows will skip it.'))return;
    try{
     const response=await fetch(photo.src,{method:'DELETE',headers:photoHeaders});
     if(!response.ok&&response.status!==404)throw Error();
@@ -1906,7 +2000,7 @@ function setupBackgrounds(){
      if(selected===id)display('mountains');
      if(localStorage.digitalScene===id)localStorage.removeItem('digitalScene');
      URL.revokeObjectURL(photo.src);
-     photos.delete(id);render();
+     photos.delete(id);reconcile('photo-');render();
     }catch{$('#localStatus').textContent='Could not remove this photo. Please try again.'}
    };
    const share=document.createElement('button');
@@ -1924,11 +2018,12 @@ function setupBackgrounds(){
    box.append(share,remove);
    return box;
   }));
+  updateSlideControls();
  }
  $('#backgroundMenu').onclick=()=>{
   dismissMenu();render();dialog.showModal();dialog.scrollTop=0;refreshGallery();
  };
- setInterval(()=>{if(dialog.open||selected.startsWith('hub-'))refreshGallery()},30000);
+ setInterval(()=>{if(dialog.open||usesHub())refreshGallery()},30000);
  let db;
  const add=$('#addPhotos'),local=$('#localPhotos');
  local.disabled=true;
@@ -1941,13 +2036,15 @@ function setupBackgrounds(){
   });
   const rows=await transaction('readonly',store=>store.getAll());
   for(const {id,name,blob} of rows)photos.set('photo-'+id,{name,blob,src:URL.createObjectURL(blob),key:id});
-  if(photos.has(selected))display(selected);
-  else if(selected.startsWith('photo-'))display('mountains');
+  reconcile('photo-');
+  if(!show&&photos.has(selected))display(selected);
+  else if(!show&&selected.startsWith('photo-'))display('mountains');
   local.disabled=false;
   if(dialog.open)render();
  }
- if(scenes.has(selected))display(selected);
- if(selected.startsWith('hub-'))refreshGallery();
+ if(show){selected='mountains';rotate()}
+ else if(scenes.has(selected))display(selected);
+ if(usesHub())refreshGallery();
  restore().catch(()=>{$('#localStatus').textContent='Private storage is unavailable in this browser.'});
  let toHub=false;
  add.onclick=()=>{toHub=true;input.click()};

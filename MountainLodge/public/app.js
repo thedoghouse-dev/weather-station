@@ -1025,7 +1025,7 @@ function setTheme(theme){
  $('#simple').hidden=data;
  const host=$(data?'header':'.simpleTop');
  if(menu.parentElement!==host)host.append(menu);
- document.title=(data?'Data View':vintage?'Vintage Instruments':'Mountain Lodge')+' · Weather Station';
+ document.title=(data?'Data View':vintage?'Analog':'Digital')+' · Weather Station';
  document.querySelectorAll('[data-theme]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===theme));
  localStorage.theme=theme;
  localStorage.removeItem('simpleView');
@@ -1731,6 +1731,194 @@ $('#sensors').onclick=()=>{
  $('#sensorList').showModal();
 };
 selectRange(hours);
+// Generate the offline artwork once per browser session. Use the same image for the tile and display.
+function landscape(desert){
+ const canvas=document.createElement('canvas');
+ canvas.width=1920;canvas.height=1080;
+ const c=canvas.getContext('2d');
+ let seed=87;
+ const random=()=> (seed=seed*16807%2147483647)/2147483647;
+ function wash(y,h,...colors){
+  const g=c.createLinearGradient(0,y,0,y+h);
+  colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color));
+  c.fillStyle=g;c.fillRect(0,y,1920,h);
+ }
+ function shape(points,color){
+  c.fillStyle=color;c.beginPath();
+  for(const [x,y] of points)c.lineTo(x,y);
+  c.closePath();c.fill();
+ }
+ wash(0,680,...(desert?['#342545','#ae5557','#ffb561']:['#153f57','#5ea4ab','#ffdd9f']));
+ // Wisps of cloud in the evening light.
+ for(let i=0;i<90;i++){
+  const x=random()*1920,y=220+random()*330,w=random()*340;
+  shape([[x-w,y],[x,y-2-random()*9],[x+w,y],[x,y+3]],'#ffefbb16');
+ }
+ function ridge(base,amplitude,phase,color,trees=0){
+  const points=[[0,1080]];
+  for(let x=0;x<=1920;x+=4){
+   const t=x/180+phase;
+   const y=base+amplitude*(Math.sin(t)+.33*Math.cos(2.3*t)+.09*Math.sin(10*t))+random()*5;
+   points.push([x,y]);
+   if(trees){
+    const h=trees*(.15+random());
+    for(let j=0;j<4;j++){
+     const b=y-h*(.55-j*.2),w=h*(.07+j*.033);
+     shape([[x-w,b],[x,b-h*.45],[x+w,b]],color);
+    }
+   }
+  }
+  shape([...points,[1920,1080]],color);
+ }
+ if(desert){
+  ridge(575,40,1,'#d57150');
+  function mesa(x,y,w,h,face,shade){
+   const outline=[[0,1],[.2,.74],[.27,.68],[.31,.3],[.36,.29],[.38,.06],[.42,.06],[.43,0],[.72,0],[.74,.12],[.78,.14],[.81,.69],[1,1],[1.4,1.5],[-.6,1.5]];
+   const map=([u,v])=>[x+w*u,y+h*v];
+   shape(outline.map(map),face);
+   shape([...outline.slice(0,9),[.59,.05],[.57,.58],[.51,.62],[.42,.85],[.12,1.5],[-.6,1.5]].map(map),shade);
+   for(let i=0;i<24;i++){
+    const u=.43+random()*.28;
+    shape([[u,.02],[u+.012,.02],[u-.02,random()*.77]].map(map),'#50192835');
+   }
+  }
+  mesa(355,391,492,252,'#d95d32','#863349');
+  mesa(860,305,356,355,'#e37437','#6b2b41');
+  mesa(1130,398,163,260,'#b3412c','#69263c');
+  ridge(670,38,3,'#773248');
+  ridge(748,58,6,'#48253b');
+  ridge(887,111,2,'#231b2c');
+ }else{
+  ridge(462,82,2,'#54858c');
+  ridge(544,61,5,'#316774',24);
+  ridge(632,49,1,'#173f49',58);
+  wash(687,393,'#e9c997','#548189','#123444');
+  for(let i=0;i<2500;i++){
+   c.fillStyle=i%2?'#ffe3a838':'#0c33432e';
+   c.fillRect(random()*1920,687+random()*393,random()*98,random()*3);
+  }
+  ridge(898,131,2,'#092c32',104);
+  for(const [x,y] of [[861,384],[897,367],[922,391],[962,373]]){
+   c.strokeStyle='#183e48';c.lineWidth=3;c.beginPath();c.moveTo(x-17,y-6);
+   c.quadraticCurveTo(x-4,y-6,x,y);c.quadraticCurveTo(x+5,y-9,x+17,y-10);c.stroke();
+  }
+ }
+ return canvas.toDataURL('image/jpeg',.92);
+}
+
+function setupBackgrounds(){
+ const dialog=$('#backgrounds'),simple=$('#simple'),input=$('#photoFiles'),status=$('#photoStatus');
+ const scenes=new Map([
+  ['mountains',{name:'Mountain Lodge',src:'range.png'}],
+  ['lake',{name:'Pine Lake',draw:()=>landscape(false)}],
+  ['mesa',{name:'Red Mesa',draw:()=>landscape(true)}]
+ ]);
+ const photos=new Map();
+ let selected=localStorage.digitalScene||'mountains';
+ function source(scene){return scene.src??=scene.draw()}
+ function display(id){
+  selected=id;
+  const scene=scenes.get(id)||photos.get(id);
+  simple.classList.toggle('customScene',id!=='mountains');
+  if(id==='mountains')simple.style.removeProperty('--scene');
+  else simple.style.setProperty('--scene','url("'+source(scene)+'")');
+ }
+ function tile(id,scene){
+  const box=document.createElement('div'),button=document.createElement('button'),img=new Image();
+  img.src=source(scene);img.alt='';
+  button.append(img,scene.name);
+  button.setAttribute('aria-pressed',selected===id);
+  button.onclick=()=>{
+   display(id);
+   localStorage.digitalScene=id;
+   setTheme('lodge');
+   dialog.close();
+  };
+  box.append(button);
+  return box;
+ }
+ // Wait for commit so a quota failure never leaves a selectable but unsaved photo.
+ function transaction(mode,operation){
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction('photos',mode);
+   const request=operation(tx.objectStore('photos'));
+   tx.oncomplete=()=>resolve(request.result);
+   tx.onabort=()=>reject(tx.error);
+  });
+ }
+ function render(){
+  $('#scenes').replaceChildren(...Array.from(scenes,([id,scene])=>tile(id,scene)));
+  $('#photos').replaceChildren(...Array.from(photos,([id,photo])=>{
+   const box=tile(id,photo),remove=document.createElement('button');
+   remove.textContent='Remove';
+   remove.setAttribute('aria-label','Remove '+photo.name);
+   remove.onclick=async()=>{
+    if(!confirm('Remove '+photo.name+' from this browser?'))return;
+    try{
+     await transaction('readwrite',store=>store.delete(photo.key));
+     if(selected===id)display('mountains');
+     if(localStorage.digitalScene===id)localStorage.removeItem('digitalScene');
+     URL.revokeObjectURL(photo.src);
+     photos.delete(id);render();
+    }catch{status.textContent='Could not remove this photo. Please try again.'}
+   };
+   box.append(remove);
+   return box;
+  }));
+ }
+ $('#backgroundMenu').onclick=()=>{
+  dismissMenu();render();dialog.showModal();dialog.scrollTop=0;
+ };
+ let db;
+ const add=$('#addPhotos');
+ add.disabled=true;
+ async function restore(){
+  db=await new Promise((resolve,reject)=>{
+   const open=indexedDB.open('weather-backgrounds',1);
+   open.onupgradeneeded=()=>open.result.createObjectStore('photos',{keyPath:'id',autoIncrement:true});
+   open.onsuccess=()=>resolve(open.result);
+   open.onerror=()=>reject(open.error);
+  });
+  const rows=await transaction('readonly',store=>store.getAll());
+  for(const {id,name,blob} of rows)photos.set('photo-'+id,{name,src:URL.createObjectURL(blob),key:id});
+  if(photos.has(selected))display(selected);
+  else if(!scenes.has(selected))display('mountains');
+  add.disabled=false;
+  if(dialog.open)render();
+ }
+ if(scenes.has(selected))display(selected);
+ restore().catch(()=>{status.textContent='Photo storage is unavailable in this browser. You can still choose a scene.'});
+ add.onclick=()=>input.click();
+ input.onchange=async()=>{
+  const files=Array.from(input.files);
+  input.value='';
+  add.disabled=true;
+  let failed=0;
+  for(const file of files){
+   status.textContent='Adding '+file.name+'…';
+   try{
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>20*1024*1024)throw Error();
+    const bitmap=await createImageBitmap(file);
+    const scale=Math.min(1,2560/Math.max(bitmap.width,bitmap.height));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+    canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    bitmap.close();
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.9));
+    if(!blob)throw Error();
+    const name=file.name.replace(/\.[^.]+$/,'');
+    const key=await transaction('readwrite',store=>store.add({name,blob}));
+    photos.set('photo-'+key,{name,src:URL.createObjectURL(blob),key});
+   }catch{failed++}
+  }
+  render();add.disabled=false;
+  status.textContent=failed?failed+' photo(s) could not be added. Check format, size and browser storage.':'Select a photo below to use it.';
+ };
+}
+setupBackgrounds();
+
 const initialTheme=localStorage.simpleView==='false'?'data':localStorage.theme;
 setTheme(['data','vintage'].includes(initialTheme)?initialTheme:'lodge');
 setInterval(clock,5000);

@@ -9,6 +9,12 @@ The root `AGENTS.md` directs Codex to read this handoff and then `PROJECT_LOCAL.
 - Preserve the station’s history. Limit weather work to its own services. Avoid host restarts and changes to unrelated containers.
 - Keep private settings out of chat, screenshots and commits. Both sketches use ignored `WifiSettings.h` files. An old outdoor `AdafruitSettings.h` may remain locally. The current station has no Adafruit IO dependency.
 
+## December 24, 2026 Digital backgrounds
+
+Digital and Analog are the menu names for Mountain Lodge and Vintage Instruments. Keep the stored theme IDs `lodge` and `vintage` for existing displays. **☰ → Digital background** opens a gallery from any theme. Choosing a tile opens Digital. Mountain Lodge remains the default. Pine Lake and Red Mesa are drawn offline by `landscape` in `public/app.js`. Add future scenes to the map in `setupBackgrounds`.
+
+The selected ID uses localStorage (`digitalScene`). Photos are browser-local JPEG copies up to 2560 pixels on the long edge in IndexedDB (`weather-backgrounds`). They stay separate by browser profile and address. Clearing site data removes them. The hub never receives or backs up photos.
+
 ## December 24, 2026 dew point
 
 The hub calculates dew point in `station.mjs` using the Magnus approximation over liquid water, including below freezing. Each value uses temperature and relative humidity from the same sample. Missing inputs and zero humidity yield no value. The sensor firmware, freeze logic and stored rows are unchanged. The 400-day archive lacks humidity, so use the rolling 30-day logs for dew point.

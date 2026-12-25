@@ -42,6 +42,19 @@ h2{font-weight:400;margin:0}
 .devicePanel footer,#sensorReadings section div{display:flex;justify-content:space-between;gap:.4em;flex-wrap:wrap}
 #saveDevices{background:var(--gold);color:#152c23;font-weight:600}
 #sensorList form{float:right}
+#backgrounds{width:min(94vw,680px)}
+#backgrounds form{float:right}
+#backgrounds footer{align-items:center}
+#backgrounds h3,#backgrounds section p{margin:0}
+#backgrounds #photoFiles{display:none}
+#addPhotos{color:var(--gold)}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));gap:.7em;margin-bottom:1em}
+.gallery>div{min-width:0;text-align:center}
+.gallery button{width:100%}
+.gallery button[aria-pressed]{position:relative;padding:.24em .24em .4em;overflow-wrap:anywhere}
+.gallery button[aria-pressed=true]::before{content:'✓';position:absolute;top:.4em;right:.4em;background:#10231c;color:var(--gold);padding:.3em .6em;border-radius:4px}
+.gallery img{display:block;width:100%;height:clamp(75px,14vh,140px);object-fit:cover;border-radius:4px;margin-bottom:.3em;background:#193b44}
+#photos button+button{border:none;color:var(--gold)}
 #deviceError{color:#ffbca5;margin-bottom:.6em}
 #deviceFields section button{justify-self:end}
 #sensorReadings button{flex:1 1 42%;font-size:.9em}
@@ -270,6 +283,12 @@ body:not(.vintage) #temperatureTrend svg{filter:drop-shadow(0 1px 2px #000)}
 .simpleSky small{position:static;grid-column:1/-1;font-size:.94em;letter-spacing:.04em;color:#e1e9d8}
 body:not(.day,.vintage) #simple{background:radial-gradient(ellipse at 50% 38%,#1a3758,#081829 60%,#030e1b)}
 body:not(.day,.vintage) #simple::before{filter:grayscale(1) sepia(.8) hue-rotate(165deg) saturate(1.9) brightness(.74)}
+body:not(.vintage) #simple.customScene::before{
+ top:0;background:linear-gradient(#041423a8,transparent 48%,#021017ba 80%),var(--scene) center/cover no-repeat;
+ mask-image:linear-gradient(transparent,#000 24%);filter:brightness(.76)
+}
+body:not(.day,.vintage) #simple.customScene::before{filter:brightness(.56)}
+#simple.customScene .station{text-shadow:0 2px 4px #000,0 0 .6em #00131b}
 body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-index:-2;
  background:radial-gradient(circle at 14% 19%,#d8e9ff 0 1px,transparent 1.5px) 0 0/137px 103px,
  radial-gradient(circle at 71% 45%,#c7e1ff 0 .7px,transparent 1.3px) 0 0/93px 77px;

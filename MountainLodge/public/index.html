@@ -33,10 +33,11 @@
 <button id="menuToggle" aria-label="Dashboard menu" aria-controls="menuPanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
 <div id="menuPanel" hidden>
 <div role="group" aria-label="Display theme">
-<button data-theme="lodge" aria-pressed="true">Mountain Lodge</button>
-<button data-theme="vintage" aria-pressed="false">Vintage Instruments</button>
+<button data-theme="lodge" aria-pressed="true">Digital</button>
+<button data-theme="vintage" aria-pressed="false">Analog</button>
 <button data-theme="data" aria-pressed="false">Data View</button>
 </div>
+<button id="backgroundMenu" aria-haspopup="dialog" aria-controls="backgrounds">Digital background</button>
 <button id="full">Full screen</button>
 <button id="sensors" aria-haspopup="dialog" hidden>More sensors</button>
 <button id="accuracyMenu" aria-haspopup="dialog" aria-controls="accuracy">Forecast Accuracy</button>
@@ -173,6 +174,19 @@
   </div>
  </div>
 </dialog>
+<dialog class="devicePanel" id="backgrounds" aria-labelledby="backgroundTitle">
+ <form method="dialog"><button>Close</button></form>
+ <h2 id="backgroundTitle">Digital background</h2>
+ <p>Choose a scene or photo to open Digital view.</p>
+ <div id="scenes" class="gallery"></div>
+ <section>
+  <footer><h3>My photos</h3><button id="addPhotos">Add photos</button></footer>
+  <input type="file" id="photoFiles" accept="image/jpeg,image/png,image/webp" multiple hidden>
+  <p>JPEG, PNG or WebP up to 20 MB each. Photos stay in this browser at this address. Clearing site data removes them.</p>
+  <div id="photoStatus" role="status"></div>
+  <div id="photos" class="gallery"></div>
+ </section>
+</dialog>
 <dialog class="devicePanel" id="skyInfo" aria-labelledby="skyHeading">
  <form method="dialog"><button>Close ×</button></form>
  <h2 id="skyHeading">Sun &amp; Moon</h2>
@@ -235,6 +249,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.35</b> Choose a Digital background from three scenes or add personal photos in this browser. The vintage gauges are now called Analog.</li>
     <li><b>1.0.34</b> Tap Dew point in either instrument theme or Dew in Data View for history, daily highs and lows, and indoor and outdoor comparisons.</li>
     <li><b>1.0.33</b> Dashboard updates now follow numbered releases. Documentation changes no longer trigger update notices.</li>
     <li><b>1.0.32</b> The outdoor freeze timer and history now keep the original start time after a sensor counter reset when readings on both sides are at or below 30°F and no more than three minutes apart.</li>

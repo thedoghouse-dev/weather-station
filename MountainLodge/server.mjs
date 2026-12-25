@@ -448,7 +448,7 @@ const server=createServer(async (req,res)=>{
  if(req.url.startsWith('/api/'))await firstPoll;
  if(req.url==='/api/indoor'){
   const cutoff=Date.now()-day;
-  return json({...indoor.live,storageOK:indoor.storageOK,rows:indoor.rows.filter(r=>r[0]>=cutoff),
+  return json({...indoor.live,link:indoor.link,storageOK:indoor.storageOK,rows:indoor.rows.filter(r=>r[0]>=cutoff),
    dewpointHistory:indoor.points('dewpoint',cutoff)});
  }
  if(req.url==='/api/weather')return json({...weather,settings:deviceStatus(),revision,canInstall,failedUpdate:process.env.FAILED_UPDATE,update:updates.notice,updateInfo:updates.info});

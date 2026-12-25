@@ -40,14 +40,39 @@ export function station(host,path,role='indoor'){
     }
   }catch(e){if(e.code!=='ENOENT')throw e}
 
+  // The indoor board sometimes takes several seconds just to establish TCP.
+  // Keep the normal 4 s attempt and one recovery attempt inside a 15 s poll.
+  const link={retries:0,recovered:0,failedPolls:0,lastError:null,lastErrorAt:null};
+  async function read(timeout){
+    const response=await fetch('http://'+host+'/readings',{signal:AbortSignal.timeout(timeout),redirect:'error'});
+    if(!response.ok){
+      await response.body?.cancel().catch(()=>{});
+      throw Error('HTTP '+response.status);
+    }
+    return response.json();
+  }
+  function recordFailure(error){
+    link.lastError=error?.name==='TimeoutError'?'timeout':
+      error instanceof TypeError?'network':/^HTTP \d{3}$/.test(error?.message)?error.message:'invalid reading';
+    link.lastErrorAt=Date.now();
+  }
   async function poll(){
+    let retried=false;
     try{
-      const response=await fetch('http://'+host+'/readings',{signal:AbortSignal.timeout(4000),redirect:'error'});
-      if(!response.ok)throw Error('Sensor unavailable');
-      const {f,rh,hpa,freeze,longest}=await response.json();
+      let sample;
+      try{sample=await read(4000)}
+      catch(error){
+        if(stopped||role!=='indoor'||!(error instanceof TypeError||error?.name==='TimeoutError'))throw error;
+        recordFailure(error);
+        link.retries++;
+        retried=true;
+        sample=await read(8000);
+      }
+      const {f,rh,hpa,freeze,longest}=sample??{};
       if(!valid(f,rh,hpa)||outdoor&&(!minutes(freeze)||!(longest===null||minutes(longest)))||
          role==='indoor'&&freeze!==undefined)throw Error('Unexpected sensor');
       if(stopped)return;
+      if(retried)link.recovered++;
       const time=Date.now();
       live=outdoor?{time,f,rh,hpa,freeze,longest}:{time,f,rh,hpa};
       live.dewpoint=dewPoint(f,rh);
@@ -64,7 +89,16 @@ export function station(host,path,role='indoor'){
         }else appendFileSync(path,JSON.stringify(row)+'\n');
         storageOK=true;
       }catch(e){storageOK=false;console.warn('History write failed',path,e.code)}
-    }catch{live=null}
+    }catch(error){
+      if(role==='indoor'){
+        recordFailure(error);
+        link.failedPolls++;
+        // Only transport failures may reuse the previous sample. The live
+        // getter expires it at its original timestamp. Never append it again.
+        if(link.lastError==='network'||link.lastError==='timeout')return;
+      }
+      live=null;
+    }
   }
   function points(index,since){
     if(index==='dewpoint'){
@@ -79,6 +113,7 @@ export function station(host,path,role='indoor'){
     return rows.filter(r=>r[0]>=since&&Number.isFinite(r[index])).map(r=>[r[0],r[index]]);
   }
   return {poll,points,stop(){stopped=true},get rows(){return rows},get storageOK(){return storageOK},
+    get link(){return {...link}},
     get live(){return live&&Date.now()-live.time<45000?live:null}};
 }
 

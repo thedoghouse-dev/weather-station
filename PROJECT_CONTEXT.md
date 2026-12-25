@@ -9,7 +9,17 @@ The root `AGENTS.md` directs Codex to read this handoff and then `PROJECT_LOCAL.
 - Preserve the station’s history. Limit weather work to its own services. Avoid host restarts and changes to unrelated containers.
 - Keep private settings out of chat, screenshots and commits. Both sketches use ignored `WifiSettings.h` files. An old outdoor `AdafruitSettings.h` may remain locally. The current station has no Adafruit IO dependency.
 
+## December 24, 2026 indoor polling investigation
+
+On v1.0.36 a failed request immediately cleared the indoor sample. Direct hub checks found intermittent communication delays on both boards and higher packet loss indoors. An indoor connection took 4.24 seconds to establish and returned valid readings after 7.40 seconds. No BME280 error response was observed. The exact cause of packet loss remains unknown.
+
+Starting with v1.0.37, the primary indoor poll retries a timeout or network error once with an eight-second limit after the normal four-second attempt. If transport fails again, the last valid sample remains available only until its original age reaches 45 seconds. HTTP errors and invalid data clear it immediately. Reused samples never enter history. The 15-second cadence, outdoor freeze handling and extra sensors are unchanged.
+
+After installation compare changes in `/api/indoor` → `link` counters (retries, recovered, failedPolls, lastError, lastErrorAt) with log gaps and direct board timings. Counters reset with the hub process. Compare packet loss and request times at the usual position and closer to the access point with the same power source. Moving the board affects indoor history. Coordinate a location test with the owner.
+
 ## December 24, 2026 shared photo gallery
+
+The owner installed v1.0.36 from the phone. GitHub main, tag and hub matched `53d8f93`. Both paths served exact assets and the updater reported current. Isolated Edge uploaded the bundled mountain image through Tailscale at phone size. LAN and remote JPEGs matched byte for byte. The LAN display decoded the selected image before and after reload. Remote removal restored the original gallery and the display fell back to Mountain Lodge on reopening. Both SQLite quick checks passed. Both primary logs retained their backup prefixes and added three samples each. All archived temperatures matched. Indoor live readings intermittently dropped out and recovered. See [known issues](TASKS.md#known-issues-and-limitations).
 
 See [photo sharing and proxy deployment](MountainLodge/README.md#sharing-background-photos). Shared JPEGs are in a separate `station-photos.sqlite` beside the logs. GET /api/photos lists IDs and numbers. GET /api/photos/<id> serves a photo. Upload via POST to the collection or DELETE an individual photo with the X-Station-Photo header set to 1. The remote proxy requires separate deployment for these writes. Keep the live upstream host when updating it.
 

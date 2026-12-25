@@ -1,20 +1,22 @@
 # Weather Station tasks
 
-Last updated December 24, 2026. **v1.0.35 is installed and verified.** The outdoor firmware has its own installation step. See [project context](PROJECT_CONTEXT.md) for architecture, release procedures and dated verification notes.
+Last updated December 24, 2026. **v1.0.36 is installed and the shared gallery is verified.** Indoor readings are intermittent. The outdoor firmware has its own installation step. See [project context](PROJECT_CONTEXT.md) for architecture, release procedures and dated verification notes.
 
 ## In progress
+
+- [ ] **Indoor reliability** — December 24, 2026. Publishing the [indoor polling changes](PROJECT_CONTEXT.md#december-24-2026-indoor-polling-investigation) for owner installation from the phone. All 18 tests passed. Verify live counters and history after installation. Coordinate a closer-to-access-point comparison to isolate the radio path.
 
 - [ ] **Outdoor freeze diagnostics** — Prepared local changes in `RoomComfort/RoomComfort.ino` and `RoomComfort/FreezeDiagnostics.h`. The board page and `/diagnostics` expose boot and sensor information. The existing `/readings` format stays intact. Waiting for the outdoor ESP32 to be available indoors for USB upload. Compile and upload the outdoor sketch, then check the OLED, normal readings, uptime, boot reason, BME280 failure count and last freeze reset in Mountain Time.
 - [ ] **Touchscreen enclosure** — Prepared the frame layout, vent cover, test ear, original pivot clips and recessed V2 clips. The local `Enclosure/Print-order-V2.txt` describes the six parts for one station. Only digital checks are documented. Confirm permission before sharing the original housing for outsourced printing. Trial fit one V2 clip with the actual screw, washer and cover ear before printing the full set. Dry-fit the rails, screen, Pi, cooler and cables, then check wall clearance, mounting and operating temperatures.
 
 ## Pending verification
 
-- [ ] **Shared photo gallery** — December 24, 2026. Backed up and updated the remote proxy, verified its loaded file and dashboard access. All 17 tests passed. Isolated Edge confirmed proxy upload, private photo isolation, sharing, cross-device selection, reload, removal and decoding. After owner installation from the phone verify both paths, shared photos and history continuity.
-
 - [ ] **December 20–21 overnight forecast** — No final comparison is recorded. Check archive coverage for that specific night. Compare the NWS low captured before the period with the measured minimum and its time. Separately report complete nighttime hours, mean absolute error, forecast minus measured bias and percentage within ±2°F. Use the [overnight comparison instructions](PROJECT_CONTEXT.md#next-session-on-december-21-2026).
 - [ ] **Forecast lead times** — Check completed daytime highs and overnight lows and the 1-, 3- and 5-day forecasts against stored observations as eligible pairs become available. Verify capture cutoffs, location, period boundaries and sample coverage. Record any gaps. See [comparison rules](PROJECT_CONTEXT.md#december-20-2026-forecast-accuracy-verification).
 
 ## Known issues and limitations
+
+- December 24, 2026 — Indoor missed 23 of 90 pings, outdoor 5 of 90. Indoor returned a valid sample in 7.4 seconds, beyond the four-second hub timeout. In a separate six-poll timing trial two stalls outlasted both attempts. No indoor log gap exceeded 104 seconds over the preceding day. Physical cause unresolved.
 
 - Direct sun can warm the exposed outdoor sensor. Compare multiple nights before drawing conclusions about forecast bias.
 - Earlier firmware cannot identify the cause of a past freeze reset. New diagnostics retain only the latest event. A reboot time cannot establish when power was lost.
@@ -53,6 +55,7 @@ The [dashboard changelog](MountainLodge/public/index.html) records each release.
 
 | Version | Work completed |
 | --- | --- |
+| v1.0.36 | [Phone installation and shared gallery verified December 24](PROJECT_CONTEXT.md#december-24-2026-shared-photo-gallery) at `53d8f93`. All 17 tests passed. Tailscale upload, LAN selection, reload, remote removal and fallback passed. Both databases and log prefixes checked. |
 | v1.0.35 | Digital and Analog menu names, three scenes and browser-local photos. [Phone installation verified December 24](PROJECT_CONTEXT.md#december-24-2026-digital-backgrounds) at `375a194` with 16 passing tests, both access paths and continuous history. |
 | v1.0.34 verification | December 24 on v1.0.35, live dew points and 17,223 historical values matched paired temperature and humidity readings on both access paths. |
 | v1.0.34 | Added dew point to all three themes, including 30-day history, daily extremes, trends, comparisons and extra sensors. All 16 tests passed. Checked phone and touchscreen layouts with simulated data. |

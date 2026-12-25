@@ -27,6 +27,55 @@ test('dew point uses paired samples, including below freezing, without changing 
  assert.equal(readFileSync(file,'utf8'),log);
 });
 
+test('indoor retry recovers a fresh sample and never records cached values',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'weather-poll-'));
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const file=join(dir,'indoor.jsonl');
+ let now=Date.now();
+ t.mock.method(Date,'now',()=>now);
+ const waits=[];
+ t.mock.method(AbortSignal,'timeout',ms=>{waits.push(ms);return new AbortController().signal});
+ const timeout=()=>{throw new DOMException('Timed out','TimeoutError')};
+ const drop=()=>{throw new TypeError('Connection reset')};
+ const good=()=>Response.json({f:67,rh:52,hpa:810});
+ const replies=[timeout,good,drop,timeout,drop,drop,good,()=>new Response('',{status:503}),
+  good,()=>Response.json({f:null,rh:50,hpa:800}),good,()=>Response.json(null)];
+ t.mock.method(globalThis,'fetch',async()=>replies.shift()());
+ const sensor=station('unused',file);
+ await sensor.poll();
+ assert.deepEqual(waits,[4000,8000]);
+ assert.equal(sensor.link.recovered,1);
+ const first=sensor.live.time;
+ const original=readFileSync(file,'utf8');
+ now+=15000;
+ await sensor.poll();
+ assert.equal(sensor.live.time,first);
+ assert.equal(sensor.link.lastError,'timeout');
+ now+=15000;
+ await sensor.poll();
+ assert.equal(sensor.link.lastError,'network');
+ assert.equal(sensor.link.failedPolls,2);
+ now=first+44999;
+ assert.equal(sensor.live.time,first);
+ now++;
+ assert.equal(sensor.live,null);
+ assert.equal(readFileSync(file,'utf8'),original);
+ now=first+60000;
+ await sensor.poll();
+ assert.equal(sensor.rows.length,2);
+ assert.equal(sensor.live.time,now);
+ for(const reason of ['HTTP 503','invalid reading','invalid reading']){
+  if(!sensor.live)await sensor.poll();
+  assert.ok(sensor.live);
+  await sensor.poll();
+  assert.equal(sensor.live,null);
+  assert.equal(sensor.link.lastError,reason);
+ }
+ assert.equal(sensor.link.retries,3);
+ assert.equal(sensor.rows.length,2);
+ assert.equal(replies.length,0);
+});
+
 function freezes(rows,connected=true){
  return freezeEvents(rows.map(([m,f])=>[m*60000,f]),rows.map(([m,,n])=>[m*60000,n]),
    rows.at(-1)[0]*60000,connected);

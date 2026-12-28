@@ -453,9 +453,9 @@ body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-ind
 #simpleHistory .tools{height:auto;min-height:0;flex-wrap:wrap;padding:.8em 0;gap:.65em}
 #simpleHistory nav button{min-height:42px}
 #simpleHistory #plot{min-height:145px}
-#dewGuide{margin:0 0 .85em;font:max(14px,.85em)/1.4 'Segoe UI',sans-serif;color:#c4d5ca}
-#dewGuide strong{color:var(--ivory)}
-#dewGuide b{color:var(--gold)}
+.historyGuide{margin:0 0 .85em;font:max(14px,.85em)/1.4 'Segoe UI',sans-serif;color:#c4d5ca}
+.historyGuide strong{color:var(--ivory)}
+.historyGuide b{color:var(--gold)}
 #simpleHistory #dailyTools{flex-wrap:wrap}
 #simpleHistory #daily:not([hidden]){min-height:128px}
 @media(max-width:980px){

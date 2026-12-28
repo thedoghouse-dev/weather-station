@@ -72,7 +72,8 @@
 <section class="history">
 <div id="seriesName"></div>
 <div class="tools"><h2>Temperature history</h2><button id="compare" aria-pressed="false" aria-controls="plot" aria-label="Compare indoor and outdoor temperatures">Compare</button><span id="extremes"></span><nav aria-label="History range"><button data-hours="3">3h</button><button data-hours="6">6h</button><button data-hours="12">12h</button><button data-hours="24">24h</button><button data-hours="168" aria-label="7 days">7d</button><button data-hours="720" aria-label="30 days">30d</button></nav></div>
-<p id="dewGuide" hidden><strong>Dew point</strong> is the temperature at which moisture starts to condense as air cools. A dew point near <b id="dryExample">10°F</b> means very dry air. Near <b id="muggyExample">65°F</b>, warm days can feel sticky because sweat evaporates more slowly.</p>
+<p id="dewGuide" class="historyGuide" hidden><strong>Dew point</strong> is the temperature at which moisture starts to condense as air cools. A dew point near <b id="dryExample">10°F</b> means very dry air. Near <b id="muggyExample">65°F</b>, warm days can feel sticky because sweat evaporates more slowly.</p>
+<p id="pressureGuide" class="historyGuide" hidden><strong>Barometric pressure</strong> measures how hard the air above you presses down. It varies with elevation, so look at the trend over several hours. <b>Rising pressure</b> often means clearer skies ahead. <b>Falling pressure</b>, especially a sharp drop, can signal approaching wind, rain or snow.</p>
 <div id="dailyTools" hidden>
  <div role="group" aria-label="History view"><button id="perDay">Daily highs &amp; lows</button><button id="trend">Trend</button></div>
  <span id="dayDetail" role="status"></span>
@@ -269,6 +270,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.40</b> Pressure history now explains barometric pressure and what rising or falling pressure can tell you about the weather.</li>
     <li><b>1.0.39</b> Dew point history now explains what the reading means and how dry or muggy the air can feel.</li>
     <li><b>1.0.38</b> Create a slideshow in Digital background. Select photos and scenes in order and choose how many minutes each stays on screen.</li>
     <li><b>1.0.37</b> Retry interrupted indoor connections and keep the last valid reading visible for up to 45 seconds without duplicating history.</li>

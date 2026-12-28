@@ -1258,7 +1258,9 @@ function openSimpleHistory(name,device=null,compareDay=false){
  if(savedGraph)return;
  savedGraph={extraChart,selected,comparing,differenceMode,hours,dailyMode,chosenDay,shownRange};
  extraChart=device;
- $('#dewGuide').hidden=(graphTypes[name].metric??name)!=='dewpoint';
+ const metric=graphTypes[name].metric??name;
+ $('#dewGuide').hidden=metric!=='dewpoint';
+ $('#pressureGuide').hidden=metric!=='pressure';
  historyDialog.append(historyPanel);
  shownRange=null;
  dailyMode=false;
@@ -1269,6 +1271,7 @@ function openSimpleHistory(name,device=null,compareDay=false){
 }
 historyDialog.onclose=()=>{
  $('#dewGuide').hidden=true;
+ $('#pressureGuide').hidden=true;
  const previous=savedGraph;
  extraChart=settings?.devices.find(d=>d.id===previous.extraChart?.id)??null;
  $('main').append(historyPanel);

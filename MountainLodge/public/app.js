@@ -1258,6 +1258,7 @@ function openSimpleHistory(name,device=null,compareDay=false){
  if(savedGraph)return;
  savedGraph={extraChart,selected,comparing,differenceMode,hours,dailyMode,chosenDay,shownRange};
  extraChart=device;
+ $('#dewGuide').hidden=(graphTypes[name].metric??name)!=='dewpoint';
  historyDialog.append(historyPanel);
  shownRange=null;
  dailyMode=false;
@@ -1267,6 +1268,7 @@ function openSimpleHistory(name,device=null,compareDay=false){
  if(compareDay)selectRange(24);
 }
 historyDialog.onclose=()=>{
+ $('#dewGuide').hidden=true;
  const previous=savedGraph;
  extraChart=settings?.devices.find(d=>d.id===previous.extraChart?.id)??null;
  $('main').append(historyPanel);
@@ -1337,6 +1339,8 @@ function applyTemperatureUnit(unit){
  if(next===tempUnit)return;
  tempUnit=next;
  freezing=unit==='C'?0:32;
+ $('#dryExample').textContent=Math.round(temperature(10))+tempUnit;
+ $('#muggyExample').textContent=Math.round(temperature(65))+tempUnit;
  for(const key of ['temperature','dewpoint']){
   charts[key].unit=graphTypes[key].unit=graphTypes['indoor-'+key].unit=tempUnit;
  }

@@ -72,6 +72,7 @@
 <section class="history">
 <div id="seriesName"></div>
 <div class="tools"><h2>Temperature history</h2><button id="compare" aria-pressed="false" aria-controls="plot" aria-label="Compare indoor and outdoor temperatures">Compare</button><span id="extremes"></span><nav aria-label="History range"><button data-hours="3">3h</button><button data-hours="6">6h</button><button data-hours="12">12h</button><button data-hours="24">24h</button><button data-hours="168" aria-label="7 days">7d</button><button data-hours="720" aria-label="30 days">30d</button></nav></div>
+<p id="dewGuide" hidden><strong>Dew point</strong> is the temperature at which moisture starts to condense as air cools. A dew point near <b id="dryExample">10°F</b> means very dry air. Near <b id="muggyExample">65°F</b>, warm days can feel sticky because sweat evaporates more slowly.</p>
 <div id="dailyTools" hidden>
  <div role="group" aria-label="History view"><button id="perDay">Daily highs &amp; lows</button><button id="trend">Trend</button></div>
  <span id="dayDetail" role="status"></span>
@@ -268,6 +269,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.39</b> Dew point history now explains what the reading means and how dry or muggy the air can feel.</li>
     <li><b>1.0.38</b> Create a slideshow in Digital background. Select photos and scenes in order and choose how many minutes each stays on screen.</li>
     <li><b>1.0.37</b> Retry interrupted indoor connections and keep the last valid reading visible for up to 45 seconds without duplicating history.</li>
     <li><b>1.0.36</b> Upload photos to the hub and choose them on any display. Existing browser photos stay private unless you share them.</li>

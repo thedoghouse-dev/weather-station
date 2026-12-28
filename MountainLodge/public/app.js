@@ -1262,6 +1262,7 @@ function openSimpleHistory(name,device=null,compareDay=false){
  $('#dewGuide').hidden=metric!=='dewpoint';
  $('#pressureGuide').hidden=metric!=='pressure';
  $('#humidityGuide').hidden=metric!=='humidity';
+ $('#temperatureGuide').hidden=metric!=='temperature';
  historyDialog.append(historyPanel);
  shownRange=null;
  dailyMode=false;
@@ -1274,6 +1275,7 @@ historyDialog.onclose=()=>{
  $('#dewGuide').hidden=true;
  $('#pressureGuide').hidden=true;
  $('#humidityGuide').hidden=true;
+ $('#temperatureGuide').hidden=true;
  const previous=savedGraph;
  extraChart=settings?.devices.find(d=>d.id===previous.extraChart?.id)??null;
  $('main').append(historyPanel);
@@ -1345,6 +1347,7 @@ function applyTemperatureUnit(unit){
  tempUnit=next;
  freezing=unit==='C'?0:32;
  $('#dryExample').textContent=Math.round(temperature(10))+tempUnit;
+ $('#warmExample').textContent=Math.round(temperature(86))+tempUnit;
  $('#muggyExample').textContent=Math.round(temperature(65))+tempUnit;
  for(const key of ['temperature','dewpoint']){
   charts[key].unit=graphTypes[key].unit=graphTypes['indoor-'+key].unit=tempUnit;

@@ -454,7 +454,7 @@ body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-ind
 #simpleHistory nav button{min-height:42px}
 #simpleHistory #plot{min-height:145px}
 .historyGuide{margin:0 0 .85em;font:max(14px,.85em)/1.4 'Segoe UI',sans-serif;color:#c4d5ca}
-.historyGuide strong{color:var(--ivory)}
+#simpleHistory .historyGuide strong{color:var(--ivory);font:inherit;font-weight:700;white-space:normal}
 .historyGuide b{color:var(--gold)}
 #simpleHistory #dailyTools{flex-wrap:wrap}
 #simpleHistory #daily:not([hidden]){min-height:128px}

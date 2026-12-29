@@ -675,3 +675,50 @@ body:has(#alertBanner:not([hidden])){--banner:clamp(44px,6svh,76px)}
 
 #accGraph svg{stroke:none}
 #accGraph text{stroke:none;fill:var(--ivory);font:12px 'Segoe UI',sans-serif}
+
+#saver{
+ width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;
+ overflow:hidden;border:0;background:#030d16;color:#fff8e8;touch-action:none;
+ font:400 min(2.25vw,3.6dvh)/1.2 'Segoe UI',sans-serif;text-align:center;
+ font-variant-numeric:tabular-nums;cursor:pointer;outline:none
+}
+#saver[open]{display:grid;place-items:center}
+#saver::backdrop{background:#030d16}
+#saver::before{
+ content:"";position:absolute;inset:-20%;
+ background:radial-gradient(ellipse at 22% 76%,#97531b47,transparent 34%),
+ radial-gradient(ellipse at 81% 65%,#1364a65c,transparent 39%),
+ radial-gradient(ellipse at 49% 10%,#116d675c,transparent 38%)
+}
+.saverFace{position:relative;width:min(88vw,160dvh)}
+#saverDate{letter-spacing:.055em;color:#c5dedb}
+#saverTime{font-size:5.4em;font-weight:300;line-height:1.18;letter-spacing:-.045em}
+.saverPair{display:grid;grid-template-columns:1fr 1fr;margin:1.1em 0 1.45em}
+.saverPair>div{min-width:0;padding:0 8%;color:#ffc579}
+#saverInside{color:#80d9ff;border-left:1px solid #a9dcff38}
+.saverPair strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:inherit;font-size:1.25em;font-weight:600;letter-spacing:.05em}
+.saverPair span{font-size:3.3em;line-height:1.25;font-weight:500}
+.saverPair small{position:static;color:inherit;font-size:1.55em;vertical-align:.85em;margin-left:.1em}
+.saverPair svg{display:block;width:100%;height:4.6em;margin:.2em 0 .65em;background:linear-gradient(#ffffff18,#ffffff18) center/100% 1px no-repeat}
+.saverPair path{stroke-width:.13em}
+.saverChange{font-size:.9em}
+.saverHint{font-size:.74em;color:#adc3cd}
+@media(max-aspect-ratio:1/1){
+ #saver{font-size:min(4.6vw,2.55dvh)}
+ .saverPair{grid-template-columns:1fr;margin:1em 0}
+ #saverInside{border:0;border-top:1px solid #a9dcff38;padding-top:1em;margin-top:1em}
+ #saverTime{font-size:4.2em}
+ .saverPair svg{height:4em}
+}
+@media(prefers-reduced-motion:no-preference){
+ #saver[open]::before{animation:saverLight 22s ease-in-out infinite alternate}
+ #saver[open] .saverFace{animation:saverFloat 53s ease-in-out infinite}
+ .saverPair circle:last-child{animation:saverPulse 2.8s ease-in-out infinite}
+}
+@keyframes saverLight{from{transform:translate(-9%,-6%)}to{transform:translate(9%,7%)}}
+@keyframes saverFloat{
+ 0%,100%{transform:translate(-2vw,-1dvh)}
+ 33%{transform:translate(2vw,-2dvh)}
+ 66%{transform:translate(0,2dvh)}
+}
+@keyframes saverPulse{50%{r:7px;opacity:.65}}

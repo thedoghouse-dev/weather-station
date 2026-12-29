@@ -218,9 +218,33 @@
  <p id="phaseDetails"></p>
  <button id="editLocation">Station location</button>
 </dialog>
+<dialog id="saver" aria-label="Weather screensaver">
+ <div class="saverFace">
+  <div id="saverDate"></div>
+  <div id="saverTime"></div>
+  <div class="saverPair">
+   <div id="saverOutside"><strong></strong><div><span></span><small></small></div><svg aria-hidden="true"></svg><div class="saverChange"></div></div>
+   <div id="saverInside"><strong></strong><div><span></span><small></small></div><svg aria-hidden="true"></svg><div class="saverChange"></div></div>
+  </div>
+  <div class="saverHint">Tap anywhere to return</div>
+ </div>
+</dialog>
 <dialog class="devicePanel" id="deviceSettings" aria-labelledby="settingsHeading">
  <form id="deviceForm">
   <h2 id="settingsHeading">Settings</h2>
+  <div class="unitChoice">
+   <label for="saverDelay">Screensaver on this browser</label>
+   <select id="saverDelay">
+    <option value="0">Off</option>
+    <option value="1">After 1 minute</option>
+    <option value="5">After 5 minutes</option>
+    <option value="10">After 10 minutes</option>
+    <option value="15">After 15 minutes</option>
+    <option value="30">After 30 minutes</option>
+    <option value="60">After 1 hour</option>
+   </select>
+   <button type="button" id="previewSaver">Preview</button>
+  </div>
   <label class="unitChoice">Temperature on all screens
    <select id="temperatureUnit">
     <option value="F">Fahrenheit (°F)</option>
@@ -272,6 +296,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.43</b> Settings adds an optional animated screensaver with a clock, date, live temperatures and one-hour trend graphs.</li>
     <li><b>1.0.42</b> Temperature history now explains why the same temperature can feel hotter at 70% humidity than at 30%.</li>
     <li><b>1.0.41</b> Humidity history now explains what 50% relative humidity means and how dry or humid air feels. All three history guides fit better on small screens.</li>
     <li><b>1.0.40</b> Pressure history now explains barometric pressure and what rising or falling pressure can tell you about the weather.</li>

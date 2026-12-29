@@ -693,27 +693,39 @@ body:has(#alertBanner:not([hidden])){--banner:clamp(44px,6svh,76px)}
 .saverFace{position:relative;width:min(88vw,160dvh)}
 #saverDate{letter-spacing:.055em;color:#c5dedb}
 #saverTime{font-size:5.4em;font-weight:300;line-height:1.18;letter-spacing:-.045em}
-.saverPair{display:grid;grid-template-columns:1fr 1fr;margin:1.1em 0 1.45em}
+.saverPair{display:grid;grid-template-columns:1fr 1fr;margin:.8em 0 1em}
 .saverPair>div{min-width:0;padding:0 8%;color:#ffc579}
 #saverInside{color:#80d9ff;border-left:1px solid #a9dcff38}
 .saverPair strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:inherit;font-size:1.25em;font-weight:600;letter-spacing:.05em}
 .saverPair span{font-size:3.3em;line-height:1.25;font-weight:500}
 .saverPair small{position:static;color:inherit;font-size:1.55em;vertical-align:.85em;margin-left:.1em}
-.saverPair svg{display:block;width:100%;height:4.6em;margin:.2em 0 .65em;background:linear-gradient(#ffffff18,#ffffff18) center/100% 1px no-repeat}
+.saverPair svg{display:block;width:100%;height:4em;margin:.15em 0 .4em;background:linear-gradient(#ffffff18,#ffffff18) center/100% 1px no-repeat}
 .saverPair path{stroke-width:.13em}
 .saverChange{font-size:.9em}
+.saverRange{margin:1.15em .35em 0}
+.rangeTrack{position:relative;height:.22em;border-radius:1em;background:color-mix(in srgb,currentColor 32%,transparent)}
+.hasCurrent .rangeTrack::before,.hasCurrent .rangeTrack::after{content:"";position:absolute;border-radius:1em}
+.hasCurrent .rangeTrack::before{inset:0 auto 0 0;width:var(--position);background:currentColor}
+.hasCurrent .rangeTrack::after{
+ left:var(--position);top:50%;transform:translate(-50%,-50%);width:.53em;height:.53em;
+ background:#fff;border:.13em solid currentColor;box-shadow:0 0 0 .1em #07131e,0 0 .6em currentColor
+}
+.rangeLabels{display:flex;justify-content:space-between;align-items:baseline;margin-top:.65em;font-size:.78em;color:#b5cbd3}
+.rangeLabels b{font-weight:600;color:#eef6f8;font-size:1.07em}
 .saverHint{font-size:.74em;color:#adc3cd}
 @media(max-aspect-ratio:1/1){
- #saver{font-size:min(4.6vw,2.55dvh)}
- .saverPair{grid-template-columns:1fr;margin:1em 0}
+ #saver{font-size:min(4.6vw,2.22dvh)}
+ .saverPair{grid-template-columns:1fr;margin:.8em 0}
  #saverInside{border:0;border-top:1px solid #a9dcff38;padding-top:1em;margin-top:1em}
  #saverTime{font-size:4.2em}
- .saverPair svg{height:4em}
+ .saverPair svg{height:3.35em}
 }
 @media(prefers-reduced-motion:no-preference){
  #saver[open]::before{animation:saverLight 22s ease-in-out infinite alternate}
  #saver[open] .saverFace{animation:saverFloat 53s ease-in-out infinite}
  .saverPair circle:last-child{animation:saverPulse 2.8s ease-in-out infinite}
+ .hasCurrent .rangeTrack::before{transition:width .8s ease}
+ .hasCurrent .rangeTrack::after{transition:left .8s ease}
 }
 @keyframes saverLight{from{transform:translate(-9%,-6%)}to{transform:translate(9%,7%)}}
 @keyframes saverFloat{

@@ -223,8 +223,16 @@
   <div id="saverDate"></div>
   <div id="saverTime"></div>
   <div class="saverPair">
-   <div id="saverOutside"><strong></strong><div><span></span><small></small></div><svg aria-hidden="true"></svg><div class="saverChange"></div></div>
-   <div id="saverInside"><strong></strong><div><span></span><small></small></div><svg aria-hidden="true"></svg><div class="saverChange"></div></div>
+   <div id="saverOutside">
+    <strong></strong><div><span></span><small></small></div>
+    <svg aria-hidden="true"></svg><div class="saverChange"></div>
+    <div class="saverRange"><div class="rangeTrack" aria-hidden="true"></div><div class="rangeLabels"><b></b>24h range<b></b></div></div>
+   </div>
+   <div id="saverInside">
+    <strong></strong><div><span></span><small></small></div>
+    <svg aria-hidden="true"></svg><div class="saverChange"></div>
+    <div class="saverRange"><div class="rangeTrack" aria-hidden="true"></div><div class="rangeLabels"><b></b>24h range<b></b></div></div>
+   </div>
   </div>
   <div class="saverHint">Tap anywhere to return</div>
  </div>
@@ -296,6 +304,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.44</b> The screensaver shows where each current temperature falls between its low and high over the last 24 hours.</li>
     <li><b>1.0.43</b> Settings adds an optional animated screensaver with a clock, date, live temperatures and one-hour trend graphs.</li>
     <li><b>1.0.42</b> Temperature history now explains why the same temperature can feel hotter at 70% humidity than at 30%.</li>
     <li><b>1.0.41</b> Humidity history now explains what 50% relative humidity means and how dry or humid air feels. All three history guides fit better on small screens.</li>

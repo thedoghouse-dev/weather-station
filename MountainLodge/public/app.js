@@ -2159,7 +2159,9 @@ function renderSaver(now){
   el.querySelector('strong').textContent=name;
   el.querySelector('span').textContent=valid?temperature(live.value).toFixed(1):'—';
   el.querySelector('small').textContent=valid?tempUnit:'';
-  const rows=(history||[]).filter(([t,v])=>t>=start&&t<=now&&Number.isFinite(v));
+  const dayRows=(history||[]).filter(([t,v])=>t>=now-dayMs&&t<=now&&Number.isFinite(v));
+  renderSaverRange(el.querySelector('.saverRange'),dayRows,live?.value);
+  const rows=dayRows.filter(([t])=>t>=start);
   if(valid&&live.time>(rows.at(-1)?.[0]??start))rows.push([Math.min(now,live.time),live.value]);
   const series=displaySeries(rows),graph=el.querySelector('svg'),parts=[];
   let change=valid?'Gathering history':'Offline';
@@ -2179,6 +2181,20 @@ function renderSaver(now){
  reading($('#saverOutside'),outsideName,weather?.history,outdoorOnline(now)?weather.values.temperature:null);
  const room=now-indoorLiveTime<45000&&now-indoorLiveTime>=-60000;
  reading($('#saverInside'),insideName,indoorRecent.temperature,room?{time:indoorLiveTime,value:indoorLive?.f}:null);
+}
+function renderSaverRange(range,rows,current){
+ // Include a new extreme immediately, before the next minute is logged.
+ const values=rows.map(([,f])=>f),online=Number.isFinite(current);
+ if(online)values.push(current);
+ const low=Math.min(...values),high=Math.max(...values);
+ const label=f=>values.length?temperature(f).toFixed(1)+'°':'—';
+ range.querySelector('b:first-child').textContent='Low '+label(low);
+ range.querySelector('b:last-child').textContent='High '+label(high);
+ range.classList.toggle('hasCurrent',online);
+ if(online){
+  const fraction=high===low ? 0.5 : (current-low)/(high-low);
+  range.style.setProperty('--position',fraction*100+'%');
+ }
 }
 new ResizeObserver(()=>{if(saver.open)renderSaver(Date.now())}).observe(saver);
 

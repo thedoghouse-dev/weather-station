@@ -165,6 +165,27 @@ test('hub photos persist independently, reject invalid writes and support remova
  assert.deepEqual(await get(path),[]);
 });
 
+test('indoor warning defaults off, validates, survives older clients and restarts, and disables',async t=>{
+ const {get,url,restart}=await testHub(t);
+ const current=async()=>(await get('/api/weather')).settings;
+ const {devices,indoorLowF}=await current();
+ assert.equal(indoorLowF,null);
+ const save=(version,threshold)=>fetch(url()+'/api/devices',{
+  method:'POST',headers:{'X-Station-Settings':'1','Content-Type':'application/json'},
+  body:JSON.stringify({version,devices,indoorLowF:threshold})
+ });
+ for(const value of ['45',false,-41,123])assert.equal((await save(0,value)).status,400);
+ assert.equal((await save(0,45.5)).status,200);
+ assert.equal((await save(1)).status,200);
+ await restart();
+ assert.equal((await current()).indoorLowF,45.5);
+ assert.equal((await save(2,0)).status,200);
+ assert.equal((await current()).indoorLowF,0);
+ assert.equal((await save(3,null)).status,200);
+ await restart();
+ assert.equal((await current()).indoorLowF,null);
+});
+
 test('shared device settings and independent history survive a restart',async t=>{
  const {file,get,url,restart}=await testHub(t);
  const save=(version,devices,headers={'X-Station-Settings':'1'},location,temperatureUnit)=>fetch(url()+'/api/devices',{

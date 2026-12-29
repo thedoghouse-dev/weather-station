@@ -27,6 +27,7 @@ function clock(){
  if(summaryDay!==ordinal(now))updateToday(now);
  $('#clock').textContent=time.format(now);
  $('#date').textContent=date.format(now);
+ updateRoomWarning(now);
  if($('#saver').open)renderSaver(now);
  updateSky(now);
  const live=outdoorOnline(now);
@@ -198,6 +199,25 @@ const graphTypes={...charts};
 const indoorRecent={};
 let indoorLoaded=false,indoorSaved=true,indoorLiveTime=0;
 let indoorLive;
+function currentRoom(now){
+ const age=now-indoorLiveTime;
+ return age>=-60000&&age<45000?indoorLive:null;
+}
+function updateRoomWarning(now){
+ const limit=settings?.indoorLowF,f=currentRoom(now)?.f;
+ const missing=!Number.isFinite(f);
+ let message='';
+ if(Number.isFinite(limit)&&(missing||f<=limit)){
+  const degrees=value=>temperature(value).toFixed(1)+tempUnit;
+  message=missing?'Indoor temperature unavailable · Low warning paused':
+   'Low indoor temperature · '+degrees(f)+' · Limit '+degrees(limit);
+ }
+ for(const el of [$('#roomWarning'),$('#saverWarning')]){
+  if(el.textContent!==message)el.textContent=message;
+  el.hidden=!message;
+  el.classList.toggle('unavailable',missing);
+ }
+}
 const differences=[
  ['temperature','f','#diffTemp',null,'warmer','cooler'],
  ['humidity','rh','#diffHumidity',' pts','higher','lower'],
@@ -1230,7 +1250,7 @@ function updateSimple(now,live){
   if(document.body.classList.contains('vintage'))simpleDials[id].update(f);
  }
  station('#simpleOutside',outside('temperature'),outside('humidity'),outside('pressure'),outside('dewpoint'));
- const room=now-indoorLiveTime<45000?indoorLive:null;
+ const room=currentRoom(now);
  station('#simpleInside',room?.f,room?.rh,room?.hpa,room?.dewpoint);
  drawTemperatureTrend(now);
  $('#simpleCurrent').textContent=outside('freeze-time')??'—';
@@ -1677,7 +1697,23 @@ $('#clearPlace').onclick=()=>selectPlace(null);
 for(const input of [$('#latitude'),$('#longitude')])input.oninput=()=>{
  placeName='';$('#locationName').textContent='Custom coordinates';$('#clearPlace').hidden=false;
 };
-let originalDevices;
+const lowMode=$('#lowMode'),lowLimit=$('#lowLimit');
+let originalDevices,editingLowF;
+function showLowEditor(){
+ const celsius=$('#temperatureUnit').value==='C';
+ $('#lowUnit').textContent=celsius?'(°C)':'(°F)';
+ lowLimit.min=-40;
+ lowLimit.max=celsius?50:122;
+ lowLimit.value=editingLowF===null?'':(celsius?(editingLowF-32)*5/9:editingLowF).toFixed(1);
+ $('#lowField').hidden=lowLimit.disabled=lowMode.value==='off';
+}
+// Preserve the exact saved threshold across unit toggles and unrelated edits.
+lowLimit.oninput=()=>{
+ const n=lowLimit.valueAsNumber;
+ editingLowF=Number.isFinite(n)?($('#temperatureUnit').value==='C'?Number((n*1.8+32).toFixed(2)):n):null;
+};
+lowMode.onchange=showLowEditor;
+$('#temperatureUnit').onchange=showLowEditor;
 function devicePayload(){
  const lat=$('#latitude').value,lon=$('#longitude').value;
  const location=lat?{latitude:Number(lat),longitude:Number(lon),name:placeName}:null;
@@ -1685,7 +1721,8 @@ function devicePayload(){
   id:row.dataset.id,name:row.querySelector('[name=name]').value.trim(),
   address:row.querySelector('[name=address]')?.value.trim()
  }));
- return JSON.stringify({version:editingVersion,devices,location,temperatureUnit:$('#temperatureUnit').value});
+ const indoorLowF=lowMode.value==='on'?editingLowF:null;
+ return JSON.stringify({version:editingVersion,devices,location,temperatureUnit:$('#temperatureUnit').value,indoorLowF});
 }
 $('#settings').onclick=()=>{
  dismissMenu();
@@ -1693,6 +1730,9 @@ $('#settings').onclick=()=>{
  $('#manualPlace').open=false;
  editingVersion=settings.version;
  $('#temperatureUnit').value=settings.temperatureUnit??'F';
+ editingLowF=settings.indoorLowF??null;
+ lowMode.value=editingLowF===null?'off':'on';
+ showLowEditor();
  deviceFields.replaceChildren();
  settings.devices.forEach(deviceRow);
  originalDevices=devicePayload();
@@ -1720,7 +1760,7 @@ $('#deviceForm').onsubmit=async event=>{
   const response=await fetch('/api/devices',{method:'POST',headers:{'Content-Type':'application/json','X-Station-Settings':'1'},
    body,signal:AbortSignal.timeout(8000)});
   if(!response.ok){
-   $('#deviceError').textContent=await response.text();
+   $('#deviceError').textContent=(await response.text())||'Could not save settings. Check your dashboard connection.';
    if(response.status===409)applyDevices((await (await fetch('/api/weather')).json()).settings);
    return;
   }
@@ -2132,6 +2172,7 @@ function resetIdle(){
 function openSaver(){
  clearTimeout(idleTimer);
  saver.showModal();
+ updateRoomWarning(Date.now());
  renderSaver(Date.now());
 }
 $('#previewSaver').onclick=openSaver;
@@ -2179,8 +2220,8 @@ function renderSaver(now){
   el.querySelector('.saverChange').textContent=change+' · 1 hour';
  }
  reading($('#saverOutside'),outsideName,weather?.history,outdoorOnline(now)?weather.values.temperature:null);
- const room=now-indoorLiveTime<45000&&now-indoorLiveTime>=-60000;
- reading($('#saverInside'),insideName,indoorRecent.temperature,room?{time:indoorLiveTime,value:indoorLive?.f}:null);
+ const room=currentRoom(now);
+ reading($('#saverInside'),insideName,indoorRecent.temperature,room?{time:indoorLiveTime,value:room.f}:null);
 }
 function renderSaverRange(range,rows,current){
  // Include a new extreme immediately, before the next minute is logged.

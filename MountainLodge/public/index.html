@@ -9,6 +9,7 @@
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
  </button>
 </div>
+<div class="roomWarning" id="roomWarning" role="status" hidden></div>
 <dialog class="devicePanel" id="alertInfo" aria-labelledby="alertHeading">
  <form method="dialog"><button autofocus>Close ×</button></form>
  <h2 id="alertHeading">Weather alerts</h2>
@@ -234,6 +235,7 @@
     <div class="saverRange"><div class="rangeTrack" aria-hidden="true"></div><div class="rangeLabels"><b></b>24h range<b></b></div></div>
    </div>
   </div>
+  <div class="roomWarning" id="saverWarning" role="status" hidden></div>
   <div class="saverHint">Tap anywhere to return</div>
  </div>
 </dialog>
@@ -259,6 +261,15 @@
     <option value="C">Celsius (°C)</option>
    </select>
   </label>
+  <section id="lowSettings">
+   <label class="unitChoice">Indoor low warning
+    <select id="lowMode"><option value="off">Off</option><option value="on">On</option></select>
+   </label>
+   <label id="lowField" hidden>Warn at or below <span id="lowUnit"></span>
+    <input id="lowLimit" type="number" step="0.1" required disabled>
+   </label>
+   <p>Shows a warning on every dashboard and screensaver. Clears when the indoor temperature rises above the limit.</p>
+  </section>
   <p>Device names appear on every screen connected to this hub. Renaming keeps each sensor’s history.</p>
   <div id="deviceFields"></div>
   <button type="button" id="addSensor">+ Add sensor</button>
@@ -304,6 +315,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.45</b> Set an optional indoor low temperature warning in Settings for all dashboards and screensavers.</li>
     <li><b>1.0.44</b> The screensaver shows where each current temperature falls between its low and high over the last 24 hours.</li>
     <li><b>1.0.43</b> Settings adds an optional animated screensaver with a clock, date, live temperatures and one-hour trend graphs.</li>
     <li><b>1.0.42</b> Temperature history now explains why the same temperature can feel hotter at 70% humidity than at 30%.</li>

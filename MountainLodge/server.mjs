@@ -24,7 +24,11 @@ const fields={temperature:1,humidity:2,dewpoint:'dewpoint',pressure:3};
 const dataDir=dirname(process.env.OUTDOOR_FILE||file('outdoor-history.jsonl'));
 const configPath=join(dataDir,'devices.json');
 let feeds=new Map();
-let config={version:0,temperatureUnit:'F',devices:[{id:'outdoor',name:'Outdoor'},{id:'indoor',name:'Indoor'}]};
+let config={version:0,temperatureUnit:'F',indoorLowF:null,devices:[{id:'outdoor',name:'Outdoor'},{id:'indoor',name:'Indoor'}]};
+function indoorThreshold(f=null){
+ if(f!==null&&(!Number.isFinite(f)||f< -40||f>122))throw Error('Choose an indoor warning between −40°F and 122°F.');
+ return f;
+}
 function temperatureUnit(unit='F'){
  if(unit!=='F'&&unit!=='C')throw Error('Choose Fahrenheit or Celsius.');
  return unit;
@@ -115,7 +119,7 @@ try{
  const saved=JSON.parse(readFileSync(configPath,'utf8'));
  if(!Number.isSafeInteger(saved.version)||saved.version<0)throw Error('Invalid settings version');
  const next={version:saved.version,devices:validate(saved.devices,true),location:stationLocation(saved.location),
-  temperatureUnit:temperatureUnit(saved.temperatureUnit)};
+  temperatureUnit:temperatureUnit(saved.temperatureUnit),indoorLowF:indoorThreshold(saved.indoorLowF)};
  activate(next,configure(next));
 }catch(e){
  if(e.code!=='ENOENT'){configError=true;console.warn('Check devices.json and sensor logs',e.message)}
@@ -141,6 +145,7 @@ async function saveDevices(req,send){
   if(input.version!==config.version)return send(409,'text/plain','Settings changed. Reopen Settings and try again.');
   next={version:config.version+1,devices:validate(input.devices),
    temperatureUnit:input.temperatureUnit===undefined?config.temperatureUnit:temperatureUnit(input.temperatureUnit),
+   indoorLowF:input.indoorLowF===undefined?config.indoorLowF:indoorThreshold(input.indoorLowF),
    location:input.location===undefined?config.location:stationLocation(input.location)};
  }catch(e){return send(400,'text/plain',e.message)}
  try{

@@ -23,6 +23,20 @@ const fields={temperature:1,humidity:2,dewpoint:'dewpoint',pressure:3};
 // Names are presentation only. Keep the original two feeds and logs intact.
 const dataDir=dirname(process.env.OUTDOOR_FILE||file('outdoor-history.jsonl'));
 const configPath=join(dataDir,'devices.json');
+// The optional backup job publishes a small receipt outside the backed-up data.
+const backupFile=process.env.BACKUP_STATUS_FILE||(process.send?'/releases/backup-status.json':null);
+function backupStatus(){
+ if(!backupFile)return;
+ try{
+  const {delivered,checked,queued,snapshotFailed}=JSON.parse(readFileSync(backupFile,'utf8'));
+  const valid=t=>Number.isSafeInteger(t)&&t>0&&t<=Date.now()+60000;
+  if(!valid(checked)||!(delivered===null||valid(delivered))||!Number.isSafeInteger(queued)||queued<0||
+     typeof snapshotFailed!=='boolean')return {unavailable:true};
+  return {delivered,checked,queued,snapshotFailed,stale:Date.now()-checked>45*60000};
+ }catch(error){
+  if(error.code!=='ENOENT')return {unavailable:true};
+ }
+}
 let feeds=new Map();
 let config={version:0,temperatureUnit:'F',indoorLowF:null,devices:[{id:'outdoor',name:'Outdoor'},{id:'indoor',name:'Indoor'}]};
 function indoorThreshold(f=null){
@@ -456,7 +470,7 @@ const server=createServer(async (req,res)=>{
   return json({...indoor.live,link:indoor.link,storageOK:indoor.storageOK,rows:indoor.rows.filter(r=>r[0]>=cutoff),
    dewpointHistory:indoor.points('dewpoint',cutoff)});
  }
- if(req.url==='/api/weather')return json({...weather,settings:deviceStatus(),revision,canInstall,failedUpdate:process.env.FAILED_UPDATE,update:updates.notice,updateInfo:updates.info});
+ if(req.url==='/api/weather')return json({...weather,backup:backupStatus(),settings:deviceStatus(),revision,canInstall,failedUpdate:process.env.FAILED_UPDATE,update:updates.notice,updateInfo:updates.info});
  const extra=req.url.match(/^\/api\/history\/([-a-f0-9]{36})\/(temperature|humidity|dewpoint|pressure)$/);
  if(extra&&feeds.has(extra[1]))return json({points:feeds.get(extra[1]).sensor.points(fields[extra[2]],Date.now()-30*day),backfill:'ready'});
  const chart=req.url.match(/^\/api\/history\/(indoor-)?(temperature|humidity|dewpoint|pressure)$/);

@@ -127,7 +127,8 @@ async function testHub(t){
    await import('./server.mjs');
   `],{cwd:new URL('.',import.meta.url),stdio:['ignore','pipe','inherit'],env:{
    ...process.env,STATION_HOST:'127.0.0.1',STATION_BIND:'127.0.0.1',STATION_PORT:'0',
-   INDOOR_HOST:'10.0.0.12',OUTDOOR_HOST:'10.0.0.7',INDOOR_FILE:file('in.jsonl'),OUTDOOR_FILE:file('out.jsonl')
+   INDOOR_HOST:'10.0.0.12',OUTDOOR_HOST:'10.0.0.7',INDOOR_FILE:file('in.jsonl'),OUTDOOR_FILE:file('out.jsonl'),
+   BACKUP_STATUS_FILE:file('backup.json')
   }});
   const [line]=await Promise.race([once(worker.stdout,'data'),once(worker,'exit')]);
   url=String(line).trim().split(' ').at(-1);
@@ -136,6 +137,23 @@ async function testHub(t){
  await start();
  return {get,url:()=>url,file,restart:async()=>{await stop();await start()}};
 }
+
+test('optional backup reports expose only verified fields and flag stale or invalid results',async t=>{
+ const {get,file}=await testHub(t);
+ const status=async()=>(await get('/api/weather')).backup;
+ assert.equal(await status(),undefined);
+ const report=(values)=>writeFileSync(file('backup.json'),JSON.stringify({...values,privateError:'hidden'}));
+ const fresh={checked:Date.now(),queued:2,delivered:null,snapshotFailed:false};
+ report(fresh);
+ assert.deepEqual(await status(),{...fresh,stale:false});
+ const old={...fresh,checked:Date.now()-3600000,delivered:Date.now()-7200000,queued:0,snapshotFailed:true};
+ report(old);
+ assert.deepEqual(await status(),{...old,stale:true});
+ report({...fresh,queued:-1});
+ assert.deepEqual(await status(),{unavailable:true});
+ writeFileSync(file('backup.json'),'{');
+ assert.deepEqual(await status(),{unavailable:true});
+});
 
 test('hub photos persist independently, reject invalid writes and support removal',async t=>{
  const {url,get,restart}=await testHub(t);

@@ -307,6 +307,15 @@
  <div class="versionRow">Installed version <code id="installedVersion"></code></div>
  <p id="versionInfo" role="status"></p>
  <p id="lastChecked"></p>
+ <section id="backupStatus" hidden aria-labelledby="backupTitle">
+  <h3 id="backupTitle">Backup status</h3>
+  <dl>
+   <dt>Last successful backup</dt><dd id="backupTime"></dd>
+   <dt>Backups queued</dt><dd id="backupCount"></dd>
+  </dl>
+  <p id="backupNote"></p>
+  <small id="backupCheck"></small>
+ </section>
  <section id="updatePreview" hidden aria-labelledby="previewTitle">
   <h3 id="previewTitle">What’s new</h3>
   <ol></ol>
@@ -315,6 +324,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.46</b> About shows the last successful backup and queued backups on stations with backup reporting enabled.</li>
     <li><b>1.0.45</b> Set an optional indoor low temperature warning in Settings for all dashboards and screensavers.</li>
     <li><b>1.0.44</b> The screensaver shows where each current temperature falls between its low and high over the last 24 hours.</li>
     <li><b>1.0.43</b> Settings adds an optional animated screensaver with a clock, date, live temperatures and one-hour trend graphs.</li>

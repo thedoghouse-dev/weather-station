@@ -108,6 +108,19 @@ function previewChanges(notice,version,availableVersion){
  panel.querySelector('p').textContent=!items.length?'Preview unavailable. View the changes on GitHub below.':
    !complete&&items.length<notice.ahead?'Showing the latest changes. See GitHub for the full list.':'';
 }
+const backupDate=fmt({month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+function showBackups(status){
+ $('#backupStatus').hidden=!status;
+ if(!status)return;
+ const {delivered,queued,checked,stale,snapshotFailed,unavailable}=status;
+ $('#backupTime').textContent=unavailable?'—':delivered?backupDate.format(delivered):'None yet';
+ $('#backupCount').textContent=unavailable?'—':String(queued);
+ $('#backupCheck').textContent=unavailable?'':'Last checked '+backupDate.format(checked);
+ $('#backupNote').textContent=unavailable?'Backup status unavailable.':
+  stale?'Backup checks are overdue. These are the last reported values.':
+  snapshotFailed?'The latest backup could not be created.':
+  queued?'Waiting for delivery. The station retries automatically.':'';
+}
 function reviewUpdate(notice){
  const {status,lastChecked,version,availableVersion}=weather.updateInfo||{};
  previewChanges(notice,version,availableVersion);
@@ -168,6 +181,7 @@ function showUpdate(notice){
  if(displayedVersion&&weather.revision&&displayedVersion!==weather.revision){location.reload();return}
  displayedVersion=weather.revision;
  const dialog=$('#updateInfo');
+ showBackups(weather.backup);
  const version=weather.updateInfo?.version;
  $('#about span').textContent=notice?'Update available':version?'v'+version:'Updates';
  menu.classList.toggle('hasUpdate',!!notice);

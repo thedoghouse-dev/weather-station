@@ -237,6 +237,16 @@ main[hidden]{display:none}
 #updateInfo{width:min(92vw,28em);padding:1.35em;background:var(--pine);color:var(--ivory);border:1px solid var(--gold);border-radius:.65em;font:clamp(16px,1.5vw,26px)/1.45 'Segoe UI',sans-serif}
 #updateInfo .tagline{font:1.08em/1.4 Georgia,serif;color:var(--gold);text-wrap:balance;margin:.8em 0}
 #updateInfo .logTop{padding:0}
+#backupStatus{border-block:1px solid var(--line);padding:.8em 0;margin:.65em 0}
+#backupStatus h3{margin:0;color:var(--gold);font:1.2em Georgia,serif}
+#backupStatus dl{display:grid;grid-template-columns:auto 1fr;gap:.4em .8em;margin:.55em 0}
+#backupStatus dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+#backupNote{margin:.35em 0;color:var(--gold)}
+#backupStatus small{opacity:.85}
+@media(max-width:500px){
+ #backupStatus dl{grid-template-columns:1fr auto}
+ #backupStatus dt:first-child,#backupTime{grid-column:1/-1;text-align:left}
+}
 #updateInfo h2{font:1.4em Georgia,serif}
 #updateInfo a{color:var(--gold)}
 #updateInfo summary{color:var(--gold);cursor:pointer;padding:.55em 0}

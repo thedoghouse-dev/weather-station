@@ -37,8 +37,8 @@ h2{font-weight:400;margin:0}
 @media(max-width:460px){.unitChoice select{width:100%}}
 .devicePanel p{color:#e4d9c1;font-size:.92em}
 #lowSettings{border-top:0;border-bottom:1px solid var(--line)}
-#lowSettings .unitChoice{padding:0;border:0}
-#lowSettings p{margin:0}
+#backupSettings .unitChoice,#lowSettings .unitChoice{padding:0;border:0}
+#backupSettings p,#lowSettings p{margin:0}
 #lowField:not([hidden]){display:flex;align-items:center;gap:.3em;flex-wrap:wrap}
 #lowLimit{width:7em;margin:0 0 0 auto}
 .devicePanel section{border-top:1px solid var(--line);padding:.8em 0;display:grid;gap:.55em}

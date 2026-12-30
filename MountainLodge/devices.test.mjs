@@ -183,6 +183,39 @@ test('hub photos persist independently, reject invalid writes and support remova
  assert.deepEqual(await get(path),[]);
 });
 
+test('backup modes preserve legacy network defaults, reject missing services and survive older clients',async t=>{
+ const {get,file,url,restart}=await testHub(t);
+ const settings=async()=>(await get('/api/weather')).settings;
+ const {devices,backupMode,backupManaged}=await settings();
+ assert.equal(backupMode,'disabled');
+ assert.equal(backupManaged,false);
+ const save=(version,backupMode)=>fetch(url()+'/api/devices',{
+  method:'POST',headers:{'X-Station-Settings':'1','Content-Type':'application/json'},
+  body:JSON.stringify({version,devices,backupMode})
+ });
+ const report=(networkConfigured,checked=Date.now())=>writeFileSync(file('backup.json'),JSON.stringify({
+  mode:networkConfigured?'network':'disabled',networkConfigured,checked,delivered:null,queued:0,snapshotFailed:false
+ }));
+ assert.equal((await save(0,'usb')).status,400);
+ report(false);
+ assert.equal((await save(0,'network')).status,400);
+ report(true,Date.now()-3600000);
+ assert.equal((await save(0,'usb')).status,400);
+ report(true);
+ assert.equal((await settings()).backupMode,'network');
+ for(const invalid of [null,{},'other',false])assert.equal((await save(0,invalid)).status,400);
+ assert.equal((await save(0,'usb')).status,200);
+ assert.equal((await save(0,'disabled')).status,409);
+ assert.equal((await save(1)).status,200);
+ await restart();
+ assert.equal((await settings()).backupMode,'usb');
+ assert.equal((await save(2,'disabled')).status,200);
+ await restart();
+ assert.equal((await settings()).backupMode,'disabled');
+ assert.equal((await save(3,'network')).status,200);
+ assert.equal((await settings()).backupMode,'network');
+});
+
 test('indoor warning defaults off, validates, survives older clients and restarts, and disables',async t=>{
  const {get,url,restart}=await testHub(t);
  const current=async()=>(await get('/api/weather')).settings;

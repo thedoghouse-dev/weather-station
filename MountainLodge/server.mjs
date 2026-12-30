@@ -25,14 +25,19 @@ const dataDir=dirname(process.env.OUTDOOR_FILE||file('outdoor-history.jsonl'));
 const configPath=join(dataDir,'devices.json');
 // The optional backup job publishes a small receipt outside the backed-up data.
 const backupFile=process.env.BACKUP_STATUS_FILE||(process.send?'/releases/backup-status.json':null);
+const backupModes=['disabled','usb','network'];
 function backupStatus(){
  if(!backupFile)return;
  try{
-  const {delivered,checked,queued,snapshotFailed}=JSON.parse(readFileSync(backupFile,'utf8'));
+  const {delivered,checked,queued,snapshotFailed,mode,networkConfigured,deliveryFailed}=JSON.parse(readFileSync(backupFile,'utf8'));
   const valid=t=>Number.isSafeInteger(t)&&t>0&&t<=Date.now()+60000;
   if(!valid(checked)||!(delivered===null||valid(delivered))||!Number.isSafeInteger(queued)||queued<0||
      typeof snapshotFailed!=='boolean')return {unavailable:true};
-  return {delivered,checked,queued,snapshotFailed,stale:Date.now()-checked>45*60000};
+  const status={delivered,checked,queued,snapshotFailed,stale:Date.now()-checked>45*60000};
+  if(backupModes.includes(mode)&&typeof networkConfigured==='boolean'){
+   Object.assign(status,{mode,networkConfigured,deliveryFailed:deliveryFailed===true});
+  }
+  return status;
  }catch(error){
   if(error.code!=='ENOENT')return {unavailable:true};
  }
@@ -132,14 +137,27 @@ function activate(next,updated){
 try{
  const saved=JSON.parse(readFileSync(configPath,'utf8'));
  if(!Number.isSafeInteger(saved.version)||saved.version<0)throw Error('Invalid settings version');
- const next={version:saved.version,devices:validate(saved.devices,true),location:stationLocation(saved.location),
+ const next={backupMode:backupModes.includes(saved.backupMode)?saved.backupMode:undefined,version:saved.version,devices:validate(saved.devices,true),location:stationLocation(saved.location),
   temperatureUnit:temperatureUnit(saved.temperatureUnit),indoorLowF:indoorThreshold(saved.indoorLowF)};
  activate(next,configure(next));
 }catch(e){
  if(e.code!=='ENOENT'){configError=true;console.warn('Check devices.json and sensor logs',e.message)}
 }
-function deviceStatus(){
- return {...config,configError,devices:config.devices.map(device=>{
+function backupOptions(status){
+ const managed=!!status?.mode;
+ return {backupMode:config.backupMode??(status?.networkConfigured?'network':'disabled'),
+  backupManaged:managed,networkConfigured:status?.networkConfigured===true};
+}
+function selectedBackup(input){
+ if(input===undefined||input===config.backupMode)return config.backupMode;
+ const status=backupStatus();
+ if(!backupModes.includes(input)||!status?.mode||status.stale)
+  throw Error('Check the backup service before changing modes.');
+ if(input==='network'&&!status.networkConfigured)throw Error('Set up a network server on this station first.');
+ return input;
+}
+function deviceStatus(status=backupStatus()){
+ return {...config,...backupOptions(status),configError,devices:config.devices.map(device=>{
   const sensor=feeds.get(device.id)?.sensor;
   return sensor?{...device,live:sensor.live,storageOK:sensor.storageOK}:device;
  })};
@@ -157,7 +175,7 @@ async function saveDevices(req,send){
   }
   const input=JSON.parse(body);
   if(input.version!==config.version)return send(409,'text/plain','Settings changed. Reopen Settings and try again.');
-  next={version:config.version+1,devices:validate(input.devices),
+  next={backupMode:selectedBackup(input.backupMode),version:config.version+1,devices:validate(input.devices),
    temperatureUnit:input.temperatureUnit===undefined?config.temperatureUnit:temperatureUnit(input.temperatureUnit),
    indoorLowF:input.indoorLowF===undefined?config.indoorLowF:indoorThreshold(input.indoorLowF),
    location:input.location===undefined?config.location:stationLocation(input.location)};
@@ -470,7 +488,10 @@ const server=createServer(async (req,res)=>{
   return json({...indoor.live,link:indoor.link,storageOK:indoor.storageOK,rows:indoor.rows.filter(r=>r[0]>=cutoff),
    dewpointHistory:indoor.points('dewpoint',cutoff)});
  }
- if(req.url==='/api/weather')return json({...weather,backup:backupStatus(),settings:deviceStatus(),revision,canInstall,failedUpdate:process.env.FAILED_UPDATE,update:updates.notice,updateInfo:updates.info});
+ if(req.url==='/api/weather'){
+  const backup=backupStatus();
+  return json({...weather,backup,settings:deviceStatus(backup),revision,canInstall,failedUpdate:process.env.FAILED_UPDATE,update:updates.notice,updateInfo:updates.info});
+ }
  const extra=req.url.match(/^\/api\/history\/([-a-f0-9]{36})\/(temperature|humidity|dewpoint|pressure)$/);
  if(extra&&feeds.has(extra[1]))return json({points:feeds.get(extra[1]).sensor.points(fields[extra[2]],Date.now()-30*day),backfill:'ready'});
  const chart=req.url.match(/^\/api\/history\/(indoor-)?(temperature|humidity|dewpoint|pressure)$/);

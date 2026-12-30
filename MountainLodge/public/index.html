@@ -261,6 +261,16 @@
     <option value="C">Celsius (°C)</option>
    </select>
   </label>
+  <section id="backupSettings">
+   <label class="unitChoice">Automatic backups
+    <select id="backupMode" aria-describedby="backupHelp">
+     <option value="disabled">Disabled</option>
+     <option value="usb">USB flash drive</option>
+     <option value="network">Network server</option>
+    </select>
+   </label>
+   <p id="backupHelp" aria-live="polite"></p>
+  </section>
   <section id="lowSettings">
    <label class="unitChoice">Indoor low warning
     <select id="lowMode"><option value="off">Off</option><option value="on">On</option></select>
@@ -324,6 +334,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.47</b> Choose Disabled, USB flash drive or Network server in Settings on stations with the backup service. Each destination keeps its own queue.</li>
     <li><b>1.0.46</b> About shows the last successful backup and queued backups on stations with backup reporting enabled.</li>
     <li><b>1.0.45</b> Set an optional indoor low temperature warning in Settings for all dashboards and screensavers.</li>
     <li><b>1.0.44</b> The screensaver shows where each current temperature falls between its low and high over the last 24 hours.</li>

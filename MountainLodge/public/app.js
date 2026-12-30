@@ -109,16 +109,23 @@ function previewChanges(notice,version,availableVersion){
    !complete&&items.length<notice.ahead?'Showing the latest changes. See GitHub for the full list.':'';
 }
 const backupDate=fmt({month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+const backupNames={usb:'USB flash drive',network:'Network server'};
 function showBackups(status){
+ const mode=settings?.backupMode;
+ if(status?.mode&&mode==='disabled')status=null;
+ const pending=status?.mode&&mode!==status.mode;
+ $('#backupTitle').textContent=status?.mode?'Backup status · '+backupNames[mode]:'Backup status';
  $('#backupStatus').hidden=!status;
  if(!status)return;
- const {delivered,queued,checked,stale,snapshotFailed,unavailable}=status;
+ const {delivered,queued,checked,stale,snapshotFailed}=status;
+ const unavailable=pending||status.unavailable;
  $('#backupTime').textContent=unavailable?'—':delivered?backupDate.format(delivered):'None yet';
  $('#backupCount').textContent=unavailable?'—':String(queued);
  $('#backupCheck').textContent=unavailable?'':'Last checked '+backupDate.format(checked);
- $('#backupNote').textContent=unavailable?'Backup status unavailable.':
+ $('#backupNote').textContent=pending?'Waiting for the next backup check.':unavailable?'Backup status unavailable.':
   stale?'Backup checks are overdue. These are the last reported values.':
   snapshotFailed?'The latest backup could not be created.':
+  status.deliveryFailed&&mode==='usb'?'Check that the paired USB drive is connected, writable and has space. Retrying automatically.':
   queued?'Waiting for delivery. The station retries automatically.':'';
 }
 function reviewUpdate(notice){
@@ -1728,6 +1735,19 @@ lowLimit.oninput=()=>{
 };
 lowMode.onchange=showLowEditor;
 $('#temperatureUnit').onchange=showLowEditor;
+const backupMode=$('#backupMode');
+let originalBackup;
+function backupHelp(){
+ const text={
+  disabled:'Stops new backups and pauses delivery. Saved backups and queued files are kept.',
+  usb:'Create a WeatherStationBackups folder at the top of one mounted USB drive. The first check pairs that drive. Backups queue while it is away.',
+  network:'Uses the server configured on this station. Backups queue while the server is offline.'
+ };
+ $('#backupHelp').textContent=backupMode.disabled?'The backup service needs setup or a recent check on this station.':
+  text[backupMode.value]+' Changes take effect at the next check, within 15 minutes.'+
+  (!settings.networkConfigured?' Network server requires setup on the station.':'');
+}
+backupMode.onchange=backupHelp;
 function devicePayload(){
  const lat=$('#latitude').value,lon=$('#longitude').value;
  const location=lat?{latitude:Number(lat),longitude:Number(lon),name:placeName}:null;
@@ -1736,13 +1756,19 @@ function devicePayload(){
   address:row.querySelector('[name=address]')?.value.trim()
  }));
  const indoorLowF=lowMode.value==='on'?editingLowF:null;
- return JSON.stringify({version:editingVersion,devices,location,temperatureUnit:$('#temperatureUnit').value,indoorLowF});
+ return JSON.stringify({version:editingVersion,devices,location,
+  backupMode:backupMode.value===originalBackup?undefined:backupMode.value,temperatureUnit:$('#temperatureUnit').value,indoorLowF});
 }
 $('#settings').onclick=()=>{
  dismissMenu();
  selectPlace(settings.location);
  $('#manualPlace').open=false;
  editingVersion=settings.version;
+ originalBackup=settings.backupMode??'disabled';
+ backupMode.value=originalBackup;
+ backupMode.disabled=!settings.backupManaged||!!weather.backup?.stale;
+ backupMode.querySelector('[value=network]').disabled=!settings.networkConfigured;
+ backupHelp();
  $('#temperatureUnit').value=settings.temperatureUnit??'F';
  editingLowF=settings.indoorLowF??null;
  lowMode.value=editingLowF===null?'off':'on';
@@ -1779,6 +1805,7 @@ $('#deviceForm').onsubmit=async event=>{
    return;
   }
   applyDevices(await response.json());
+  showBackups(weather.backup);
   clock();
   saveSaver(delay);
  }catch{$('#deviceError').textContent='Could not confirm changes. Check the hub connection and try again.'}

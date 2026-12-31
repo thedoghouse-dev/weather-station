@@ -40,6 +40,7 @@
 </div>
 <button id="backgroundMenu" aria-haspopup="dialog" aria-controls="backgrounds">Digital background</button>
 <button id="taskMenu" hidden aria-haspopup="dialog">＋ Add Task</button>
+<button id="appointmentMenu" hidden aria-haspopup="dialog">＋ Add Appointment</button>
 <button id="full">Full screen</button>
 <button id="sensors" aria-haspopup="dialog" hidden>More sensors</button>
 <button id="accuracyMenu" aria-haspopup="dialog" aria-controls="accuracy">Forecast Accuracy</button>
@@ -143,6 +144,7 @@
  <form method="dialog"><button autofocus>Close ×</button></form>
  <h2 id="agendaHeading">Today’s appointments</h2>
  <button id="agendaAdd" hidden aria-haspopup="dialog">＋ Add Task</button>
+ <button id="appointmentAdd" hidden aria-haspopup="dialog">＋ Add Appointment</button>
  <div id="agendaList"></div>
  <div id="taskNotice" hidden><span role="status"></span><button type="button">Undo</button></div>
 </dialog>
@@ -152,12 +154,17 @@
    <div class="taskBar"><h2 id="taskHeading">Add Task</h2><button type="button" id="taskCancel">Cancel</button><button id="taskSave" type="submit">Save</button></div>
    <input aria-label="Task title" id="taskTitle" inputmode="none" maxlength="300" placeholder="What needs doing?" required autofocus>
    <div class="taskOptions">
-    <label>Google Tasks list<select id="taskList" required></select></label>
-    <div><span>Due date</span><div id="taskDates">
+    <label><span id="destinationLabel">Google Tasks list</span><select id="taskList" required></select></label>
+    <div><span id="dateLabel">Due date</span><div id="taskDates">
      <button type="button" data-day="0">Today</button><button type="button" data-day="1">Tomorrow</button>
      <button type="button" id="chooseDate">Choose date</button>
      <input type="date" aria-label="Choose date" id="taskDate" required hidden>
     </div></div>
+   </div>
+   <div id="appointmentTime" hidden>
+    <label><input type="checkbox" id="allDay"> All day</label>
+    <div id="startClock">Start</div><div id="endClock">End</div>
+    <span>Mountain Time</span>
    </div>
    <div id="taskKeys" role="group" aria-label="On-screen keyboard"></div>
   </fieldset>
@@ -366,6 +373,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.54</b> Add appointments on the Hub using the on-screen keyboard, a writable Google Calendar, and Mountain Time or All day. Requires Calendar authorization.</li>
     <li><b>1.0.53</b> Allow slower connections to reach NWS forecasts and alerts while keeping the overall request timeout unchanged.</li>
     <li><b>1.0.52</b> If NWS is unavailable after a restart, show a labeled cached forecast for the same location for up to six hours from its last successful fetch.</li>
     <li><b>1.0.51</b> Add a Google task from the Hub menu or agenda. Type with the on-screen keyboard, select a list and choose today, tomorrow or another date.</li>

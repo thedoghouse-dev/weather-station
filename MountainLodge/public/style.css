@@ -450,7 +450,23 @@ body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-ind
 #agenda #taskSummary:not([hidden]){margin-top:.25em;padding-top:.2em;border-top:1px solid #f5be6655;font:500 .84em/1.3 'Segoe UI',sans-serif;color:var(--brass)}
 #agenda #taskSummary[hidden]{display:none}
 #agendaInfo{max-height:85svh;overflow:auto}
-#agendaAdd{margin:.5em 0;color:var(--gold)}
+#agendaAdd,#appointmentAdd{margin:.5em 0;color:var(--gold)}
+#appointmentTime:not([hidden]),#appointmentTime label,#appointmentTime div:not([hidden]){display:flex;gap:.4em;align-items:center;flex-wrap:wrap}
+#appointmentTime:not([hidden]){justify-content:space-between;color:var(--gold);font-weight:600}
+#appointmentTime label{min-height:44px;cursor:pointer}
+#appointmentTime #allDay{width:1.45em;height:1.45em;margin:0;accent-color:var(--gold)}
+#appointmentTime select{min-height:44px;padding:.25em;font:inherit;color:var(--ivory);background:#102d29;border:1px solid var(--line);border-radius:.45em;color-scheme:dark}
+#appointmentTime span{font-size:.9em}
+@media(max-width:720px){
+ #appointmentTime:not([hidden]){display:grid;grid-template-columns:1fr auto}
+ #appointmentTime div:not([hidden]){grid-column:1/-1;justify-content:flex-end}
+ #appointmentTime div select:first-child{margin-left:auto}
+ #appointmentTime span{grid-area:1/2}
+}
+@media(max-height:660px){
+ #taskEditor:has(#appointmentTime:not([hidden])){padding:.65em}
+ #taskEditor:has(#appointmentTime:not([hidden])) fieldset{gap:.4em}
+}
 #taskEditor{width:min(97vw,58em);max-height:97svh;font-size:clamp(16px,2.1svh,26px);padding:1em}
 #taskEditor fieldset{border:0;min-width:0;margin:0;padding:0;display:grid;gap:.75em}
 .taskBar,#taskDates,#taskKeys>div{display:flex;align-items:center;gap:.35em}

@@ -583,6 +583,33 @@ function setupAgenda(){
  const editor=$('#taskEditor'),form=$('#taskForm'),title=$('#taskTitle'),due=$('#taskDate');
  const choices=$('#taskList'),keys=$('#taskKeys'),status=$('#taskStatus'),choose=$('#chooseDate');
  const addButtons=[$('#taskMenu'),$('#agendaAdd')];
+ const eventButtons=[$('#appointmentMenu'),$('#appointmentAdd')];
+ const allDay=$('#allDay'),times=$('#appointmentTime');
+ let isEvent=false;
+ function clockPicker(container){
+  const name=container.textContent;
+  function dropdown(label,values){
+   const select=document.createElement('select');
+   select.setAttribute('aria-label',name+' '+label);
+   select.replaceChildren(...values.map(v=>new Option(v,v)));
+   container.append(select);
+   return select;
+  }
+  const hour=dropdown('hour',Array.from({length:12},(_,i)=>String(i+1)));
+  const minute=dropdown('minute',Array.from({length:60},(_,i)=>String(i).padStart(2,'0')));
+  const period=dropdown('AM or PM',['AM','PM']);
+  return {
+   set(h,m){
+    hour.value=String(h%12||12);
+    minute.value=String(m).padStart(2,'0');
+    period.value=h>=12?'PM':'AM';
+   },
+   get(){return String(Number(hour.value)%12+(period.value==='PM'?12:0)).padStart(2,'0')+':'+minute.value}
+  };
+ }
+ const startClock=clockPicker($('#startClock')),endClock=clockPicker($('#endClock'));
+ allDay.onchange=()=>{$('#startClock').hidden=$('#endClock').hidden=allDay.checked};
+ times.oninput=()=>{if(status.dataset.timeError==='yes'){status.textContent='';delete status.dataset.timeError}};
  const stationDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Denver',year:'numeric',month:'2-digit',day:'2-digit'});
  let saving=false,shift=false,symbols=false;
  function drawKeys(){
@@ -634,15 +661,33 @@ function setupAgenda(){
  }
  for(const option of form.querySelectorAll('[data-day]'))option.onclick=()=>selectDay(Number(option.dataset.day));
  choose.onclick=()=>selectDay(null);
- for(const add of addButtons)add.onclick=()=>{
-  if(active||loading||!data?.lists?.length)return;
-  if(add===$('#taskMenu'))dismissMenu();
+ for(const add of [...addButtons,...eventButtons])add.onclick=()=>{
+  const appointmentMode=eventButtons.includes(add);
+  const destinations=appointmentMode?data?.calendars:data?.lists;
+  if(active||loading||!destinations?.length)return;
+  isEvent=appointmentMode;
+  if(add.closest('#menuPanel'))dismissMenu();
   dialog.close();
   form.reset();
-  choices.replaceChildren(...data.lists.map(group=>new Option(group.title,group.key)));
+  $('#taskHeading').textContent=isEvent?'Add Appointment':'Add Task';
+  $('#destinationLabel').textContent=isEvent?'Google Calendar':'Google Tasks list';
+  $('#dateLabel').textContent=isEvent?'Date':'Due date';
+  title.placeholder=isEvent?'Appointment title':'What needs doing?';
+  title.setAttribute('aria-label',isEvent?'Appointment title':'Task title');
+  times.hidden=!isEvent;
+  choices.replaceChildren(...destinations.map(group=>new Option(group.title,group.key)));
+  let offset=0;
+  if(isEvent){
+   const hour=Number(fmt({hour:'2-digit',hourCycle:'h23'}).format(Date.now()))+1;
+   offset=hour>=23?1:0;
+   startClock.set(offset?9:hour,0);
+   endClock.set(offset?10:hour+1,0);
+   allDay.onchange();
+  }
   shift=true;symbols=false;
-  selectDay(0);drawKeys();title.oninput();
+  selectDay(offset);drawKeys();title.oninput();
   status.textContent='';
+  delete status.dataset.timeError;
   editor.showModal();
   title.focus();
  };
@@ -653,32 +698,41 @@ function setupAgenda(){
   e.preventDefault();
   if(saving||!title.value.trim()||!choices.value)return;
   const payload={title:title.value.trim(),list:choices.value,due:due.value};
+  const service=isEvent?'Google Calendar':'Google Tasks';
+  if(isEvent){
+   Object.assign(payload,{allDay:allDay.checked,start:startClock.get(),end:endClock.get()});
+   if(!payload.allDay&&payload.end<=payload.start){
+    status.dataset.timeError='yes';
+    status.textContent='Choose an end time later on the same day.';return;
+   }
+  }
   saving=form.querySelector('fieldset').disabled=true;
-  status.textContent='Saving to Google Tasks…';
+  status.textContent='Saving to '+service+'…';
   try{
-   const response=await fetch('http://127.0.0.1:8733/create',{
+   const response=await fetch('http://127.0.0.1:8733/'+(isEvent?'appointment':'create'),{
     method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload),signal:AbortSignal.timeout(25000)
    });
    if(response.status!==201){
-    if(response.status===400){status.textContent='Check the title and date.';return}
-    if(response.status===409){status.textContent='List or day changed. Cancel and reopen Add Task.';next=0;return}
+    if(response.status===400){status.textContent=isEvent?'Check the date and Mountain Time, including daylight saving changes.':'Check the title and date.';return}
+    if(response.status===409){status.textContent='Options changed. Cancel and reopen the form.';next=0;return}
     throw Error();
    }
    data=await response.json();
    editor.close();
    document.body.append(notice);
    clearTimeout(hideTimer);
-   finish('Saved to Google Tasks');
+   finish('Saved to '+service);
   }catch{
-   status.textContent='Save unconfirmed. Check Google Tasks before adding it again.';
+   status.textContent='Save unconfirmed. Check '+service+' before adding it again.';
    next=0;
   }finally{saving=form.querySelector('fieldset').disabled=false}
  };
  button.onclick=()=>{dialog.append(notice);showTimedHistory(dialog)};
  dialog.addEventListener('close',()=>{if(!dialog.open)document.body.append(notice)});
  function controls(){
-  for(const add of addButtons){
-   add.hidden=!data?.lists?.length;
+  for(const add of [...addButtons,...eventButtons]){
+   const destinations=eventButtons.includes(add)?data?.calendars:data?.lists;
+   add.hidden=!destinations?.length;
    add.disabled=!!active||loading;
   }
   for(const check of list.querySelectorAll('.taskCheck'))check.disabled=!!active||loading;

@@ -2,13 +2,21 @@
 
 Digital and Analog show the current or next timed appointment, then all-day events if no timed appointment remains. Tap to see all remaining events for today in Mountain Time. The card disappears after the last event, on an empty day or if the service is unavailable. Google may cache updates. The Hub checks every five minutes.
 
+## Adding appointments
+
+Choose **☰ → Add Appointment** or **＋ Add Appointment** in the agenda. Enter a title, select a writable Google Calendar, and choose a date. Timed events start and end on the same day in Mountain Time. All day covers one calendar date. The next hour is selected by default, or 9 AM tomorrow if a full hour would run into midnight. Check Google before retrying an unconfirmed save. Anyone at the touchscreen can create events, including on shared writable calendars.
+
+Enable Google Calendar API and use the desktop setup below with `--calendar` instead of `--complete`. Approve the calendar list read and event management scopes. The service stores calendar.json privately beside tasks.json. Install the updated agenda.py and restart the user service. Tasks authorization is separate. To disable appointment entry, remove calendar.json and restart the service.
+
+The existing iCal feed remains the main agenda. For other writable calendars the service requests only events tagged as created by Weather Hub. Saved appointments appear on their scheduled day until they end. The Hub has no event editing, deletion or guest controls.
+
 ## Adding tasks
 
 With Tasks write access, choose **☰ → Add Task** even on an empty day, or tap **＋ Add Task** in the agenda. Use the on-screen keyboard, select a Google Tasks list and choose Today, Tomorrow or Choose date. Save sends one task to Google. Today's tasks appear immediately after confirmation. Future tasks appear on their scheduled day in Mountain Time. Check Google before retrying an unconfirmed save. Anyone at the touchscreen can add tasks.
 
 ## Completing tasks on the touchscreen
 
-For optional completion, add `--complete` to the desktop connection command below. Google grants full Tasks access. The Hub only offers completion for listed tasks, using short-lived action tokens and the kiosk origin. Calendar access stays read-only. Anyone using the touchscreen can complete tasks. Keep the Pi and its local accounts trusted.
+For optional completion, add `--complete` to the desktop connection command below. Google grants full Tasks access. The Hub only offers completion for listed tasks, using short-lived action tokens and the kiosk origin. Anyone using the touchscreen can complete tasks. Keep the Pi and its local accounts trusted.
 
 Tap the square beside a task. Undo cancels during the ten-second countdown, even after closing the agenda. The browser submits completion when the countdown expires. Reloading during the countdown cancels it. The row disappears after Google confirms. If confirmation fails, check Google Tasks before retrying. Use the default read-only connection for display only.
 

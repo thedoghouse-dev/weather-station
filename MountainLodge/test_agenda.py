@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch, MagicMock
 from http.client import HTTPConnection
 from http.server import HTTPServer
 from threading import Thread
-from agenda import today, download, pending, expose_tasks, Agenda, HOST, ORIGIN, ZONE
+from agenda import today, download, pending, expose_tasks, Agenda, HOST, ORIGIN, ZONE, appointment, calendar_choices, local
 import json
 
 
@@ -16,6 +16,61 @@ def feed(*events):
 
 
 class CalendarTests(unittest.TestCase):
+    def test_calendar_picker_and_dst(self):
+        session = Mock()
+        session.get.side_effect = [
+            Mock(json=Mock(return_value={"items": [{"id": "a", "accessRole": "reader"},
+                                                    {"id": "b", "accessRole": "owner"}], "nextPageToken": "next"})),
+            Mock(json=Mock(return_value={"items": [{"id": "c", "accessRole": "writer"}]}))]
+        self.assertEqual([c["id"] for c in calendar_choices(session).values()], ["b", "c"])
+        day = date(2026, 3, 8)
+        data = dict(title="Visit", due=day.isoformat(), start="01:30", end="03:30", allDay=False)
+        body = appointment(data, day)
+        self.assertTrue(body["start"]["dateTime"].endswith("-07:00"))
+        self.assertTrue(body["end"]["dateTime"].endswith("-06:00"))
+        for change in [dict(start="02:30"), dict(start="03:30"), dict(end="00:30"), dict(title="  ")]:
+            with self.assertRaises(ValueError):
+                appointment({**data, **change}, day)
+        self.assertEqual(appointment({**data, "allDay": True}, day)["end"], {"date": "2026-03-09"})
+
+    def test_appointment(self):
+        with HTTPServer(("127.0.0.1", 0), Agenda) as server, patch("agenda.calendar_session") as auth:
+            session = MagicMock()
+            auth.return_value.__enter__.return_value = session
+            day = server.key = datetime.now(ZONE).date()
+            tomorrow = date.fromordinal(day.toordinal()+1)
+            server.calendars = {"one": {"id": "a"}, "two": {"id": "b/c"}}
+            server.body = json.dumps(dict(calendars=[dict(key=k) for k in server.calendars],
+                                          events=[], until=int(local(tomorrow).timestamp()*1000))).encode()
+
+            def send(key="two", due=day, all_day=False, origin=ORIGIN):
+                thread = Thread(target=server.handle_request)
+                thread.start()
+                conn = HTTPConnection(*server.server_address, timeout=3)
+                payload = dict(list=key, title="Lunch", due=due.isoformat(), allDay=all_day, start="12:00", end="13:00")
+                conn.request("POST", "/appointment", json.dumps(payload),
+                             {"Content-Type": "text/plain", "Host": HOST, "Origin": origin})
+                response = conn.getresponse()
+                response.read()
+                conn.close()
+                thread.join()
+                return response.status
+
+            self.assertEqual(send(origin="https://example.org"), 403)
+            self.assertEqual(send("unknown"), 409)
+            auth.assert_not_called()
+            session.post.side_effect = lambda url, **kw: Mock(json=Mock(return_value=kw["json"]))
+            self.assertEqual(send(), 201)
+            self.assertTrue(session.post.call_args.args[0].endswith("/calendars/b%2Fc/events"))
+            self.assertEqual(json.loads(server.body)["events"][0]["title"], "Lunch")
+            self.assertEqual(send(), 409)
+            self.assertEqual(send("one", tomorrow, True), 201)
+            self.assertEqual(len(json.loads(server.body)["events"]), 1)
+            session.post.side_effect = TimeoutError
+            key = json.loads(server.body)["calendars"][0]["key"]
+            self.assertEqual(send(key), 502)
+            self.assertEqual(send(key), 409)
+
     def test_insert(self):
         with HTTPServer(("127.0.0.1", 0), Agenda) as server, patch("agenda.task_session") as auth:
             session = MagicMock()

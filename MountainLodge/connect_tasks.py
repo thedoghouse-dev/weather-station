@@ -1,0 +1,55 @@
+"""Run on the owner's computer. Send only Tasks credentials over verified SSH."""
+import argparse
+import json
+import subprocess
+import sys
+import time
+
+from google_auth_oauthlib.flow import InstalledAppFlow
+from google.auth.transport.requests import AuthorizedSession
+
+SCOPE = "https://www.googleapis.com/auth/tasks.readonly"
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("client")
+    parser.add_argument("destination")
+    parser.add_argument("-i", "--identity", required=True)
+    args = parser.parse_args()
+    flow = InstalledAppFlow.from_client_secrets_file(
+        args.client, [SCOPE], autogenerate_code_verifier=True)
+    credentials = flow.run_local_server(
+        host="127.0.0.1", port=0, authorization_prompt_message=None,
+        success_message="Google responded. You can close this tab and return to Weather Hub setup.",
+        timeout_seconds=600, prompt="consent", access_type="offline")
+    if not credentials.refresh_token or set(credentials.granted_scopes or credentials.scopes) != {SCOPE}:
+        sys.exit("A dedicated offline read-only Tasks grant is required.")
+    with AuthorizedSession(credentials) as session:
+        for attempt in range(41):
+            response = session.get("https://tasks.googleapis.com/tasks/v1/users/@me/lists",
+                                   params={"fields": "kind"}, timeout=15)
+            if response.status_code != 403:
+                break
+            if attempt == 0:
+                details = response.json().get("error", {}).get("details", [])
+                reason = next((item.get("reason") for item in details if item.get("reason")), "UNKNOWN")
+                print("Tasks authorization status:", reason, flush=True)
+            if attempt < 40:
+                time.sleep(15)
+        if not response.ok:
+            sys.exit(f"Tasks API unavailable ({response.status_code}). Check API activation.")
+    payload = {field: getattr(credentials, field) for field in
+               ("client_id", "client_secret", "refresh_token")}
+    subprocess.run(["ssh", "-i", args.identity, "-o", "BatchMode=yes", "-o",
+                    "StrictHostKeyChecking=yes", "--", args.destination,
+                    "cd ~/weather-calendar && umask 077 && cat > tasks.new && mv tasks.new tasks.json"],
+                   input=json.dumps(payload).encode(), check=True)
+    print("Read-only Tasks access verified and saved on the Hub.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        sys.exit("Tasks connection failed: " + type(error).__name__)

@@ -2,6 +2,12 @@
 
 Digital and Analog show the current or next timed appointment, then all-day events if no timed appointment remains. Tap to see all remaining events for today in Mountain Time. The card disappears after the last event, on an empty day or if the service is unavailable. Google may cache updates. The Hub checks every five minutes.
 
+## Optional Google Tasks
+
+Enable Google Tasks API for a Google desktop OAuth client. In the Pi service directory run `venv/bin/pip install google-auth requests`. On a trusted desktop with Python and google-auth-oauthlib run `python connect_tasks.py CLIENT_JSON USER@HUB -i SSH_KEY` with a verified SSH host key. Approve read-only Tasks access in the browser. Restart the Pi user service with `systemctl --user restart weather-calendar`. Keep the private tasks.json file outside the repository and station backups. To disconnect remove that file, restart the service and revoke access in Google if appropriate. Reconnect if the grant expires.
+
+The touchscreen lists incomplete tasks across lists using the earlier of the scheduled date and deadline. It ignores undated and future-only tasks. Dates follow the station day. Tap the card for titles and complete tasks in Google. Calendar and Tasks can work independently.
+
 ## Optional Pi service
 
 The kiosk must use the loopback URL http://127.0.0.1:8732/. LAN and remote browsers do not request appointments. Anyone viewing the touchscreen can read titles. The separate service listens only on loopback and accepts the kiosk origin. Use a trusted single-user Pi. Local programs can access the service.

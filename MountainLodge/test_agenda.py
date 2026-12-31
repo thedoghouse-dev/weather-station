@@ -1,6 +1,7 @@
 import unittest
 from datetime import date
-from agenda import today, download
+from unittest.mock import Mock
+from agenda import today, download, pending
 
 
 def feed(*events):
@@ -11,6 +12,25 @@ def feed(*events):
 
 
 class CalendarTests(unittest.TestCase):
+    def test_pending_across_pages(self):
+        def task(day, **extra):
+            return {"status": "needsAction", "title": "Example", "due": day, **extra}
+
+        session = Mock()
+        pages = [
+            {"items": [{"id": "a"}], "nextPageToken": "more"},
+            {"items": [task("2026-12-30T00:00:00Z"), task(None), task("2026-12-31"),
+                       task("2026-12-28", status="completed"), task("2026-12-28", deleted=True),
+                       task("2026-12-28", hidden=True)], "nextPageToken": "next"},
+            {"items": [task("2026-12-27", deadline={"date": {"year": 2026, "month": 12, "day": 30}})]},
+            {"items": [{"id": "b"}]},
+            {"items": [task(None, deadline={"date": {"year": 2026, "month": 12, "day": 29}})]},
+        ]
+        session.get.side_effect = [Mock(json=Mock(return_value=page)) for page in pages]
+        result = pending(session, date(2026, 12, 30))
+        self.assertEqual([(t["due"], t["overdue"]) for t in result],
+                         [("2026-12-27", True), ("2026-12-29", True), ("2026-12-30", False)])
+
     def test_day(self):
         result = today(feed(
             "DTSTART:20260307T160000Z\nDTEND:20260307T170000Z\nRRULE:FREQ=DAILY;COUNT=3\nSUMMARY:Daily",

@@ -447,6 +447,9 @@ body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-ind
 .vintage #agenda{background:#1b100bd9;font-family:Georgia,serif}
 #agenda b,#agenda span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #agenda b{font-size:.84em;color:var(--brass);font-weight:500}
+#agenda #taskSummary:not([hidden]){margin-top:.25em;padding-top:.2em;border-top:1px solid #f5be6655;font:500 .84em/1.3 'Segoe UI',sans-serif;color:var(--brass)}
+#agenda #taskSummary[hidden]{display:none}
+#agendaInfo{max-height:85svh;overflow:auto}
 #agenda.soon{border-color:var(--brass);box-shadow:0 0 .65em #f5be6644}
 #agendaInfo form{float:right}
 #agendaList p{display:grid;gap:.25em;padding:.65em 0;border-top:1px solid #f5be6644;overflow-wrap:anywhere}

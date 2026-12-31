@@ -581,25 +581,37 @@ function setupAgenda(){
  button.onclick=()=>showTimedHistory(dialog);
  function render(now){
   const events=data&&now<data.until?data.events.filter(event=>event.end>now):[];
+  const tasks=data&&now<data.until?data.tasks||[]:[];
+  const overdue=tasks.filter(task=>task.overdue).length;
+  const counts=[overdue&&overdue+' overdue',tasks.length>overdue&&(tasks.length-overdue)+' today'].filter(Boolean).join(' · ');
+  const visible=!!(events.length||tasks.length);
   const first=events.find(event=>!event.allDay)||events[0];
   const soon=first&&!first.allDay&&first.start>now&&first.start-now<=1800000;
   const label=event=>event.allDay?'All day':event.start<=now?'Now · until '+time.format(event.end):time.format(event.start);
-  const key=JSON.stringify([events,events.map(label),soon]);
+  const key=JSON.stringify([events,events.map(label),soon,tasks]);
   if(previous===key)return;
   previous=key;
-  button.hidden=!first;
-  button.parentElement.classList.toggle('scheduled',!!first);
+  button.hidden=!visible;
+  button.parentElement.classList.toggle('scheduled',visible);
   button.classList.toggle('soon',!!soon);
-  $('#agendaTime').textContent=first?'Today · '+label(first)+(events.length>1?'  +'+(events.length-1):''):'';
-  $('#agendaTitle').textContent=first?.title||'';
+  $('#agendaTime').textContent=first?'Today · '+label(first)+(events.length>1?'  +'+(events.length-1):''):'☐ Tasks · '+counts;
+  $('#agendaTitle').textContent=first?.title||tasks[0]?.title||'';
+  $('#taskSummary').hidden=!first||!tasks.length;
+  $('#taskSummary').textContent='☐ Tasks · '+counts;
+  $('#agendaHeading').textContent=tasks.length?(first?'Appointments & tasks':'Pending tasks'):'Today’s appointments';
   list.replaceChildren();
-  if(!first){dialog.close();return}
-  for(const event of events){
+  if(!visible){dialog.close();return}
+  function addRow(caption,text){
    const row=document.createElement('p'),when=document.createElement('b'),title=document.createElement('bdi');
-   when.textContent=label(event);
-   title.textContent=event.title;
+   when.textContent=caption;
+   title.textContent=text;
    row.append(when,title);
    list.append(row);
+  }
+  for(const event of events)addRow(label(event),event.title);
+  for(const task of tasks){
+   const caption=task.overdue?'Overdue · '+dayStamp.format(new Date(task.due+'T12:00:00Z')):'Due today';
+   addRow('☐ '+caption,task.title);
   }
  }
  async function tick(){

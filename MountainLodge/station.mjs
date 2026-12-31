@@ -253,5 +253,14 @@ export function temperatureArchive(path){
   }
   return result;
  }
- return {readings,forecast,prune,status,accuracy,close:()=>db?.close()};
+ function latestDaily(point,now){
+  try{
+   open();
+   const row=previous.get(point,'daily');
+   if(!row||row.lastSeen>now||now-row.lastSeen>6*3600000)return null;
+   return {fetched:row.lastSeen,updated:row.issued||row.generated||row.captured,
+    periods:JSON.parse(inflateRawSync(row.periods))};
+  }catch{return null}
+ }
+ return {readings,forecast,latestDaily,prune,status,accuracy,close:()=>db?.close()};
 }

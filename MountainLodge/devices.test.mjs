@@ -421,6 +421,60 @@ test('NWS forecast and alerts share requests, filter expired messages and handle
 });
 
 
+test('offline restart restores only recent daily periods without recording a new capture',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'weather-restart-'));
+ const now=Date.parse('2026-01-02T10:00:00-07:00'),hour=3600000;
+ const devices=[{id:'outdoor',name:'Outside'},{id:'indoor',name:'Inside'}];
+ writeFileSync(join(dir,'devices.json'),JSON.stringify({version:1,location:{latitude:39,longitude:-105},devices}));
+ const store=temperatureArchive(join(dir,'temperature-history.sqlite'));
+ const point='39.00,-105.00',stamp=h=>new Date(now+h*hour).toISOString();
+ const periods=[-10,0,10].map((h,i)=>({startTime:stamp(h),endTime:stamp(h+10),temperature:40+i,
+  temperatureUnit:'F',isDaytime:i===1,shortForecast:'Clear'}));
+ for(const age of [9,5])store.forecast(point,'daily','grid',now-age*hour,{updateTime:stamp(-10)},periods);
+ assert.equal(store.latestDaily('other',now),null);
+ assert.equal(store.latestDaily(point,now-6*hour),null);
+ assert.equal(store.latestDaily(point,now+hour).fetched,now-5*hour);
+ assert.equal(store.latestDaily(point,now+hour+1),null);
+ store.close();
+ const worker=spawn(process.execPath,['--input-type=module','-e',`
+  let now=${now},online=false;
+  Date.now=()=>now;
+  process.on('message',minutes=>{now+=minutes*60000;online=minutes===6;process.send('ok')});
+  const forecast='https://api.weather.gov/gridpoints/BOU/63,62/forecast';
+  globalThis.fetch=async url=>{
+   if(online&&url.includes('/points/'))return Response.json({properties:{forecast,timeZone:'America/Denver'}});
+   if(online&&url===forecast)return Response.json({properties:{periods:${JSON.stringify(periods)}.map(p=>({...p,temperature:66}))}});
+   throw Error('Offline');
+  };
+  await import('./server.mjs');
+ `],{cwd:new URL('.',import.meta.url),stdio:['ignore','pipe','inherit','ipc'],env:{
+  ...process.env,STATION_HOST:'127.0.0.1',STATION_BIND:'127.0.0.1',STATION_PORT:'0',
+  INDOOR_FILE:join(dir,'in.jsonl'),OUTDOOR_FILE:join(dir,'out.jsonl')
+ }});
+ t.after(async()=>{
+  if(worker.exitCode===null){const exit=once(worker,'exit');worker.kill();await exit}
+  rmSync(dir,{recursive:true,force:true});
+ });
+ const [line]=await once(worker.stdout,'data');
+ const base=String(line).trim().split(' ').at(-1);
+ const get=async path=>(await fetch(base+'/api/'+path)).json();
+ const cached=await get('forecast');
+ assert.equal(cached.stale,true);
+ assert.equal(cached.updated,now-10*hour);
+ assert.deepEqual(cached.days[0].periods.map(p=>p.f),[41,42]);
+ const status=await get('history/status');
+ assert.equal(status.daily,'retrying');
+ assert.equal(status.dailyFailure,'invalid response');
+ assert.equal(status.forecasts[0].last,now-5*hour);
+ assert.equal(status.forecasts[0].snapshots,1);
+ worker.send(61);await once(worker,'message');
+ assert.deepEqual((await get('forecast')).days,[]);
+ worker.send(6);await once(worker,'message');
+ const fresh=await get('forecast');
+ assert.equal(fresh.stale,false);
+ assert.equal(fresh.days[0].periods[0].f,66);
+});
+
 test('archive imports once, keeps revised predictions, survives restart and retains a leap year',t=>{
  const dir=mkdtempSync(join(tmpdir(),'weather-archive-'));
  const path=join(dir,'temperature-history.sqlite');

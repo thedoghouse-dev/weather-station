@@ -225,8 +225,15 @@ let forecastCache;
 async function nwsJSON(url){
  const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(8000),
   headers:{'User-Agent':'WeatherStation/1.0 (https://github.com/thedoghouse-dev/weather-station)',Accept:'application/geo+json'}});
- if(!response.ok)throw Error('NWS '+response.status);
+ if(!response.ok)throw Object.assign(Error('NWS '+response.status),{status:response.status});
  return response.json();
+}
+function nwsFailure(error){
+ if(error.status)return 'HTTP '+error.status;
+ if(error.name==='TimeoutError')return 'timeout';
+ const code=error.cause?.code;
+ if(typeof code==='string'&&/^[A-Z0-9_]{1,48}$/.test(code))return code;
+ return error instanceof TypeError?'request failed':'invalid response';
 }
 async function nwsProperties(url){
  return (await nwsJSON(url)).properties;
@@ -248,6 +255,21 @@ function gridFor(cache){
  }
  return cache.lookup;
 }
+function currentPeriods(periods,now){
+ return periods.filter(p=>Date.parse(p.endTime)>now&&
+  Date.parse(p.startTime)<Date.parse(p.endTime)&&Number.isFinite(p.temperature)&&p.temperatureUnit==='F');
+}
+function displayDaily(cache,periods,fetched,updated){
+ const display=periods.filter(p=>typeof p.isDaytime==='boolean'&&typeof p.shortForecast==='string');
+ if(!display.length)throw Error('Missing day/night forecast');
+ cache.periods=display.map(p=>({
+  date:p.startTime.slice(0,10),end:Date.parse(p.endTime),day:p.isDaytime,f:p.temperature,
+  chance:p.probabilityOfPrecipitation?.value??null,wind:[p.windDirection,p.windSpeed].filter(Boolean).join(' '),
+  summary:p.shortForecast,details:p.detailedForecast||p.shortForecast
+ }));
+ cache.fetched=fetched;
+ cache.updated=updated;
+}
 async function refreshForecast(cache,kind){
  const feed=cache[kind];
  try{
@@ -255,29 +277,29 @@ async function refreshForecast(cache,kind){
   const url=kind==='hourly'?grid+'/hourly':grid;
   const properties=await nwsProperties(url);
   const fetched=Date.now();
-  const valid=properties.periods.filter(p=>Date.parse(p.endTime)>fetched&&
-   Date.parse(p.startTime)<Date.parse(p.endTime)&&Number.isFinite(p.temperature)&&p.temperatureUnit==='F');
+  const valid=currentPeriods(properties.periods,fetched);
   if(!valid.length)throw Error('No current periods');
   if(kind==='daily'){
-   const display=valid.filter(p=>typeof p.isDaytime==='boolean'&&typeof p.shortForecast==='string');
-   if(!display.length)throw Error('Missing day/night forecast');
-   cache.periods=display.map(p=>({
-    date:p.startTime.slice(0,10),end:Date.parse(p.endTime),day:p.isDaytime,f:p.temperature,
-    chance:p.probabilityOfPrecipitation?.value??null,wind:[p.windDirection,p.windSpeed].filter(Boolean).join(' '),
-    summary:p.shortForecast,details:p.detailedForecast||p.shortForecast
-   }));
-   cache.fetched=fetched;
-   cache.updated=Date.parse(properties.updateTime)||Date.parse(properties.generatedAt)||fetched;
+   displayDaily(cache,valid,fetched,Date.parse(properties.updateTime)||Date.parse(properties.generatedAt)||fetched);
   }
   // Keep all valid periods, including the days beyond the five-day strip.
   // NWS supplies ISO start/end with offsets, wind, precipitation and narrative.
   archive.forecast(cache.point,kind,url,fetched,properties,valid);
   feed.retry=fetched+30*60000;
   feed.failed=false;
- }catch{
+ }catch(error){
+  feed.failure=nwsFailure(error);
   cache.grid=null;
   feed.failed=true;
   feed.retry=Date.now()+5*60000;
+  // Read only. A display fallback must never count as a new forecast capture.
+  if(kind==='daily'&&!cache.periods){
+   const now=Date.now(),saved=archive.latestDaily(cache.point,now);
+   if(saved)try{
+    cache.calendar??=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Denver',year:'numeric',month:'2-digit',day:'2-digit'});
+    displayDaily(cache,currentPeriods(saved.periods,now),saved.fetched,saved.updated);
+   }catch{/* Invalid or expired periods leave the strip unavailable. */}
+  }
  }
 }
 function collectForecast(location){
@@ -331,7 +353,8 @@ async function refreshAlerts(cache){
   cache.alerts=[...alerts.values()].sort((a,b)=>severityRank.indexOf(a.severity)-severityRank.indexOf(b.severity)
    ||a.expires-b.expires);
   cache.checked=Date.now();
- }catch{
+ }catch(error){
+  cache.failure=nwsFailure(error);
   cache.alerts=[];
   cache.checked=null;
  }
@@ -469,7 +492,9 @@ const server=createServer(async (req,res)=>{
   for(const kind of ['daily','hourly']){
    const feed=forecastCache?.[kind];
    status[kind]=!feed?'no location':feed.pending?'checking':feed.failed?'retrying':'current';
+   if(feed?.failed)status[kind+'Failure']=feed.failure;
   }
+  if(alertCache?.point===locationPoint(config.location)&&alertCache?.checked===null)status.alertFailure=alertCache.failure;
   return json(status);
  }
  if(req.url==='/api/forecast')return json(await forecastFor(config.location));

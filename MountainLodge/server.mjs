@@ -59,7 +59,7 @@ let configError=false;
 function validate(devices,loading=false){
  if(!Array.isArray(devices)||devices.length<2||devices.length>16)throw Error('Choose between 2 and 16 devices.');
  const names=new Set(),addresses=new Set(Object.values(primary)),ids=new Set();
- return devices.map(({id,name,address},index)=>{
+ return devices.map(({id,name,address,displayGroup},index)=>{
   if(typeof name!=='string'||!name.trim()||name.length>20||/[\x00-\x1f]/.test(name))throw Error('Use 1–20 characters for each name.');
   name=name.trim();
   if(names.has(name.toLowerCase()))throw Error('Give each device a different name.');
@@ -78,7 +78,10 @@ function validate(devices,loading=false){
    throw Error('Use a local sensor address on the outdoor sensor’s network.');
   if(addresses.has(address))throw Error('That address is already in use.');
   addresses.add(address);
-  return {id,name,address};
+  // Older dashboards omit this field when saving unrelated settings.
+  if(displayGroup===undefined)displayGroup=(!loading&&config.devices.find(d=>d.id===id)?.displayGroup)||'none';
+  if(!['none','inside','outside'].includes(displayGroup))throw Error('Choose Inside, Outside or More sensors only.');
+  return {id,name,address,displayGroup};
  });
 }
 function stationLocation(value){

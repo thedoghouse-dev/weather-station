@@ -74,6 +74,8 @@ h2{font-weight:400;margin:0}
 #backgrounds.editing{scroll-padding-bottom:9em}
 #deviceError{color:#ffbca5;margin-bottom:.6em}
 #deviceFields section button{justify-self:end}
+#deviceFields .unitChoice{border:0;padding:.2em 0}
+#deviceFields .unitChoice select{max-width:100%}
 #sensorReadings button{flex:1 1 42%;font-size:.9em}
 #sensorReadings strong{display:block;font-size:1.2em}
 .station>div:first-child,.history h2,#historyStation,#extremes{overflow-wrap:anywhere}

@@ -138,6 +138,39 @@ async function testHub(t){
  return {get,url:()=>url,file,restart:async()=>{await stop();await start()}};
 }
 
+test('display assignments survive old clients, moves and restarts without replacing feeds',async t=>{
+ const {get,url,restart}=await testHub(t);
+ const settings=async()=>(await get('/api/weather')).settings;
+ const save=({version,devices})=>fetch(url()+'/api/devices',{
+  method:'POST',headers:{'X-Station-Settings':'1'},body:JSON.stringify({version,devices})
+ });
+ const initial=await settings();
+ initial.devices.push({name:'Study',address:'10.0.0.33',displayGroup:'inside'},
+  {name:'Greenhouse',address:'10.0.0.34',displayGroup:'outside'},
+  {name:'Bench',address:'10.0.0.35'});
+ assert.equal((await save(initial)).status,200);
+ const first=await settings(),ids=first.devices.map(d=>d.id);
+ const groups=s=>s.devices.slice(2).map(d=>d.displayGroup);
+ assert.deepEqual(groups(first),['inside','outside','none']);
+ for(const d of first.devices)delete d.displayGroup;
+ assert.equal((await save(first)).status,200);
+ const current=await settings();
+ assert.deepEqual(groups(current),['inside','outside','none']);
+ for(const invalid of ['garage',null,{},false]){
+  current.devices[2].displayGroup=invalid;
+  assert.equal((await save(current)).status,400);
+ }
+ current.devices[2].displayGroup='none';
+ current.devices[3].displayGroup='inside';
+ current.devices[4].displayGroup='inside';
+ assert.equal((await save(current)).status,200);
+ await restart();
+ const saved=await settings();
+ assert.deepEqual(groups(saved),['none','inside','inside']);
+ assert.deepEqual(saved.devices.map(d=>d.id),ids);
+ assert.equal((await get('/api/history/'+ids[2]+'/temperature')).points[0][1],33);
+});
+
 test('optional backup reports expose only verified fields and flag stale or invalid results',async t=>{
  const {get,file}=await testHub(t);
  const status=async()=>(await get('/api/weather')).backup;

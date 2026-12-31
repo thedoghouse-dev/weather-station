@@ -13,6 +13,21 @@ function displayValue(key,value){
  return usesDegrees(key)?temperature(value):value;
 }
 let outsideName='Outdoor',insideName='Indoor';
+// Keep display selection separate from the primary feeds and their alerts.
+const rotating={inside:null,outside:null};
+function rotateSensors(now,advance=false){
+ if(!settings)return;
+ for(const group of ['inside','outside']){
+  const extras=settings.devices.slice(2).filter(device=>{
+   const age=now-device.live?.time;
+   return device.displayGroup===group&&age>=-60000&&age<45000&&Number.isFinite(device.live?.f);
+  });
+  const primaryOnline=group==='inside'?!!currentRoom(now):outdoorOnline(now);
+  const choices=primaryOnline?[null,...extras]:extras;
+  const index=choices.findIndex(device=>device?.id===rotating[group]?.id);
+  rotating[group]=choices[index<0?0:advance?(index+1)%choices.length:index]??null;
+ }
+}
 const fmt=options=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Denver',...options});
 const dayStamp=fmt({month:'short',day:'numeric'});
 const time=fmt({hour:'numeric',minute:'2-digit'}),date=fmt({weekday:'long',month:'short',day:'numeric'});
@@ -22,8 +37,9 @@ function outdoorOnline(now){
  const t=weather?.values?.temperature?.time;
  return !!(t&&!failed&&!weather.problem&&now-t<180000&&now-t>=-60000);
 }
-function clock(){
+function clock(advance=false){
  const now=Date.now();
+ rotateSensors(now,advance);
  if(summaryDay!==ordinal(now))updateToday(now);
  $('#clock').textContent=time.format(now);
  $('#date').textContent=date.format(now);
@@ -232,6 +248,7 @@ function updateRoomWarning(now){
   const degrees=value=>temperature(value).toFixed(1)+tempUnit;
   message=missing?'Indoor temperature unavailable · Low warning paused':
    'Low indoor temperature · '+degrees(f)+' · Limit '+degrees(limit);
+  if(settings.devices.some(d=>d.displayGroup==='inside'))message=insideName+' · '+message;
  }
  for(const el of [$('#roomWarning'),$('#saverWarning')]){
   if(el.textContent!==message)el.textContent=message;
@@ -439,6 +456,7 @@ async function loadArchive(name){
   if(name===extraChart.id+'/'+selected)draw();
   updateToday(Date.now());
  }
+ if(saver.open&&[rotating.inside,rotating.outside].some(d=>d&&name===d.id+'/temperature'))renderSaver(Date.now());
  if(trendHours===24)clock();
  if(ordinal(Date.now()-dayMs)===ordinal(Date.now()))updateToday(Date.now());
  if(hours>24&&(name===selected||(comparing||differenceMode)&&comparisonKeys().includes(name)))draw();
@@ -1525,14 +1543,22 @@ function updateSimple(now,live){
   const entry=weather?.values?.[key];
   return live&&entry&&now-entry.time<180000&&now-entry.time>=-60000?entry.value:null;
  };
- function station(id,f,rh,hpa,dew){
+ function station(id,name,f,rh,hpa,dew){
+  const indoor=id==='#simpleInside',prefix=indoor?'indoor-':'';
+  $(id+' > div').textContent=name;
+  const label=$(indoor?'#simpleIndoorDial .dialTitle':'#simpleOutdoorDial .dialTitle');
+  label.textContent=name.toUpperCase();
+  label.setAttribute('font-size',Math.min(16,140/name.length));
+  for(const el of document.querySelectorAll('[data-history="'+prefix+'temperature"]')){
+   el.title=name+' temperature history';
+   el.setAttribute('aria-label',el.title);
+  }
   const valid=Number.isFinite(f);
   const readingText=valid?temperature(f).toFixed(1):'—';
   $(id+' .degrees span').textContent=readingText;
   $(id+' .degrees').classList.toggle('wide',readingText.length>4);
-  const indoor=id==='#simpleInside',prefix=indoor?'indoor-':'';
   function reading(metric,text,description){
-   const label=(indoor?insideName:outsideName)+' '+description+' · Show history';
+   const label=name+' '+description+' · Show history';
    for(const el of document.querySelectorAll('[data-history="'+prefix+metric+'"]')){
     el.querySelector('span').textContent=text;
     el.title=label;
@@ -1547,12 +1573,14 @@ function updateSimple(now,live){
   reading('pressure',pressure,'barometric pressure '+pressure+' hPa');
   if(document.body.classList.contains('vintage'))simpleDials[id].update(f);
  }
- station('#simpleOutside',outside('temperature'),outside('humidity'),outside('pressure'),outside('dewpoint'));
- const room=currentRoom(now);
- station('#simpleInside',room?.f,room?.rh,room?.hpa,room?.dewpoint);
+ const out=rotating.outside?.live??{f:outside('temperature'),rh:outside('humidity'),hpa:outside('pressure'),dewpoint:outside('dewpoint')};
+ const room=rotating.inside?.live??currentRoom(now);
+ station('#simpleOutside',rotating.outside?.name??outsideName,out.f,out.rh,out.hpa,out.dewpoint);
+ station('#simpleInside',rotating.inside?.name??insideName,room?.f,room?.rh,room?.hpa,room?.dewpoint);
  drawTemperatureTrend(now);
  $('#simpleCurrent').textContent=outside('freeze-time')??'—';
- $('#freezeButton').setAttribute('aria-label','Current freeze '+$('#simpleCurrent').textContent+' · Show freeze history');
+ $('#freezeButton').title=outsideName+' · Show freeze history';
+ $('#freezeButton').setAttribute('aria-label',outsideName+' · Current freeze '+$('#simpleCurrent').textContent+' · Show freeze history');
 }
 function showTimedHistory(dialog){
  dialog.showModal();
@@ -1627,7 +1655,10 @@ function historyTrigger(el,name){
    if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}
   };
  }
- el.onclick=()=>openSimpleHistory(name);
+ el.onclick=()=>{
+  const device=rotating[name.startsWith('indoor-')?'inside':'outside'];
+  openSimpleHistory(device?metric:name,device);
+ };
 }
 function dialTrigger(id,name,className){
  const button=document.createElement('button');
@@ -1896,30 +1927,18 @@ function applyDevices(next){
  $('#temperatureTrend').setAttribute('aria-label','Compare '+outsideName+' and '+insideName+' temperatures over the last 24 hours. Dotted line marks freezing at '+freezing+tempUnit+'.');
  buildRows();
  $('#trendPicker p').textContent='Choose how far back to compare readings from '+insideName+' and '+outsideName+'.';
- $('#simpleOutside > div').textContent=outsideName;
- $('#simpleInside > div').textContent=insideName;
- const longest=Math.max(outsideName.length,insideName.length);
+ const longest=Math.max(outsideName.length,insideName.length,...extras.filter(d=>d.displayGroup==='inside'||d.displayGroup==='outside').map(d=>d.name.length));
  $('.panorama').style.setProperty('--name-size',Math.max(1.45,29/longest)+'em');
- for(const [id,name] of [['#simpleOutdoorDial',outsideName],['#simpleIndoorDial',insideName]]){
-  const label=$(id+' .dialTitle');
-  label.textContent=name.toUpperCase();
-  label.setAttribute('font-size',Math.min(16,140/name.length));
- }
  for(const [key,chart] of Object.entries(charts)){
   const label=chart.title.toLowerCase();
   graphTypes[key]={...chart,title:outsideName==='Outdoor'?chart.title:outsideName+' '+label};
   graphTypes['indoor-'+key].title=insideName+' '+label;
  }
- for(const el of document.querySelectorAll('[data-history]')){
-  const key=el.dataset.history;
-  el.title=(graphTypes[key].metric?insideName:outsideName)+' '+(graphTypes[key].metric||key)+' history';
-  el.setAttribute('aria-label',el.title);
- }
  selectChart(selected,comparing,differenceMode);
 }
 const deviceDialog=$('#deviceSettings'),deviceFields=$('#deviceFields');
 let editingVersion;
-function deviceRow({id='',name='',address=''}){
+function deviceRow({id='',name='',address='',displayGroup='none'}){
  const row=document.createElement('section');
  row.dataset.id=id;
  function field(labelText,key,value){
@@ -1932,9 +1951,18 @@ function deviceRow({id='',name='',address=''}){
   label.append(input);
   row.append(label);
  }
- const role=id==='outdoor'?'Outdoor sensor · tracks freezes':id==='indoor'?'Indoor sensor':'Sensor name';
+ const role=id==='outdoor'?'Outside · primary sensor':id==='indoor'?'Inside · primary sensor':'Sensor name';
  field(role,'name',name);
  if(id!=='outdoor'&&id!=='indoor'){
+  const label=document.createElement('label'),group=document.createElement('select');
+  label.className='unitChoice';
+  group.name='displayGroup';
+  group.add(new Option('More sensors only','none'));
+  group.add(new Option('Inside','inside'));
+  group.add(new Option('Outside','outside'));
+  group.value=displayGroup;
+  label.append('Show on dashboard',group);
+  row.append(label);
   field('Local IP address','address',address);
   const remove=document.createElement('button');
   remove.type='button';
@@ -2030,6 +2058,7 @@ function devicePayload(){
  const location=lat?{latitude:Number(lat),longitude:Number(lon),name:placeName}:null;
  const devices=Array.from(deviceFields.children,row=>({
   id:row.dataset.id,name:row.querySelector('[name=name]').value.trim(),
+  displayGroup:row.querySelector('[name=displayGroup]')?.value,
   address:row.querySelector('[name=address]')?.value.trim()
  }));
  const indoorLowF=lowMode.value==='on'?editingLowF:null;
@@ -2537,9 +2566,15 @@ function renderSaver(now){
   graph.innerHTML=parts.join('');
   el.querySelector('.saverChange').textContent=change+' · 1 hour';
  }
- reading($('#saverOutside'),outsideName,weather?.history,outdoorOnline(now)?weather.values.temperature:null);
+ function display(el,device,name,history,live){
+  if(!device)return reading(el,name,history,live);
+  const key=device.id+'/temperature';
+  loadArchive(key);
+  reading(el,device.name,archives.get(key)?.points,{time:device.live.time,value:device.live.f});
+ }
+ display($('#saverOutside'),rotating.outside,outsideName,weather?.history,outdoorOnline(now)?weather.values.temperature:null);
  const room=currentRoom(now);
- reading($('#saverInside'),insideName,indoorRecent.temperature,room?{time:indoorLiveTime,value:room.f}:null);
+ display($('#saverInside'),rotating.inside,insideName,indoorRecent.temperature,room?{time:indoorLiveTime,value:room.f}:null);
 }
 function renderSaverRange(range,rows,current){
  // Include a new extreme immediately, before the next minute is logged.
@@ -2559,7 +2594,12 @@ new ResizeObserver(()=>{if(saver.open)renderSaver(Date.now())}).observe(saver);
 
 const initialTheme=localStorage.simpleView==='false'?'data':localStorage.theme;
 setTheme(['data','vintage'].includes(initialTheme)?initialTheme:'lodge');
-setInterval(clock,5000);
+let rotationTicks=0;
+setInterval(()=>{
+ const advance=++rotationTicks>=2&&!historyDialog.open&&!document.querySelector('[data-history]:active');
+ if(advance)rotationTicks=0;
+ clock(advance);
+},5000);
 setInterval(()=>{if(alertData?.checked)renderAlerts()},5000);
 poll();
 

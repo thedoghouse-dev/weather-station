@@ -319,7 +319,9 @@
    </label>
    <p>Shows a warning on every dashboard and screensaver. Clears when the indoor temperature rises above the limit.</p>
   </section>
-  <p>Device names appear on every screen connected to this hub. Renaming keeps each sensor’s history.</p>
+  <h3>Sensor rotation</h3>
+  <p>Assign extra sensors to Inside or Outside. Online sensors take turns every 10 seconds on Digital, Analog and the screensaver. Each keeps its own history.</p>
+  <p>The first two sensors stay in place for the 24-hour comparison, freeze tracking and indoor low warning.</p>
   <div id="deviceFields"></div>
   <button type="button" id="addSensor">+ Add sensor</button>
   <p>Additional Wi-Fi sensors need a fixed local IP and a compatible /readings endpoint. Find their readings under ☰ → More sensors.</p>
@@ -373,6 +375,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.55</b> Assign extra sensors to Inside or Outside in Settings. Digital, Analog and the screensaver rotate through online sensors every 10 seconds. Tap a reading on the dashboard for that sensor’s history.</li>
     <li><b>1.0.54</b> Add appointments on the Hub using the on-screen keyboard, a writable Google Calendar, and Mountain Time or All day. Requires Calendar authorization.</li>
     <li><b>1.0.53</b> Allow slower connections to reach NWS forecasts and alerts while keeping the overall request timeout unchanged.</li>
     <li><b>1.0.52</b> If NWS is unavailable after a restart, show a labeled cached forecast for the same location for up to six hours from its last successful fetch.</li>

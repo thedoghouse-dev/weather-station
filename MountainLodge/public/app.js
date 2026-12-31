@@ -580,9 +580,107 @@ function setupAgenda(){
  let data,previous='',next=0,loading=false;
  const notice=$('#taskNotice'),message=notice.querySelector('span'),undo=notice.querySelector('button');
  let active=null,hideTimer;
+ const editor=$('#taskEditor'),form=$('#taskForm'),title=$('#taskTitle'),due=$('#taskDate');
+ const choices=$('#taskList'),keys=$('#taskKeys'),status=$('#taskStatus'),choose=$('#chooseDate');
+ const addButtons=[$('#taskMenu'),$('#agendaAdd')];
+ const stationDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Denver',year:'numeric',month:'2-digit',day:'2-digit'});
+ let saving=false,shift=false,symbols=false;
+ function drawKeys(){
+  keys.replaceChildren();
+  const rows=symbols?['1234567890','@#$%&*-+=',"()/:;!?_'\""]:['qwertyuiop','asdfghjkl','zxcvbnm'];
+  for(const chars of [...rows,null]){
+   const row=document.createElement('div');
+   const labels=chars?[...(shift?chars.toUpperCase():chars)]:[symbols?'ABC':'123',',','Space','.','⌫'];
+   if(!symbols&&chars===rows[2])labels.unshift('Shift');
+   for(const label of labels){
+    const key=document.createElement('button');
+    key.type='button';
+    key.textContent=label;
+    if(label.length>1||label==='⌫')key.className='wide';
+    if(label==='Space')key.classList.add('spaceKey');
+    if(label==='Shift')key.setAttribute('aria-pressed',String(shift));
+    if(label==='⌫')key.setAttribute('aria-label','Backspace');
+    row.append(key);
+   }
+   keys.append(row);
+  }
+ }
+ keys.onpointerdown=e=>e.preventDefault();
+ keys.onclick=e=>{
+  if(e.target.tagName!=='BUTTON'||saving)return;
+  const key=e.target.textContent;
+  title.focus({preventScroll:true});
+  if(key==='Shift'){shift=!shift;return drawKeys()}
+  if(key==='123'||key==='ABC'){symbols=!symbols;shift=false;return drawKeys()}
+  let start=title.selectionStart;
+  const end=title.selectionEnd;
+  if(key==='⌫'&&start===end&&start)start-=[...title.value.slice(0,start)].pop().length;
+  const insert=key==='⌫'?'':key==='Space'?' ':key;
+  if(title.value.length-end+start+insert.length<=title.maxLength){
+   title.setRangeText(insert,start,end,'end');
+   title.dispatchEvent(new Event('input'));
+  }
+  if(shift&&insert.trim()){shift=false;drawKeys()}
+ };
+ title.oninput=()=>{$('#taskSave').disabled=!title.value.trim()};
+ function selectDay(offset){
+  const today=stationDate.format(Date.now());
+  due.min=today;
+  due.hidden=offset!==null;
+  choose.hidden=!due.hidden;
+  for(const option of form.querySelectorAll('[data-day]'))option.setAttribute('aria-pressed',String(Number(option.dataset.day)===offset));
+  if(offset!==null)due.value=new Date(Date.parse(today)+offset*86400000).toISOString().slice(0,10);
+  else{due.focus();due.showPicker?.()}
+ }
+ for(const option of form.querySelectorAll('[data-day]'))option.onclick=()=>selectDay(Number(option.dataset.day));
+ choose.onclick=()=>selectDay(null);
+ for(const add of addButtons)add.onclick=()=>{
+  if(active||loading||!data?.lists?.length)return;
+  if(add===$('#taskMenu'))dismissMenu();
+  dialog.close();
+  form.reset();
+  choices.replaceChildren(...data.lists.map(group=>new Option(group.title,group.key)));
+  shift=true;symbols=false;
+  selectDay(0);drawKeys();title.oninput();
+  status.textContent='';
+  editor.showModal();
+  title.focus();
+ };
+ $('#taskCancel').onclick=()=>editor.close();
+ editor.oncancel=e=>{if(saving)e.preventDefault()};
+ editor.onclose=()=>{title.value='';choices.replaceChildren();tick()};
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(saving||!title.value.trim()||!choices.value)return;
+  const payload={title:title.value.trim(),list:choices.value,due:due.value};
+  saving=form.querySelector('fieldset').disabled=true;
+  status.textContent='Saving to Google Tasks…';
+  try{
+   const response=await fetch('http://127.0.0.1:8733/create',{
+    method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload),signal:AbortSignal.timeout(25000)
+   });
+   if(response.status!==201){
+    if(response.status===400){status.textContent='Check the title and date.';return}
+    if(response.status===409){status.textContent='List or day changed. Cancel and reopen Add Task.';next=0;return}
+    throw Error();
+   }
+   data=await response.json();
+   editor.close();
+   document.body.append(notice);
+   clearTimeout(hideTimer);
+   finish('Saved to Google Tasks');
+  }catch{
+   status.textContent='Save unconfirmed. Check Google Tasks before adding it again.';
+   next=0;
+  }finally{saving=form.querySelector('fieldset').disabled=false}
+ };
  button.onclick=()=>{dialog.append(notice);showTimedHistory(dialog)};
  dialog.addEventListener('close',()=>{if(!dialog.open)document.body.append(notice)});
  function controls(){
+  for(const add of addButtons){
+   add.hidden=!data?.lists?.length;
+   add.disabled=!!active||loading;
+  }
   for(const check of list.querySelectorAll('.taskCheck'))check.disabled=!!active||loading;
  }
  function finish(text){
@@ -678,7 +776,7 @@ function setupAgenda(){
   controls();
  }
  async function tick(){
-  if(active)return;
+  if(active||editor.open)return;
   const now=Date.now();
   render(now);
   if(loading||now<next&&(!data||now<data.until))return;

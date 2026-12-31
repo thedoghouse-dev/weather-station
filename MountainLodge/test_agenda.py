@@ -16,6 +16,49 @@ def feed(*events):
 
 
 class CalendarTests(unittest.TestCase):
+    def test_insert(self):
+        with HTTPServer(("127.0.0.1", 0), Agenda) as server, patch("agenda.task_session") as auth:
+            session = MagicMock()
+            auth.return_value.__enter__.return_value = session
+            server.key = datetime.now(ZONE).date()
+            server.groups = {"one": {"id": "a"}, "two": {"id": "b/c"}}
+            server.targets = {}
+            server.body = json.dumps(dict(lists=[dict(key=k) for k in server.groups], tasks=[])).encode()
+
+            def send(key="two", title="  Test  ", due=server.key.isoformat(), origin=ORIGIN):
+                thread = Thread(target=server.handle_request)
+                thread.start()
+                conn = HTTPConnection(*server.server_address, timeout=3)
+                conn.request("POST", "/create", json.dumps(dict(list=key, title=title, due=due)),
+                             {"Content-Type": "text/plain", "Host": HOST, "Origin": origin})
+                response = conn.getresponse()
+                response.read()
+                conn.close()
+                thread.join()
+                return response.status
+
+            self.assertEqual(send(origin="https://example.org"), 403)
+            self.assertEqual(send(key="bad"), 409)
+            self.assertEqual(send(title=" "), 400)
+            self.assertEqual(send(due="2000-01-01"), 400)
+            auth.assert_not_called()
+            session.post.return_value.json.return_value = {"id": "new"}
+            self.assertEqual(send(), 201)
+            auth.assert_called_once_with(write=True)
+            session.post.assert_called_once_with(
+                "https://tasks.googleapis.com/tasks/v1/lists/b%2Fc/tasks",
+                json={"title": "Test", "due": server.key.isoformat()+"T00:00:00.000Z"},
+                timeout=12, allow_redirects=False)
+            task = json.loads(server.body)["tasks"][0]
+            self.assertEqual(server.targets[task["action"]][:2], ("b/c", "new"))
+            self.assertEqual(send(), 409)
+            self.assertEqual(send("one", due="2099-01-01"), 201)
+            self.assertEqual(len(json.loads(server.body)["tasks"]), 1)
+            session.post.side_effect = TimeoutError
+            key = json.loads(server.body)["lists"][0]["key"]
+            self.assertEqual(send(key), 502)
+            self.assertEqual(send(key), 409)
+
     def test_completion(self):
         with HTTPServer(("127.0.0.1", 0), Agenda) as server, patch("agenda.task_session") as auth:
             session = MagicMock()

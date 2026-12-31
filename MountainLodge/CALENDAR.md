@@ -2,6 +2,10 @@
 
 Digital and Analog show the current or next timed appointment, then all-day events if no timed appointment remains. Tap to see all remaining events for today in Mountain Time. The card disappears after the last event, on an empty day or if the service is unavailable. Google may cache updates. The Hub checks every five minutes.
 
+## Adding tasks
+
+With Tasks write access, choose **☰ → Add Task** even on an empty day, or tap **＋ Add Task** in the agenda. Use the on-screen keyboard, select a Google Tasks list and choose Today, Tomorrow or Choose date. Save sends one task to Google. Today's tasks appear immediately after confirmation. Future tasks appear on their scheduled day in Mountain Time. Check Google before retrying an unconfirmed save. Anyone at the touchscreen can add tasks.
+
 ## Completing tasks on the touchscreen
 
 For optional completion, add `--complete` to the desktop connection command below. Google grants full Tasks access. The Hub only offers completion for listed tasks, using short-lived action tokens and the kiosk origin. Calendar access stays read-only. Anyone using the touchscreen can complete tasks. Keep the Pi and its local accounts trusted.

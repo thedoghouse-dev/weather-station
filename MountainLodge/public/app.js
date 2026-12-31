@@ -572,6 +572,53 @@ function updateSky(now){
  $('#editLocation').disabled=!settings;
 }
 for(const button of document.querySelectorAll('.sky,.simpleSky'))button.onclick=()=>showTimedHistory($('#skyInfo'));
+
+// Only the touchscreen talks to its own loopback service. No event data in shared settings.
+if(location.origin==='http://127.0.0.1:8732') setupAgenda();
+function setupAgenda(){
+ const button=$('#agenda'),dialog=$('#agendaInfo'),list=$('#agendaList');
+ let data,previous='',next=0,loading=false;
+ button.onclick=()=>showTimedHistory(dialog);
+ function render(now){
+  const events=data&&now<data.until?data.events.filter(event=>event.end>now):[];
+  const first=events.find(event=>!event.allDay)||events[0];
+  const soon=first&&!first.allDay&&first.start>now&&first.start-now<=1800000;
+  const label=event=>event.allDay?'All day':event.start<=now?'Now · until '+time.format(event.end):time.format(event.start);
+  const key=JSON.stringify([events,events.map(label),soon]);
+  if(previous===key)return;
+  previous=key;
+  button.hidden=!first;
+  button.parentElement.classList.toggle('scheduled',!!first);
+  button.classList.toggle('soon',!!soon);
+  $('#agendaTime').textContent=first?'Today · '+label(first)+(events.length>1?'  +'+(events.length-1):''):'';
+  $('#agendaTitle').textContent=first?.title||'';
+  list.replaceChildren();
+  if(!first){dialog.close();return}
+  for(const event of events){
+   const row=document.createElement('p'),when=document.createElement('b'),title=document.createElement('bdi');
+   when.textContent=label(event);
+   title.textContent=event.title;
+   row.append(when,title);
+   list.append(row);
+  }
+ }
+ async function tick(){
+  const now=Date.now();
+  render(now);
+  if(loading||now<next&&(!data||now<data.until))return;
+  loading=true;
+  try{
+   const response=await fetch('http://127.0.0.1:8733/today',{cache:'no-store',signal:AbortSignal.timeout(25000)});
+   data=response.status===200?await response.json():null;
+  }catch{data=null}
+  loading=false;
+  next=Date.now()+(data?300000:60000);
+  render(Date.now());
+ }
+ tick();
+ setInterval(tick,15000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+}
 $('#editLocation').onclick=()=>{
  $('#skyInfo').close();
  $('#settings').click();

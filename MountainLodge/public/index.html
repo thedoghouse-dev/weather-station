@@ -90,6 +90,7 @@
  <div class="simpleTop"><span id="simpleDate"></span>
   <span id="simpleTime"></span></div>
  <div class="panorama">
+  <div class="skyAgenda">
   <button class="simpleSky" aria-haspopup="dialog">
    <span><span id="skyStartLabel">Sunrise</span><b id="skyStart"></b></span>
    <svg class="skyIcon" viewBox="0 0 64 64" aria-hidden="true"></svg>
@@ -105,6 +106,10 @@
    </span>
    <small id="phaseName"></small>
   </button>
+  <button id="agenda" hidden aria-haspopup="dialog" aria-controls="agendaInfo">
+   <b id="agendaTime"></b><span id="agendaTitle" dir="auto"></span>
+  </button>
+  </div>
   <div class="station" id="simpleOutside">
    <div>Outdoor</div><div class="degrees"><span>—</span><sup>°F</sup></div><div class="rh">Connecting…</div>
    <button class="stationPressure">—</button>
@@ -132,6 +137,11 @@
   <button id="freezeButton" aria-haspopup="dialog" aria-controls="freezes" title="Current freeze · Show freeze history"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#iceCube"/></svg><b id="simpleCurrent">—</b></button>
  </div>
 </section>
+<dialog class="devicePanel" id="agendaInfo" aria-labelledby="agendaHeading">
+ <form method="dialog"><button autofocus>Close ×</button></form>
+ <h2 id="agendaHeading">Today’s appointments</h2>
+ <div id="agendaList"></div>
+</dialog>
 <section id="forecast" hidden aria-label="Five-day National Weather Service forecast"></section>
 <dialog class="devicePanel" id="forecastInfo" aria-labelledby="forecastHeading">
  <form method="dialog"><button autofocus>Close ×</button></form>
@@ -334,6 +344,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.48</b> Show today's next appointment between the temperatures on a Hub with the optional local Google Calendar service. Tap for today's agenda. Empty days keep the original layout.</li>
     <li><b>1.0.47</b> Choose Disabled, USB flash drive or Network server in Settings on stations with the backup service. Each destination keeps its own queue.</li>
     <li><b>1.0.46</b> About shows the last successful backup and queued backups on stations with backup reporting enabled.</li>
     <li><b>1.0.45</b> Set an optional indoor low temperature warning in Settings for all dashboards and screensavers.</li>

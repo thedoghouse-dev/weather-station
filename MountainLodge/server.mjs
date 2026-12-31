@@ -433,7 +433,7 @@ async function photoRequest(req,send){
  }catch{return fail(503,'Photo storage unavailable')}
 }
 const server=createServer(async (req,res)=>{
- const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':type==='image/png'?'private, max-age=3600':'no-store','Content-Security-Policy':"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",'X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'});res.end(data)};
+ const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':type==='image/png'?'private, max-age=3600':'no-store','Content-Security-Policy':"default-src 'self'; connect-src 'self' http://127.0.0.1:8733; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",'X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'});res.end(data)};
  if(req.headers.host!==host+':'+port)return send(403,'text/plain','Forbidden');
  if(req.url.startsWith('/api/photos'))return photoRequest(req,send);
  if(req.method==='POST'&&req.url==='/api/devices')return saveDevices(req,send);

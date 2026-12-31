@@ -1,0 +1,13 @@
+[Unit]
+Description=Weather Station local calendar
+
+[Service]
+ExecStart=%h/weather-calendar/venv/bin/python %h/weather-calendar/agenda.py
+Restart=on-failure
+RestartSec=15
+MemoryMax=256M
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=default.target

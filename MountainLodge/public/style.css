@@ -72,7 +72,49 @@ h2{font-weight:400;margin:0}
 #backgrounds .gallery button[data-order]::before{content:attr(data-order)}
 #backgrounds.editing .gallery button+button{display:none}
 #backgrounds.editing{scroll-padding-bottom:9em}
-#deviceError{color:#ffbca5;margin-bottom:.6em}
+#deviceSettings{
+ inset:0;margin:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;
+ border:0;border-radius:0;padding:0;overflow:hidden;font-size:clamp(19px,2.25vw,26px);
+ --gutter:max(4%,(100% - 46em)/2)
+}
+#deviceForm{height:100%;display:flex;flex-direction:column}
+.settingsBar,#deviceForm footer,#deviceError{
+ flex:none;padding:.45em var(--gutter);display:flex;align-items:center;justify-content:space-between;gap:.5em
+}
+.settingsBar{border-bottom:1px solid var(--gold)}
+.settingsLinks{display:flex;gap:.35em}
+#deviceForm button,#deviceForm select,#manualPlace summary{min-height:50px}
+#deviceForm button{border-color:#ab9156;padding:.4em .75em}
+#deviceForm button:hover,#deviceForm button:focus-visible{outline:2px solid var(--gold)}
+#settingsScroll{
+ flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:.7em;
+ padding:.7em var(--gutter) 1.5em;scrollbar-color:var(--gold) transparent;overflow-wrap:anywhere
+}
+#settingsScroll h3{margin:0;color:var(--gold);font-size:1.25em}
+#settingsScroll p{font-size:1em;line-height:1.45}
+#settingsScroll section>*{min-width:0}
+#settingsScroll section,#settingsScroll .unitChoice{padding-block:.65em}
+#settingsScroll section .unitChoice{padding:0}
+#settingsScroll #sensorSettingsHeading{margin-top:.8em}
+#deviceForm footer{border-top:1px solid var(--line)}
+#deviceError{color:#ffbca5;max-height:22dvh;overflow:auto;display:block}
+#deviceError:empty{display:none}
+@media(min-width:850px){
+ #deviceFields section{grid-template-columns:1fr 1fr;align-items:end;column-gap:1em}
+ #deviceFields .unitChoice{display:grid;gap:.25em;justify-content:stretch}
+ #deviceFields select{width:100%;padding:.6em}
+}
+@media(max-width:680px){
+ .settingsBar{flex-direction:column;gap:.25em}
+ #settingsHeading{font-size:1.3em}
+ .settingsLinks{width:100%}
+ #deviceForm .settingsLinks button{flex:1;padding:.3em .1em}
+}
+@media(max-height:480px){
+ #settingsHeading{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .settingsBar,#deviceForm footer{padding-block:.18em}
+ .settingsLinks{margin:auto}
+}
 #deviceFields section button{justify-self:end}
 #deviceFields .unitChoice{border:0;padding:.2em 0}
 #deviceFields .unitChoice select{max-width:100%}
@@ -329,7 +371,6 @@ body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-ind
 #placeResults button{display:block;margin-top:.35em;width:100%}
 #locationFields a,#locationName,#manualPlace summary{color:var(--gold)}
 #manualPlace summary{cursor:pointer}
-#locationFields strong{font-size:1.2em;white-space:normal}
 .station{width:34%;text-shadow:0 .2em .9em #001710}
 .station>div:first-child{font-size:min(3.4em,var(--name-size,3.4em));color:var(--brass);text-transform:uppercase;letter-spacing:.15em}
 .degrees{font-size:12.5em;letter-spacing:-.055em;line-height:1.1;white-space:nowrap}

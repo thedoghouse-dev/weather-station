@@ -2065,6 +2065,14 @@ function devicePayload(){
  return JSON.stringify({version:editingVersion,devices,location,
   backupMode:backupMode.value===originalBackup?undefined:backupMode.value,temperatureUnit:$('#temperatureUnit').value,indoorLowF});
 }
+const settingsScroll=$('#settingsScroll');
+for(const button of document.querySelectorAll('.settingsLinks button')){
+ button.onclick=()=>{
+  const heading=document.getElementById(button.dataset.jump);
+  heading.focus({preventScroll:true});
+  heading.scrollIntoView({block:'start'});
+ };
+}
 $('#settings').onclick=()=>{
  dismissMenu();
  selectPlace(settings.location);
@@ -2086,6 +2094,7 @@ $('#settings').onclick=()=>{
  $('#deviceError').textContent=settings.configError?'Check the device configuration on the hub before editing.':'';
  $('#saveDevices').disabled=settings.configError;
  deviceDialog.showModal();
+ settingsScroll.scrollTop=0;
 };
 $('#cancelDevices').onclick=()=>deviceDialog.close();
 $('#addSensor').onclick=()=>deviceRow({}).querySelector('input').focus();

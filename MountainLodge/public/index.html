@@ -280,7 +280,16 @@
 </dialog>
 <dialog class="devicePanel" id="deviceSettings" aria-labelledby="settingsHeading">
  <form id="deviceForm">
-  <h2 id="settingsHeading">Settings</h2>
+  <div class="settingsBar">
+   <h2 id="settingsHeading">Settings</h2>
+   <div class="settingsLinks" role="group" aria-label="Jump to section">
+    <button type="button" data-jump="generalHeading" autofocus>General</button>
+    <button type="button" data-jump="sensorSettingsHeading">Sensors</button>
+    <button type="button" data-jump="locationHeading">Location</button>
+   </div>
+  </div>
+  <div id="settingsScroll" tabindex="0" role="region" aria-label="Settings options">
+  <h3 id="generalHeading" tabindex="-1">General</h3>
   <div class="unitChoice">
    <label for="saverDelay">Screensaver on this browser</label>
    <select id="saverDelay">
@@ -319,14 +328,14 @@
    </label>
    <p>Shows a warning on every dashboard and screensaver. Clears when the indoor temperature rises above the limit.</p>
   </section>
-  <h3>Sensor rotation</h3>
+  <h3 id="sensorSettingsHeading" tabindex="-1">Sensors</h3>
   <p>Assign extra sensors to Inside or Outside. Online sensors take turns every 10 seconds on Digital, Analog and the screensaver. Each keeps its own history.</p>
   <p>The first two sensors stay in place for the 24-hour comparison, freeze tracking and indoor low warning.</p>
   <div id="deviceFields"></div>
   <button type="button" id="addSensor">+ Add sensor</button>
   <p>Additional Wi-Fi sensors need a fixed local IP and a compatible /readings endpoint. Find their readings under ☰ → More sensors.</p>
   <section id="locationFields">
-   <strong>Station location</strong>
+   <h3 id="locationHeading" tabindex="-1">Station location</h3>
    <div id="locationName"></div>
    <label>US ZIP, city and state, or full address<input id="place" maxlength="200" placeholder="ZIP or City, ST" autocomplete="off"></label>
    <button id="findPlace" type="button">Find location</button>
@@ -340,6 +349,7 @@
    </details>
    <button type="button" id="clearPlace">Clear location</button>
   </section>
+  </div>
   <div role="alert" id="deviceError"></div>
   <footer><button type="button" id="cancelDevices">Cancel</button><button id="saveDevices">Save changes</button></footer>
  </form>
@@ -375,6 +385,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.56</b> Settings fills the screen with larger text and controls. Jump to General, Sensors or Location and save from anywhere on the page.</li>
     <li><b>1.0.55</b> Assign extra sensors to Inside or Outside in Settings. Digital, Analog and the screensaver rotate through online sensors every 10 seconds. Tap a reading on the dashboard for that sensor’s history.</li>
     <li><b>1.0.54</b> Add appointments on the Hub using the on-screen keyboard, a writable Google Calendar, and Mountain Time or All day. Requires Calendar authorization.</li>
     <li><b>1.0.53</b> Allow slower connections to reach NWS forecasts and alerts while keeping the overall request timeout unchanged.</li>

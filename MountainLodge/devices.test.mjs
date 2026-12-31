@@ -145,6 +145,8 @@ test('display assignments survive old clients, moves and restarts without replac
   method:'POST',headers:{'X-Station-Settings':'1'},body:JSON.stringify({version,devices})
  });
  const initial=await settings();
+ initial.devices[0].room='Front Porch';
+ initial.devices[1].room='Bedroom';
  initial.devices.push({name:'Study',address:'10.0.0.33',displayGroup:'inside'},
   {name:'Greenhouse',address:'10.0.0.34',displayGroup:'outside'},
   {name:'Bench',address:'10.0.0.35'});
@@ -152,7 +154,8 @@ test('display assignments survive old clients, moves and restarts without replac
  const first=await settings(),ids=first.devices.map(d=>d.id);
  const groups=s=>s.devices.slice(2).map(d=>d.displayGroup);
  assert.deepEqual(groups(first),['inside','outside','none']);
- for(const d of first.devices)delete d.displayGroup;
+ assert.deepEqual(first.devices.map(d=>d.room),['Front Porch','Bedroom','','','']);
+ for(const d of first.devices){delete d.displayGroup;delete d.room}
  assert.equal((await save(first)).status,200);
  const current=await settings();
  assert.deepEqual(groups(current),['inside','outside','none']);
@@ -161,12 +164,19 @@ test('display assignments survive old clients, moves and restarts without replac
   assert.equal((await save(current)).status,400);
  }
  current.devices[2].displayGroup='none';
+ for(const invalid of ['x'.repeat(21),'x\ny',null,{}]){
+  current.devices[2].room=invalid;
+  assert.equal((await save(current)).status,400);
+ }
+ current.devices[2].room=' Office ';
+ current.devices[1].room='';
  current.devices[3].displayGroup='inside';
  current.devices[4].displayGroup='inside';
  assert.equal((await save(current)).status,200);
  await restart();
  const saved=await settings();
  assert.deepEqual(groups(saved),['none','inside','inside']);
+ assert.deepEqual(saved.devices.map(d=>d.room),['Front Porch','','Office','','']);
  assert.deepEqual(saved.devices.map(d=>d.id),ids);
  assert.equal((await get('/api/history/'+ids[2]+'/temperature')).points[0][1],33);
 });

@@ -15,6 +15,11 @@ function displayValue(key,value){
 let outsideName='Outdoor',insideName='Indoor';
 // Keep display selection separate from the primary feeds and their alerts.
 const rotating={inside:null,outside:null};
+function sensorRoom(indoor){
+ const device=(indoor?rotating.inside:rotating.outside)??settings?.devices[indoor?1:0];
+ if(!device)return '';
+ return device.room||(/^(inside|outside|indoor|outdoor)$/i.test(device.name)?'':device.name);
+}
 function rotateSensors(now,advance=false){
  if(!settings)return;
  for(const group of ['inside','outside']){
@@ -344,6 +349,7 @@ function buildRows(){
   const row=dataTable.insertRow(),head=document.createElement('th');
   head.scope='row';
   head.textContent=device.name;
+  if(device.room&&device.room!==device.name)head.append(' · '+device.room);
   head.append(document.createElement('span'));
   row.append(head);
   for(const [key] of differences){
@@ -591,8 +597,61 @@ function updateSky(now){
 }
 for(const button of document.querySelectorAll('.sky,.simpleSky'))button.onclick=()=>showTimedHistory($('#skyInfo'));
 
+function touchKeyboard(keys,dismiss){
+ let title,shift,symbols;
+ function drawKeys(){
+  keys.replaceChildren();
+  const rows=symbols?['1234567890','@#$%&*-+=',"()/:;!?_'\""]:['qwertyuiop','asdfghjkl','zxcvbnm'];
+  for(const chars of [...rows,null]){
+   const row=document.createElement('div');
+   const labels=chars?[...(shift?chars.toUpperCase():chars)]:[symbols?'ABC':'123',',','Space','.','⌫'];
+   if(!chars&&dismiss)labels.push('Clear','Done');
+   if(!symbols&&chars===rows[2])labels.unshift('Shift');
+   for(const label of labels){
+    const key=document.createElement('button');
+    key.type='button';
+    key.textContent=label;
+    if(label.length>1||label==='⌫')key.className='wide';
+    if(label==='Space')key.classList.add('spaceKey');
+    if(label==='Shift')key.setAttribute('aria-pressed',String(shift));
+    if(label==='⌫')key.setAttribute('aria-label','Backspace');
+    row.append(key);
+   }
+   keys.append(row);
+  }
+ }
+ keys.onpointerdown=e=>e.preventDefault();
+ keys.onclick=e=>{
+  if(e.target.tagName!=='BUTTON'||!title||title.matches(':disabled'))return;
+  const key=e.target.textContent;
+  if(key==='Done')return dismiss();
+  title.focus({preventScroll:true});
+  if(key==='Clear'){title.select();edit('⌫');shift=!symbols;return drawKeys()}
+  if(key==='Shift'){shift=!shift;return drawKeys()}
+  if(key==='123'||key==='ABC'){symbols=!symbols;shift=false;return drawKeys()}
+  edit(key);
+ };
+ function edit(key){
+  let start=title.selectionStart;
+  const end=title.selectionEnd;
+  if(key==='⌫'&&start===end&&start)start-=[...title.value.slice(0,start)].pop().length;
+  const insert=key==='⌫'?'':key==='Space'?' ':key;
+  if(title.value.length-end+start+insert.length<=title.maxLength){
+   title.setRangeText(insert,start,end,'end');
+   title.dispatchEvent(new Event('input'));
+  }
+  if(shift&&insert.trim()){shift=false;drawKeys()}
+ }
+ return (field,numeric=false)=>{
+  title=field;
+  symbols=numeric;
+  shift=!numeric&&!field.value;
+  drawKeys();
+ };
+}
 // Only the touchscreen talks to its own loopback service. No event data in shared settings.
-if(location.origin==='http://127.0.0.1:8732') setupAgenda();
+const hubScreen=location.origin==='http://127.0.0.1:8732';
+if(hubScreen)setupAgenda();
 function setupAgenda(){
  const button=$('#agenda'),dialog=$('#agendaInfo'),list=$('#agendaList');
  let data,previous='',next=0,loading=false;
@@ -629,44 +688,8 @@ function setupAgenda(){
  allDay.onchange=()=>{$('#startClock').hidden=$('#endClock').hidden=allDay.checked};
  times.oninput=()=>{if(status.dataset.timeError==='yes'){status.textContent='';delete status.dataset.timeError}};
  const stationDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Denver',year:'numeric',month:'2-digit',day:'2-digit'});
- let saving=false,shift=false,symbols=false;
- function drawKeys(){
-  keys.replaceChildren();
-  const rows=symbols?['1234567890','@#$%&*-+=',"()/:;!?_'\""]:['qwertyuiop','asdfghjkl','zxcvbnm'];
-  for(const chars of [...rows,null]){
-   const row=document.createElement('div');
-   const labels=chars?[...(shift?chars.toUpperCase():chars)]:[symbols?'ABC':'123',',','Space','.','⌫'];
-   if(!symbols&&chars===rows[2])labels.unshift('Shift');
-   for(const label of labels){
-    const key=document.createElement('button');
-    key.type='button';
-    key.textContent=label;
-    if(label.length>1||label==='⌫')key.className='wide';
-    if(label==='Space')key.classList.add('spaceKey');
-    if(label==='Shift')key.setAttribute('aria-pressed',String(shift));
-    if(label==='⌫')key.setAttribute('aria-label','Backspace');
-    row.append(key);
-   }
-   keys.append(row);
-  }
- }
- keys.onpointerdown=e=>e.preventDefault();
- keys.onclick=e=>{
-  if(e.target.tagName!=='BUTTON'||saving)return;
-  const key=e.target.textContent;
-  title.focus({preventScroll:true});
-  if(key==='Shift'){shift=!shift;return drawKeys()}
-  if(key==='123'||key==='ABC'){symbols=!symbols;shift=false;return drawKeys()}
-  let start=title.selectionStart;
-  const end=title.selectionEnd;
-  if(key==='⌫'&&start===end&&start)start-=[...title.value.slice(0,start)].pop().length;
-  const insert=key==='⌫'?'':key==='Space'?' ':key;
-  if(title.value.length-end+start+insert.length<=title.maxLength){
-   title.setRangeText(insert,start,end,'end');
-   title.dispatchEvent(new Event('input'));
-  }
-  if(shift&&insert.trim()){shift=false;drawKeys()}
- };
+ let saving=false;
+ const showTaskKeys=touchKeyboard(keys);
  title.oninput=()=>{$('#taskSave').disabled=!title.value.trim()};
  function selectDay(offset){
   const today=stationDate.format(Date.now());
@@ -702,8 +725,7 @@ function setupAgenda(){
    endClock.set(offset?10:hour+1,0);
    allDay.onchange();
   }
-  shift=true;symbols=false;
-  selectDay(offset);drawKeys();title.oninput();
+  selectDay(offset);showTaskKeys(title);title.oninput();
   status.textContent='';
   delete status.dataset.timeError;
   editor.showModal();
@@ -1319,12 +1341,12 @@ function instrument(id,key,title,unit,min,max,major,precision){
   <circle r="4" fill="url(#${id}cap)"/><path d="M-3.3 0h6.6" stroke="#482500" stroke-width="1.3"/>
  </g>`).join('')}
  <path d="M-50 83h18m64 0h18" stroke="#a28250" stroke-width=".7"/>
- <text class="dialTitle" y="36" font-size="13" letter-spacing="1.5" font-weight="bold">${title}</text>
- <text y="67" font-size="37" font-weight="bold" class="number">—</text>
+ <text class="dialTitle" y="28" font-size="15" letter-spacing="1.5" font-weight="bold">${title}</text>
+ <text class="dialRoom" y="42" font-size="13"></text>
+ <text y="70" font-size="37" font-weight="bold" class="number">—</text>
  <g class="hand">
-  <path d="M0 -115L4.5 -6L2 15H-2L-4.5 -6Z" fill="#152a39" stroke="#0b151c" stroke-width="1"/>
+  <path d="M0 -115L4.5 -6L2 8H-2L-4.5 -6Z" fill="#152a39" stroke="#0b151c" stroke-width="1"/>
   <path d="M0 -110L0 -5H-3.8Z" fill="#688292"/>
-  <circle cy="17" r="4.8" stroke="#182733" stroke-width="3.4" fill="none"/>
  </g>
  <circle r="11.5" fill="url(#${id}cap)" stroke="#492a0b"/>
  <circle r="8.4" fill="url(#${id}cap)" stroke="#ffdd91" stroke-width=".8"/>
@@ -1349,8 +1371,8 @@ function instrument(id,key,title,unit,min,max,major,precision){
    suffix.setAttribute('font-size',unit===' hPa'?'17':'25');
    suffix.textContent=unit;number.append(suffix);
   }
-  number.setAttribute('font-size',valid&&value.toFixed(1).length>4?'30':'34');
-  face.querySelector('svg').setAttribute('aria-label',face.querySelector('.dialTitle').textContent+' '+number.textContent);
+  number.setAttribute('font-size',valid&&value.toFixed(1).length>4?'30':'32');
+  face.querySelector('svg').setAttribute('aria-label',title+' '+face.querySelector('.dialRoom').textContent+' '+number.textContent);
  }};
 }
 function setTheme(theme){
@@ -1487,8 +1509,8 @@ async function pollIndoor(){
 pollIndoor();
 const simpleDate=fmt({weekday:'short',month:'short',day:'numeric'});
 const simpleDials={
- '#simpleOutside':instrument('simpleOutdoorDial','temperature','OUTDOOR','°F',-40,120,8,1),
- '#simpleInside':instrument('simpleIndoorDial','temperature','INDOOR','°F',-40,120,8,1)
+ '#simpleOutside':instrument('simpleOutdoorDial','temperature','OUTSIDE','°F',-40,120,8,1),
+ '#simpleInside':instrument('simpleIndoorDial','temperature','INSIDE','°F',-40,120,8,1)
 };
 const trendSvg=$('#temperatureTrend svg');
 function drawTemperatureTrend(now){
@@ -1545,10 +1567,16 @@ function updateSimple(now,live){
  };
  function station(id,name,f,rh,hpa,dew){
   const indoor=id==='#simpleInside',prefix=indoor?'indoor-':'';
-  $(id+' > div').textContent=name;
-  const label=$(indoor?'#simpleIndoorDial .dialTitle':'#simpleOutdoorDial .dialTitle');
-  label.textContent=name.toUpperCase();
-  label.setAttribute('font-size',Math.min(16,140/name.length));
+  const location=sensorRoom(indoor);
+  $(id+' .sensorRoom').textContent=location;
+  const label=$(indoor?'#simpleIndoorDial .dialRoom':'#simpleOutdoorDial .dialRoom');
+  label.textContent=location;
+  label.setAttribute('font-size',13);
+  if(location&&document.body.classList.contains('vintage')){
+   const width=label.getComputedTextLength();
+   if(width>110)label.setAttribute('font-size',13*110/width);
+  }
+  if(location&&location!==name)name+=' · '+location;
   for(const el of document.querySelectorAll('[data-history="'+prefix+'temperature"]')){
    el.title=name+' temperature history';
    el.setAttribute('aria-label',el.title);
@@ -1927,8 +1955,6 @@ function applyDevices(next){
  $('#temperatureTrend').setAttribute('aria-label','Compare '+outsideName+' and '+insideName+' temperatures over the last 24 hours. Dotted line marks freezing at '+freezing+tempUnit+'.');
  buildRows();
  $('#trendPicker p').textContent='Choose how far back to compare readings from '+insideName+' and '+outsideName+'.';
- const longest=Math.max(outsideName.length,insideName.length,...extras.filter(d=>d.displayGroup==='inside'||d.displayGroup==='outside').map(d=>d.name.length));
- $('.panorama').style.setProperty('--name-size',Math.max(1.45,29/longest)+'em');
  for(const [key,chart] of Object.entries(charts)){
   const label=chart.title.toLowerCase();
   graphTypes[key]={...chart,title:outsideName==='Outdoor'?chart.title:outsideName+' '+label};
@@ -1938,21 +1964,23 @@ function applyDevices(next){
 }
 const deviceDialog=$('#deviceSettings'),deviceFields=$('#deviceFields');
 let editingVersion;
-function deviceRow({id='',name='',address='',displayGroup='none'}){
+function deviceRow({id='',name='',address='',displayGroup='none',room=''}){
  const row=document.createElement('section');
  row.dataset.id=id;
  function field(labelText,key,value){
   const label=document.createElement('label'),input=document.createElement('input');
   label.textContent=labelText;
   input.name=key;
-  input.required=true;
-  input.maxLength=key==='name'?20:15;
+  if(hubScreen)input.inputMode='none';
+  input.required=key!=='room';
+  input.maxLength=key==='address'?15:20;
   input.value=value;
   label.append(input);
   row.append(label);
  }
  const role=id==='outdoor'?'Outside · primary sensor':id==='indoor'?'Inside · primary sensor':'Sensor name';
  field(role,'name',name);
+ field('Sensor location (optional)','room',room);
  if(id!=='outdoor'&&id!=='indoor'){
   const label=document.createElement('label'),group=document.createElement('select');
   label.className='unitChoice';
@@ -2058,6 +2086,7 @@ function devicePayload(){
  const location=lat?{latitude:Number(lat),longitude:Number(lon),name:placeName}:null;
  const devices=Array.from(deviceFields.children,row=>({
   id:row.dataset.id,name:row.querySelector('[name=name]').value.trim(),
+  room:row.querySelector('[name=room]').value.trim(),
   displayGroup:row.querySelector('[name=displayGroup]')?.value,
   address:row.querySelector('[name=address]')?.value.trim()
  }));
@@ -2066,6 +2095,31 @@ function devicePayload(){
   backupMode:backupMode.value===originalBackup?undefined:backupMode.value,temperatureUnit:$('#temperatureUnit').value,indoorLowF});
 }
 const settingsScroll=$('#settingsScroll');
+if(hubScreen){
+ const keys=$('#settingsKeys');
+ placeInput.inputMode='none';
+ let editing=null;
+ function dismiss(){
+  keys.hidden=true;
+  editing?.blur();
+  editing=null;
+ }
+ const showKeys=touchKeyboard(keys,dismiss);
+ settingsScroll.addEventListener('focusin',event=>{
+  const field=event.target;
+  if(!field.matches('#deviceFields input, #place'))return;
+  editing=field;
+  showKeys(field,field.name==='address');
+  keys.hidden=false;
+  requestAnimationFrame(()=>{
+   if(editing===field)field.scrollIntoView({block:'center'});
+  });
+ });
+ deviceDialog.addEventListener('click',event=>{
+  if(editing&&!keys.contains(event.target)&&document.activeElement!==editing)dismiss();
+ });
+ deviceDialog.addEventListener('close',dismiss);
+}
 // Some touch displays send mouse events. Leave native touch scrolling to the browser.
 let settingsDrag=null;
 settingsScroll.addEventListener('pointerdown',event=>{
@@ -2583,9 +2637,9 @@ function renderSaver(now){
  $('#saverDate').textContent=saverDate.format(now);
  $('#saverTime').textContent=time.format(now);
  const hour=3600000,start=now-hour;
- function reading(el,name,history,live){
+ function reading(el,history,live){
   const valid=Number.isFinite(live?.value);
-  el.querySelector('strong').textContent=name;
+  el.querySelector('.sensorRoom').textContent=sensorRoom(el.id==='saverInside');
   el.querySelector('span').textContent=valid?temperature(live.value).toFixed(1):'—';
   el.querySelector('small').textContent=valid?tempUnit:'';
   const dayRows=(history||[]).filter(([t,v])=>t>=now-dayMs&&t<=now&&Number.isFinite(v));
@@ -2607,15 +2661,15 @@ function renderSaver(now){
   graph.innerHTML=parts.join('');
   el.querySelector('.saverChange').textContent=change+' · 1 hour';
  }
- function display(el,device,name,history,live){
-  if(!device)return reading(el,name,history,live);
+ function display(el,device,history,live){
+  if(!device)return reading(el,history,live);
   const key=device.id+'/temperature';
   loadArchive(key);
-  reading(el,device.name,archives.get(key)?.points,{time:device.live.time,value:device.live.f});
+  reading(el,archives.get(key)?.points,{time:device.live.time,value:device.live.f});
  }
- display($('#saverOutside'),rotating.outside,outsideName,weather?.history,outdoorOnline(now)?weather.values.temperature:null);
+ display($('#saverOutside'),rotating.outside,weather?.history,outdoorOnline(now)?weather.values.temperature:null);
  const room=currentRoom(now);
- display($('#saverInside'),rotating.inside,insideName,indoorRecent.temperature,room?{time:indoorLiveTime,value:room.f}:null);
+ display($('#saverInside'),rotating.inside,indoorRecent.temperature,room?{time:indoorLiveTime,value:room.f}:null);
 }
 function renderSaverRange(range,rows,current){
  // Include a new extreme immediately, before the next minute is logged.

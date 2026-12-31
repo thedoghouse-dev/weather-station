@@ -114,12 +114,12 @@
   </button>
   </div>
   <div class="station" id="simpleOutside">
-   <div>Outdoor</div><div class="degrees"><span>—</span><sup>°F</sup></div><div class="rh">Connecting…</div>
+   <div>Outside</div><div class="sensorRoom"></div><div class="degrees"><span>—</span><sup>°F</sup></div><div class="rh">Connecting…</div>
    <button class="stationPressure">—</button>
    <button class="dew">Dew point <span>—</span></button>
   </div>
   <div class="station" id="simpleInside">
-   <div>Indoor</div><div class="degrees"><span>—</span><sup>°F</sup></div><div class="rh">Connecting…</div>
+   <div>Inside</div><div class="sensorRoom"></div><div class="degrees"><span>—</span><sup>°F</sup></div><div class="rh">Connecting…</div>
    <button class="stationPressure">—</button>
    <button class="dew">Dew point <span>—</span></button>
   </div>
@@ -264,12 +264,12 @@
   <div id="saverTime"></div>
   <div class="saverPair">
    <div id="saverOutside">
-    <strong></strong><div><span></span><small></small></div>
+    <strong>Outside</strong><div class="sensorRoom"></div><div><span></span><small></small></div>
     <svg aria-hidden="true"></svg><div class="saverChange"></div>
     <div class="saverRange"><div class="rangeTrack" aria-hidden="true"></div><div class="rangeLabels"><b></b>24h range<b></b></div></div>
    </div>
    <div id="saverInside">
-    <strong></strong><div><span></span><small></small></div>
+    <strong>Inside</strong><div class="sensorRoom"></div><div><span></span><small></small></div>
     <svg aria-hidden="true"></svg><div class="saverChange"></div>
     <div class="saverRange"><div class="rangeTrack" aria-hidden="true"></div><div class="rangeLabels"><b></b>24h range<b></b></div></div>
    </div>
@@ -329,6 +329,7 @@
    <p>Shows a warning on every dashboard and screensaver. Clears when the indoor temperature rises above the limit.</p>
   </section>
   <h3 id="sensorSettingsHeading" tabindex="-1">Sensors</h3>
+  <p>Add a location like Bedroom or Front Porch to show under Inside or Outside. Leave it blank to use a custom sensor name.</p>
   <p>Assign extra sensors to Inside or Outside. Online sensors take turns every 10 seconds on Digital, Analog and the screensaver. Each keeps its own history.</p>
   <p>The first two sensors stay in place for the 24-hour comparison, freeze tracking and indoor low warning.</p>
   <div id="deviceFields"></div>
@@ -351,6 +352,7 @@
   </section>
   </div>
   <div role="alert" id="deviceError"></div>
+  <div id="settingsKeys" role="group" aria-label="On-screen keyboard" hidden></div>
   <footer><button type="button" id="cancelDevices">Cancel</button><button id="saveDevices">Save changes</button></footer>
  </form>
 </dialog>
@@ -385,6 +387,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.58</b> Tap a sensor name, location or IP address in Settings to type on the Hub touchscreen. Locations appear under Outside and Inside and rotate with the readings.</li>
     <li><b>1.0.57</b> Drag the Settings page up or down to scroll with a mouse or touchscreen. Start on text or open space.</li>
     <li><b>1.0.56</b> Settings fills the screen with larger text and controls. Jump to General, Sensors or Location and save from anywhere on the page.</li>
     <li><b>1.0.55</b> Assign extra sensors to Inside or Outside in Settings. Digital, Analog and the screensaver rotate through online sensors every 10 seconds. Tap a reading on the dashboard for that sensor’s history.</li>

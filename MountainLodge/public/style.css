@@ -375,7 +375,10 @@ body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-ind
 #locationFields a,#locationName,#manualPlace summary{color:var(--gold)}
 #manualPlace summary{cursor:pointer}
 .station{width:34%;text-shadow:0 .2em .9em #001710}
-.station>div:first-child{font-size:min(3.4em,var(--name-size,3.4em));color:var(--brass);text-transform:uppercase;letter-spacing:.15em}
+.station>div:first-child{font-size:3.4em;color:var(--brass);text-transform:uppercase;letter-spacing:.15em}
+.sensorRoom{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2;min-height:1.2em}
+.station .sensorRoom{font:500 2.45em/1.2 'Segoe UI',sans-serif}
+.saverPair .sensorRoom{color:var(--ivory);font-size:.95em}
 .degrees{font-size:12.5em;letter-spacing:-.055em;line-height:1.1;white-space:nowrap}
 .degrees.wide{font-size:10em;line-height:1.375}
 .degrees sup{font-size:.45em;margin:.2em 0 0 .07em}
@@ -399,7 +402,8 @@ body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-ind
   mask-image:linear-gradient(transparent,#000 26%)
  }
  .station{width:100%}
- .station>div:first-child{font-size:clamp(12px,calc(1.33 * var(--name-size,3.4em)),4.5em)}
+ .station>div:first-child{font-size:4.5em}
+ .station .sensorRoom{font-size:3.8em}
  .degrees{font-size:15em}
  .degrees.wide{font-size:12em}
  .rh{font-size:4.7em}
@@ -532,6 +536,19 @@ body:not(.day) .panorama::after{content:"";position:absolute;inset:0 0 50%;z-ind
 #taskKeys button.wide{max-width:none;flex:1.65;font-size:1em;min-height:max(44px,3.18em)}
 #taskKeys button.spaceKey{flex:5}
 #taskKeys button:active{background:var(--gold);color:#102d29}
+#settingsKeys:not([hidden]){
+ display:grid;flex:none;gap:5px;border-top:1px solid var(--line);
+ padding:6px var(--gutter) 0;font-size:clamp(18px,2.8svh,26px)
+}
+#settingsKeys>div{display:flex;justify-content:center;gap:5px}
+#deviceForm #settingsKeys button{
+ flex:1;min-width:0;max-width:11%;padding:0;min-height:clamp(44px,8svh,72px);
+ background:#ffffff14;color:var(--ivory)
+}
+#deviceForm #settingsKeys .wide{flex:1.55;max-width:none}
+#deviceForm #settingsKeys .spaceKey{flex:3}
+#deviceForm #settingsKeys :is(button:active,[aria-pressed=true],.wide:last-child){background:var(--gold);color:#102d29}
+#deviceForm input:focus{outline:2px solid var(--gold);outline-offset:2px}
 #taskStatus:not(:empty){padding-top:.6em;color:var(--gold)}
 @media(max-width:720px){
  #taskEditor{padding:.65em}

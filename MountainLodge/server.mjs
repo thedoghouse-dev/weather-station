@@ -59,14 +59,17 @@ let configError=false;
 function validate(devices,loading=false){
  if(!Array.isArray(devices)||devices.length<2||devices.length>16)throw Error('Choose between 2 and 16 devices.');
  const names=new Set(),addresses=new Set(Object.values(primary)),ids=new Set();
- return devices.map(({id,name,address,displayGroup},index)=>{
+ return devices.map(({id,name,address,displayGroup,room},index)=>{
+  if(room===undefined)room=(!loading&&config.devices.find(d=>d.id===id)?.room)||'';
+  if(typeof room!=='string'||room.length>20||/[\x00-\x1f]/.test(room))throw Error('Use up to 20 characters for each sensor location.');
+  room=room.trim();
   if(typeof name!=='string'||!name.trim()||name.length>20||/[\x00-\x1f]/.test(name))throw Error('Use 1–20 characters for each name.');
   name=name.trim();
   if(names.has(name.toLowerCase()))throw Error('Give each device a different name.');
   names.add(name.toLowerCase());
   if(index<2){
    if(id!==Object.keys(primary)[index])throw Error('Keep both original sensors.');
-   return {id,name};
+   return {id,name,room};
   }
   if(!loading&&!id)id=randomUUID();
   else if(typeof id!=='string'||!/^[-a-f0-9]{36}$/.test(id)||(!loading&&!feeds.has(id)))throw Error('Unknown sensor.');
@@ -81,7 +84,7 @@ function validate(devices,loading=false){
   // Older dashboards omit this field when saving unrelated settings.
   if(displayGroup===undefined)displayGroup=(!loading&&config.devices.find(d=>d.id===id)?.displayGroup)||'none';
   if(!['none','inside','outside'].includes(displayGroup))throw Error('Choose Inside, Outside or More sensors only.');
-  return {id,name,address,displayGroup};
+  return {id,name,address,displayGroup,room};
  });
 }
 function stationLocation(value){

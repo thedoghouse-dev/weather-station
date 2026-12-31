@@ -87,9 +87,12 @@ h2{font-weight:400;margin:0}
 #deviceForm button{border-color:#ab9156;padding:.4em .75em}
 #deviceForm button:hover,#deviceForm button:focus-visible{outline:2px solid var(--gold)}
 #settingsScroll{
+ cursor:grab;user-select:none;touch-action:pan-y pinch-zoom;
  flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:.7em;
  padding:.7em var(--gutter) 1.5em;scrollbar-color:var(--gold) transparent;overflow-wrap:anywhere
 }
+#settingsScroll input{user-select:text}
+#settingsScroll.dragging,#settingsScroll.dragging *{cursor:grabbing}
 #settingsScroll h3{margin:0;color:var(--gold);font-size:1.25em}
 #settingsScroll p{font-size:1em;line-height:1.45}
 #settingsScroll section>*{min-width:0}

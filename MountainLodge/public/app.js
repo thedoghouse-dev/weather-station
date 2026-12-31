@@ -2066,6 +2066,38 @@ function devicePayload(){
   backupMode:backupMode.value===originalBackup?undefined:backupMode.value,temperatureUnit:$('#temperatureUnit').value,indoorLowF});
 }
 const settingsScroll=$('#settingsScroll');
+// Some touch displays send mouse events. Leave native touch scrolling to the browser.
+let settingsDrag=null;
+settingsScroll.addEventListener('pointerdown',event=>{
+ if(event.pointerType==='touch'||event.button!==0||!event.isPrimary)return;
+ if(event.target.closest('input,select,a')||
+    event.clientX>=settingsScroll.getBoundingClientRect().left+settingsScroll.clientWidth)return;
+ settingsDrag={id:event.pointerId,y:event.clientY,top:settingsScroll.scrollTop};
+ event.target.setPointerCapture(event.pointerId);
+});
+settingsScroll.addEventListener('pointermove',event=>{
+ if(settingsDrag?.id!==event.pointerId)return;
+ const distance=settingsDrag.y-event.clientY;
+ if(!settingsScroll.classList.contains('dragging')){
+  if(Math.abs(distance)<6)return;
+  // Route the release to the scroller so dragging over a button won't activate it.
+  settingsScroll.setPointerCapture(event.pointerId);
+  settingsScroll.classList.add('dragging');
+ }
+ settingsScroll.scrollTop=settingsDrag.top+distance;
+});
+function endSettingsDrag(){
+ settingsDrag=null;
+ settingsScroll.classList.remove('dragging');
+}
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+ settingsScroll.addEventListener(type,event=>{
+  if(settingsDrag?.id!==event.pointerId)return;
+  if(type==='lostpointercapture'&&settingsScroll.hasPointerCapture(event.pointerId))return;
+  endSettingsDrag();
+ });
+}
+deviceDialog.addEventListener('close',endSettingsDrag);
 for(const button of document.querySelectorAll('.settingsLinks button')){
  button.onclick=()=>{
   const heading=document.getElementById(button.dataset.jump);

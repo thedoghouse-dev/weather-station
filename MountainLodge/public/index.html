@@ -42,7 +42,7 @@
 <button id="taskMenu" hidden aria-haspopup="dialog">＋ Add Task</button>
 <button id="appointmentMenu" hidden aria-haspopup="dialog">＋ Add Appointment</button>
 <button id="full">Full screen</button>
-<button id="sensors" aria-haspopup="dialog" hidden>More sensors</button>
+<button id="sensors" aria-haspopup="dialog" hidden>All sensors</button>
 <button id="accuracyMenu" aria-haspopup="dialog" aria-controls="accuracy">Forecast Accuracy</button>
 <button id="alertMenu" aria-haspopup="dialog">Weather alerts <span id="alertStatus">Checking…</span></button>
 <button id="settings" aria-haspopup="dialog" disabled>Settings</button>
@@ -329,12 +329,9 @@
    <p>Shows a warning on every dashboard and screensaver. Clears when the indoor temperature rises above the limit.</p>
   </section>
   <h3 id="sensorSettingsHeading" tabindex="-1">Sensors</h3>
-  <p>Add a location like Bedroom or Front Porch to show under Inside or Outside. Leave it blank to use a custom sensor name.</p>
-  <p>Assign extra sensors to Inside or Outside. Online sensors take turns every 10 seconds on Digital, Analog and the screensaver. Each keeps its own history.</p>
-  <p>The first two sensors stay in place for the 24-hour comparison, freeze tracking and indoor low warning.</p>
+  <p>Name each sensor for its spot, like Bedroom or Front Porch. Choose Inside or Outside to group its readings.</p>
   <div id="deviceFields"></div>
   <button type="button" id="addSensor">+ Add sensor</button>
-  <p>Additional Wi-Fi sensors need a fixed local IP and a compatible /readings endpoint. Find their readings under ☰ → More sensors.</p>
   <section id="locationFields">
    <h3 id="locationHeading" tabindex="-1">Station location</h3>
    <div id="locationName"></div>
@@ -358,7 +355,7 @@
 </dialog>
 <dialog class="devicePanel" id="sensorList" aria-labelledby="sensorHeading">
  <form method="dialog"><button>Close ×</button></form>
- <h2 id="sensorHeading">More sensors</h2>
+ <h2 id="sensorHeading">All sensors</h2>
  <p>Tap a measurement for its history.</p>
  <div id="sensorReadings"></div>
 </dialog>
@@ -387,6 +384,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.59</b> Give every sensor a name and choose Inside or Outside. The chart follows the displayed sensors. Indoor low warnings check all Inside sensors.</li>
     <li><b>1.0.58</b> Tap a sensor name, location or IP address in Settings to type on the Hub touchscreen. Locations appear under Outside and Inside and rotate with the readings.</li>
     <li><b>1.0.57</b> Drag the Settings page up or down to scroll with a mouse or touchscreen. Start on text or open space.</li>
     <li><b>1.0.56</b> Settings fills the screen with larger text and controls. Jump to General, Sensors or Location and save from anywhere on the page.</li>

@@ -46,7 +46,7 @@ function backupStatus(){
  }
 }
 let feeds=new Map();
-let config={version:0,temperatureUnit:'F',indoorLowF:null,devices:[{id:'outdoor',name:'Outdoor'},{id:'indoor',name:'Indoor'}]};
+let config={version:0,temperatureUnit:'F',indoorLowF:null,devices:[{id:'outdoor',name:'Outdoor',displayGroup:'outside'},{id:'indoor',name:'Indoor',displayGroup:'inside'}]};
 function indoorThreshold(f=null){
  if(f!==null&&(!Number.isFinite(f)||f< -40||f>122))throw Error('Choose an indoor warning between −40°F and 122°F.');
  return f;
@@ -67,9 +67,13 @@ function validate(devices,loading=false){
   name=name.trim();
   if(names.has(name.toLowerCase()))throw Error('Give each device a different name.');
   names.add(name.toLowerCase());
+  // Feed IDs route to existing logs. Every feed can belong to either location.
+  if(displayGroup===undefined)displayGroup=(!loading&&config.devices.find(d=>d.id===id)?.displayGroup)||(id==='outdoor'?'outside':'inside');
+  if(displayGroup==='none')displayGroup='inside';
+  if(!['inside','outside'].includes(displayGroup))throw Error('Choose Inside or Outside.');
   if(index<2){
    if(id!==Object.keys(primary)[index])throw Error('Keep both original sensors.');
-   return {id,name,room};
+   return {id,name,room,displayGroup};
   }
   if(!loading&&!id)id=randomUUID();
   else if(typeof id!=='string'||!/^[-a-f0-9]{36}$/.test(id)||(!loading&&!feeds.has(id)))throw Error('Unknown sensor.');
@@ -81,9 +85,6 @@ function validate(devices,loading=false){
    throw Error('Use a local sensor address on the outdoor sensor’s network.');
   if(addresses.has(address))throw Error('That address is already in use.');
   addresses.add(address);
-  // Older dashboards omit this field when saving unrelated settings.
-  if(displayGroup===undefined)displayGroup=(!loading&&config.devices.find(d=>d.id===id)?.displayGroup)||'none';
-  if(!['none','inside','outside'].includes(displayGroup))throw Error('Choose Inside, Outside or More sensors only.');
   return {id,name,address,displayGroup,room};
  });
 }

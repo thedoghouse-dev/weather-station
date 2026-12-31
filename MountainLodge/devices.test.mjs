@@ -152,13 +152,17 @@ test('display assignments survive old clients, moves and restarts without replac
   {name:'Bench',address:'10.0.0.35'});
  assert.equal((await save(initial)).status,200);
  const first=await settings(),ids=first.devices.map(d=>d.id);
- const groups=s=>s.devices.slice(2).map(d=>d.displayGroup);
- assert.deepEqual(groups(first),['inside','outside','none']);
+ const groups=s=>s.devices.map(d=>d.displayGroup);
+ assert.deepEqual(groups(first),['outside','inside','inside','outside','inside']);
  assert.deepEqual(first.devices.map(d=>d.room),['Front Porch','Bedroom','','','']);
  for(const d of first.devices){delete d.displayGroup;delete d.room}
  assert.equal((await save(first)).status,200);
  const current=await settings();
- assert.deepEqual(groups(current),['inside','outside','none']);
+ assert.deepEqual(groups(current),['outside','inside','inside','outside','inside']);
+ current.devices[0].displayGroup='bad';
+ assert.equal((await save(current)).status,400);
+ current.devices[0].displayGroup='inside';
+ current.devices[1].displayGroup='outside';
  for(const invalid of ['garage',null,{},false]){
   current.devices[2].displayGroup=invalid;
   assert.equal((await save(current)).status,400);
@@ -175,7 +179,7 @@ test('display assignments survive old clients, moves and restarts without replac
  assert.equal((await save(current)).status,200);
  await restart();
  const saved=await settings();
- assert.deepEqual(groups(saved),['none','inside','inside']);
+ assert.deepEqual(groups(saved),['inside','outside','inside','inside','inside']);
  assert.deepEqual(saved.devices.map(d=>d.room),['Front Porch','','Office','','']);
  assert.deepEqual(saved.devices.map(d=>d.id),ids);
  assert.equal((await get('/api/history/'+ids[2]+'/temperature')).points[0][1],33);

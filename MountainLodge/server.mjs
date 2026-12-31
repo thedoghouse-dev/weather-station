@@ -3,12 +3,15 @@ import {createServer} from 'node:http';
 import {readFileSync,writeFileSync,renameSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
-import {isIPv4} from 'node:net';
+import {isIPv4,getDefaultAutoSelectFamilyAttemptTimeout,setDefaultAutoSelectFamilyAttemptTimeout} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {summarize} from './freeze.mjs';
 import {updateChecker,installedRevision} from './updates.mjs';
 import {basename,dirname,join} from 'node:path';
+// On slower links 250 ms can abandon every working IPv4 address before
+// the handshake completes. Preserve longer overrides and request deadlines.
+if(getDefaultAutoSelectFamilyAttemptTimeout()<1500)setDefaultAutoSelectFamilyAttemptTimeout(1500);
 const revision=installedRevision(),updates=updateChecker(revision,fetch,process.send?'/data/dashboard-version.json':null);
 const canInstall=!!process.send&&!!revision;
 const file = name => fileURLToPath(new URL(name,import.meta.url));

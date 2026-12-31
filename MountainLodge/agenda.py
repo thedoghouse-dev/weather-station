@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import re
+import secrets
 import sys
 import time
 from zoneinfo import ZoneInfo
@@ -21,6 +22,7 @@ SECRET = Path.home() / "weather-calendar" / "feed"
 TASKS = SECRET.with_name("tasks.json")
 ORIGIN = "http://127.0.0.1:8732"
 HOST = "127.0.0.1:8733"
+WRITE_SCOPE = "https://www.googleapis.com/auth/tasks"
 
 
 def local(value):
@@ -82,7 +84,7 @@ def pending(session, day):
     tasks = []
     for group in pages("users/@me/lists", "id"):
         path = "lists/" + quote(group["id"], safe="") + "/tasks"
-        for item in pages(path, "title,status,due,deadline,deleted,hidden",
+        for item in pages(path, "id,etag,title,status,due,deadline,deleted,hidden",
                           showCompleted="false", showAssigned="true"):
             if item.get("status") != "needsAction" or item.get("deleted") or item.get("hidden"):
                 continue
@@ -96,31 +98,86 @@ def pending(session, day):
             if dates and min(dates) <= day:
                 due = min(dates)
                 title = " ".join(item.get("title", "").split())[:300] or "Untitled task"
-                tasks.append(dict(title=title, due=due.isoformat(), overdue=due < day))
+                tasks.append(dict(title=title, due=due.isoformat(), overdue=due < day,
+                                  target=(group["id"], item["id"], item.get("etag"))))
     return sorted(tasks, key=lambda task: task["due"])
 
 
-def read_tasks(day):
+def task_session(write=False):
     from google.oauth2.credentials import Credentials
     from google.auth.transport.requests import AuthorizedSession
-    credentials = Credentials.from_authorized_user_file(
-        TASKS, ["https://www.googleapis.com/auth/tasks.readonly"])
-    with AuthorizedSession(credentials) as session:
+    info = json.loads(TASKS.read_text())
+    if write and info.get("scopes") != [WRITE_SCOPE]:
+        raise PermissionError()
+    scopes = info.get("scopes", [WRITE_SCOPE + ".readonly"])
+    return AuthorizedSession(Credentials.from_authorized_user_info(info, scopes))
+
+
+def read_tasks(day):
+    with task_session() as session:
         return pending(session, day)
+
+
+def expose_tasks(cache, tasks, writable):
+    # Keep Google IDs on the Hub. Only current, visible tasks have action tokens.
+    cache.targets = {}
+    for task in tasks:
+        target = task.pop("target")
+        if writable:
+            key = secrets.token_urlsafe(24)
+            task["action"] = key
+            cache.targets[key] = target
+    return tasks
+
+
+def complete_task(session, target):
+    group, item, etag = target
+    url = ("https://tasks.googleapis.com/tasks/v1/lists/" + quote(group, safe="") +
+           "/tasks/" + quote(item, safe=""))
+    response = session.patch(url, json={"status": "completed"}, timeout=12,
+                             headers={"If-Match": etag} if etag else {})
+    response.raise_for_status()
+    if response.json().get("status") != "completed":
+        raise ValueError()
 
 
 class Agenda(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def allowed(self):
+        return self.headers.get("Host") == HOST and self.headers.get("Origin") == ORIGIN
+
+    def do_POST(self):
+        if (not self.allowed() or self.path != "/complete" or
+                self.headers.get("Content-Type") != "text/plain" or
+                self.headers.get("Content-Length") != "32" or "Transfer-Encoding" in self.headers):
+            return self.send_error(403)
+        key = self.rfile.read(32).decode("ascii", errors="replace")
+        cache = self.server
+        target = cache.targets.get(key)
+        if not target or cache.key != datetime.now(ZONE).date():
+            return self.reply(409)
+        try:
+            with task_session(write=True) as session:
+                complete_task(session, target)
+        except Exception:
+            cache.refresh = 0
+            return self.reply(502)
+        del cache.targets[key]
+        result = json.loads(cache.body)
+        result["tasks"] = [t for t in result["tasks"] if t.get("action") != key]
+        cache.body = json.dumps(result).encode()
+        self.reply(204)
+
     def do_GET(self):
-        if (self.headers.get("Host") != HOST or self.headers.get("Origin") != ORIGIN
-                or self.path != "/today"):
+        if not self.allowed() or self.path != "/today":
             return self.send_error(403)
         now = datetime.now(ZONE)
         cache = self.server
         if cache.key != now.date() or time.monotonic() >= cache.refresh:
             cache.key = now.date()
+            cache.targets = {}
             cache.body = b""
             result = dict(events=[], until=int(local(now.date()+timedelta(days=1)).timestamp()*1000))
             ready = False
@@ -137,20 +194,24 @@ class Agenda(BaseHTTPRequestHandler):
                 print("Calendar refresh failed", file=sys.stderr)
             if TASKS.exists() and cache.job_day == now.date():
                 try:
-                    result["tasks"] = cache.job.result(timeout=6)
+                    writable = json.loads(TASKS.read_text()).get("scopes") == [WRITE_SCOPE]
+                    result["tasks"] = expose_tasks(cache, cache.job.result(timeout=6), writable)
                     ready = True
                 except Exception:
                     print("Tasks refresh failed", file=sys.stderr)
             if ready:
                 cache.body = json.dumps(result).encode()
             cache.refresh = time.monotonic() + (295 if cache.body else 30)
-        self.send_response(200 if cache.body else 204)
+        self.reply(200 if cache.body else 204, cache.body)
+
+    def reply(self, status, body=b""):
+        self.send_response(status)
         self.send_header("Access-Control-Allow-Origin", ORIGIN)
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(cache.body)))
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(cache.body)
+        self.wfile.write(body)
 
 
 if __name__ == "__main__":
@@ -169,6 +230,7 @@ if __name__ == "__main__":
     else:
         server = HTTPServer(("127.0.0.1", 8733), Agenda)
         server.key = None
+        server.targets = {}
         server.worker = ThreadPoolExecutor(max_workers=1)
         server.job = None
         server.serve_forever()

@@ -578,7 +578,59 @@ if(location.origin==='http://127.0.0.1:8732') setupAgenda();
 function setupAgenda(){
  const button=$('#agenda'),dialog=$('#agendaInfo'),list=$('#agendaList');
  let data,previous='',next=0,loading=false;
- button.onclick=()=>showTimedHistory(dialog);
+ const notice=$('#taskNotice'),message=notice.querySelector('span'),undo=notice.querySelector('button');
+ let active=null,hideTimer;
+ button.onclick=()=>{dialog.append(notice);showTimedHistory(dialog)};
+ dialog.addEventListener('close',()=>{if(!dialog.open)document.body.append(notice)});
+ function controls(){
+  for(const check of list.querySelectorAll('.taskCheck'))check.disabled=!!active||loading;
+ }
+ function finish(text){
+  active=null;
+  undo.hidden=true;
+  message.textContent=text;
+  notice.hidden=!text;
+  previous='';
+  render(Date.now());
+  hideTimer=setTimeout(()=>{notice.hidden=true},5000);
+ }
+ function begin(task,row,check){
+  if(active||loading)return;
+  active=task.action;
+  controls();
+  clearTimeout(hideTimer);
+  row.classList.add('completing');
+  check.textContent='✓';
+  notice.hidden=undo.hidden=false;
+  message.textContent=task.title;
+  const expires=performance.now()+10000;
+  undo.textContent='Undo (10)';
+  undo.onclick=()=>{
+   clearInterval(timer);
+   undo.onclick=null;
+   finish('');
+  };
+  const timer=setInterval(async()=>{
+   const remaining=Math.ceil((expires-performance.now())/1000);
+   if(remaining>0){undo.textContent='Undo ('+remaining+')';return}
+   clearInterval(timer);
+   undo.onclick=null;
+   undo.hidden=true;
+   message.textContent='Saving to Google Tasks…';
+   try{
+    const response=await fetch('http://127.0.0.1:8733/complete',{
+     method:'POST',headers:{'Content-Type':'text/plain'},body:task.action,signal:AbortSignal.timeout(20000)
+    });
+    if(response.status!==204)throw Error();
+    data.tasks=data.tasks.filter(item=>item.action!==task.action);
+    finish('Completed in Google Tasks');
+   }catch{
+    finish('Couldn’t confirm completion. Check Google Tasks.');
+    next=0;
+    tick();
+   }
+  },100);
+ }
  function render(now){
   const events=data&&now<data.until?data.events.filter(event=>event.end>now):[];
   const tasks=data&&now<data.until?data.tasks||[]:[];
@@ -607,23 +659,37 @@ function setupAgenda(){
    title.textContent=text;
    row.append(when,title);
    list.append(row);
+   return row;
   }
   for(const event of events)addRow(label(event),event.title);
   for(const task of tasks){
    const caption=task.overdue?'Overdue · '+dayStamp.format(new Date(task.due+'T12:00:00Z')):'Due today';
-   addRow('☐ '+caption,task.title);
+   const row=addRow(task.action?caption:'☐ '+caption,task.title);
+   if(task.action){
+    row.className='actionable';
+    const check=document.createElement('button');
+    check.className='taskCheck';
+    check.type='button';
+    check.setAttribute('aria-label','Complete '+task.title);
+    check.onclick=()=>begin(task,row,check);
+    row.prepend(check);
+   }
   }
+  controls();
  }
  async function tick(){
+  if(active)return;
   const now=Date.now();
   render(now);
   if(loading||now<next&&(!data||now<data.until))return;
   loading=true;
+  controls();
   try{
    const response=await fetch('http://127.0.0.1:8733/today',{cache:'no-store',signal:AbortSignal.timeout(25000)});
    data=response.status===200?await response.json():null;
   }catch{data=null}
   loading=false;
+  controls();
   next=Date.now()+(data?300000:60000);
   render(Date.now());
  }

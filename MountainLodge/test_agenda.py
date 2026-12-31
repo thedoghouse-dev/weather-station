@@ -1,7 +1,11 @@
 import unittest
-from datetime import date
-from unittest.mock import Mock
-from agenda import today, download, pending
+from datetime import date, datetime
+from unittest.mock import Mock, patch, MagicMock
+from http.client import HTTPConnection
+from http.server import HTTPServer
+from threading import Thread
+from agenda import today, download, pending, expose_tasks, Agenda, HOST, ORIGIN, ZONE
+import json
 
 
 def feed(*events):
@@ -12,9 +16,45 @@ def feed(*events):
 
 
 class CalendarTests(unittest.TestCase):
+    def test_completion(self):
+        with HTTPServer(("127.0.0.1", 0), Agenda) as server, patch("agenda.task_session") as auth:
+            session = MagicMock()
+            auth.return_value.__enter__.return_value = session
+            server.key = datetime.now(ZONE).date()
+            target = ("a/b", "c+d", "version")
+            self.assertEqual(expose_tasks(server, [dict(target=target)], False), [{}])
+            tasks = expose_tasks(server, [dict(target=target)], True)
+            key = tasks[0]["action"]
+            server.body = json.dumps(dict(tasks=tasks)).encode()
+
+            def send(token, origin=ORIGIN):
+                thread = Thread(target=server.handle_request)
+                thread.start()
+                conn = HTTPConnection(*server.server_address, timeout=3)
+                conn.request("POST", "/complete", token,
+                             {"Content-Type": "text/plain", "Host": HOST, "Origin": origin})
+                status = conn.getresponse().status
+                conn.close()
+                thread.join()
+                return status
+
+            self.assertEqual(send(key, "https://example.org"), 403)
+            self.assertEqual(send("x"*32), 409)
+            auth.assert_not_called()
+            session.patch.return_value.json.return_value = {"status": "needsAction"}
+            self.assertEqual(send(key), 502)
+            self.assertIn(key, server.targets)
+            session.patch.return_value.json.return_value = {"status": "completed"}
+            self.assertEqual(send(key), 204)
+            session.patch.assert_called_with(
+                "https://tasks.googleapis.com/tasks/v1/lists/a%2Fb/tasks/c%2Bd",
+                json={"status": "completed"}, timeout=12, headers={"If-Match": "version"})
+            self.assertEqual(json.loads(server.body)["tasks"], [])
+            self.assertEqual(send(key), 409)
+
     def test_pending_across_pages(self):
         def task(day, **extra):
-            return {"status": "needsAction", "title": "Example", "due": day, **extra}
+            return {"id": "item", "status": "needsAction", "title": "Example", "due": day, **extra}
 
         session = Mock()
         pages = [

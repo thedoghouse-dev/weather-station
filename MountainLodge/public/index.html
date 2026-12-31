@@ -142,6 +142,7 @@
  <form method="dialog"><button autofocus>Close ×</button></form>
  <h2 id="agendaHeading">Today’s appointments</h2>
  <div id="agendaList"></div>
+ <div id="taskNotice" hidden><span role="status"></span><button type="button">Undo</button></div>
 </dialog>
 <section id="forecast" hidden aria-label="Five-day National Weather Service forecast"></section>
 <dialog class="devicePanel" id="forecastInfo" aria-labelledby="forecastHeading">
@@ -345,6 +346,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.50</b> Tap a task checkbox on the Hub to complete it in Google Tasks. Undo within 10 seconds. Requires Tasks write access.</li>
     <li><b>1.0.49</b> See pending Google Tasks for today and overdue tasks alongside appointments on a Hub with read-only Tasks access. Tap to see the full list.</li>
     <li><b>1.0.48</b> Show today's next appointment between the temperatures on a Hub with the optional local Google Calendar service. Tap for today's agenda. Empty days keep the original layout.</li>
     <li><b>1.0.47</b> Choose Disabled, USB flash drive or Network server in Settings on stations with the backup service. Each destination keeps its own queue.</li>

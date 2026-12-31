@@ -691,6 +691,7 @@ function touchKeyboard(keys,dismiss){
 }
 // Only the touchscreen talks to its own loopback service. No event data in shared settings.
 const hubScreen=location.origin==='http://127.0.0.1:8732';
+$('#full').hidden=hubScreen;
 if(hubScreen)setupAgenda();
 function setupAgenda(){
  const button=$('#agenda'),dialog=$('#agendaInfo'),list=$('#agendaList');
@@ -1948,7 +1949,6 @@ function renderAlerts(){
 function openAlerts(){
  renderAlerts();
  alertInfo.showModal();
- alertInfo.scrollTop=0;
 }
 alertBanner.onclick=openAlerts;
 $('#alertMenu').onclick=()=>{dismissMenu();openAlerts()};
@@ -2168,37 +2168,44 @@ if(hubScreen){
  deviceDialog.addEventListener('close',dismiss);
 }
 // Some touch displays send mouse events. Leave native touch scrolling to the browser.
-let settingsDrag=null;
-settingsScroll.addEventListener('pointerdown',event=>{
- if(event.pointerType==='touch'||event.button!==0||!event.isPrimary)return;
- if(event.target.closest('input,select,a')||
-    event.clientX>=settingsScroll.getBoundingClientRect().left+settingsScroll.clientWidth)return;
- settingsDrag={id:event.pointerId,y:event.clientY,top:settingsScroll.scrollTop};
- event.target.setPointerCapture(event.pointerId);
-});
-settingsScroll.addEventListener('pointermove',event=>{
- if(settingsDrag?.id!==event.pointerId)return;
- const distance=settingsDrag.y-event.clientY;
- if(!settingsScroll.classList.contains('dragging')){
-  if(Math.abs(distance)<6)return;
-  // Route the release to the scroller so dragging over a button won't activate it.
-  settingsScroll.setPointerCapture(event.pointerId);
-  settingsScroll.classList.add('dragging');
- }
- settingsScroll.scrollTop=settingsDrag.top+distance;
-});
-function endSettingsDrag(){
- settingsDrag=null;
- settingsScroll.classList.remove('dragging');
-}
-for(const type of ['pointerup','pointercancel','lostpointercapture']){
- settingsScroll.addEventListener(type,event=>{
-  if(settingsDrag?.id!==event.pointerId)return;
-  if(type==='lostpointercapture'&&settingsScroll.hasPointerCapture(event.pointerId))return;
-  endSettingsDrag();
+function enablePageDrag(scroller){
+ let drag=null;
+ scroller.addEventListener('pointerdown',event=>{
+  if(event.pointerType==='touch'||event.button!==0||!event.isPrimary)return;
+  if(event.target.closest('input,select,a')||
+     event.clientX>=scroller.getBoundingClientRect().left+scroller.clientWidth)return;
+  drag={id:event.pointerId,y:event.clientY,top:scroller.scrollTop};
+  event.target.setPointerCapture(event.pointerId);
  });
+ scroller.addEventListener('pointermove',event=>{
+  if(drag?.id!==event.pointerId)return;
+  const distance=drag.y-event.clientY;
+  if(!scroller.classList.contains('dragging')){
+   if(Math.abs(distance)<6)return;
+   // Route the release to the scroller so dragging over a button won't activate it.
+   scroller.setPointerCapture(event.pointerId);
+   scroller.classList.add('dragging');
+  }
+  scroller.scrollTop=drag.top+distance;
+ });
+ function endDrag(){
+  drag=null;
+  scroller.classList.remove('dragging');
+ }
+ for(const type of ['pointerup','pointercancel','lostpointercapture']){
+  scroller.addEventListener(type,event=>{
+   if(drag?.id!==event.pointerId)return;
+   if(type==='lostpointercapture'&&scroller.hasPointerCapture(event.pointerId))return;
+   endDrag();
+  });
+ }
+ scroller.closest('dialog').addEventListener('close',endDrag);
 }
-deviceDialog.addEventListener('close',endSettingsDrag);
+enablePageDrag(settingsScroll);
+for(const page of document.querySelectorAll('.pageBody')){
+ enablePageDrag(page);
+ page.closest('dialog').addEventListener('close',()=>{page.scrollTop=0});
+}
 for(const button of document.querySelectorAll('.settingsLinks button')){
  button.onclick=()=>{
   const heading=document.getElementById(button.dataset.jump);
@@ -2575,7 +2582,7 @@ function setupBackgrounds(){
   updateSlideControls();
  }
  $('#backgroundMenu').onclick=()=>{
-  dismissMenu();render();dialog.showModal();dialog.scrollTop=0;refreshGallery();
+  dismissMenu();render();dialog.showModal();refreshGallery();
  };
  setInterval(()=>{if(dialog.open||usesHub())refreshGallery()},30000);
  let db;
@@ -2774,7 +2781,6 @@ poll();
  }
  function open(){
   showTimedHistory(dialog);
-  dialog.scrollTop=0;
   offset=0;
   load();
  }
@@ -2861,7 +2867,6 @@ poll();
    tr.cells[0].replaceChildren(details);
   }
   $('#accResults').hidden=false;
-  $('.accScroll').scrollTop=0;
   const n=errors.length;
   summary.hidden=graph.hidden=!n;
   status.textContent=n?n+' of '+rows.length+' periods matched':
@@ -2883,15 +2888,16 @@ poll();
   const paired=rows.filter(r=>r.actual!==null&&r.forecast!==null);
   const values=paired.flatMap(r=>[temperature(r.actual),temperature(r.forecast)]);
   const min=Math.floor(Math.min(...values))-1,max=Math.ceil(Math.max(...values))+1;
-  const x=t=>40+(w-50)*(t-start)/(end-start),y=v=>14+126*(max-v)/(max-min);
+  const h=svg.clientHeight,left=w<520?44:68;
+  const x=t=>left+(w-left-10)*(t-start)/(end-start),y=v=>18+(h-55)*(max-v)/(max-min);
   let markup='';
   for(let i=0;i<=4;i++){
    const v=min+(max-min)*i/4;
-   markup+='<path stroke="var(--line)" d="M40 '+y(v)+' H'+(w-10)+'"/><text x="34" y="'+(y(v)+4)+'" text-anchor="end">'+Number(v.toFixed(1))+'°</text>';
+   markup+='<path stroke="var(--line)" d="M'+left+' '+y(v)+' H'+(w-10)+'"/><text x="'+(left-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+Number(v.toFixed(1))+'°</text>';
   }
   for(const fraction of [0,.5,1]){
    const t=start+(end-start)*fraction;
-   markup+='<text x="'+x(t)+'" y="164" text-anchor="'+(fraction===0?'start':fraction===1?'end':'middle')+'">'+
+   markup+='<text x="'+x(t)+'" y="'+(h-10)+'" text-anchor="'+(fraction===0?'start':fraction===1?'end':'middle')+'">'+
     (end-start<=86400000?time.format(t):dayStamp.format(t))+'</text>';
   }
   for(const field of ['forecast','actual']){

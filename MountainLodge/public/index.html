@@ -10,12 +10,16 @@
  </button>
 </div>
 <div class="roomWarning" id="roomWarning" role="status" hidden></div>
-<dialog class="devicePanel" id="alertInfo" aria-labelledby="alertHeading">
- <form method="dialog"><button autofocus>Close ×</button></form>
- <h2 id="alertHeading">Weather alerts</h2>
+<dialog class="devicePanel menuPage" id="alertInfo" aria-labelledby="alertHeading">
+ <div class="pageBar">
+  <h2 id="alertHeading">Weather alerts</h2>
+  <form method="dialog"><button autofocus>Close ×</button></form>
+ </div>
+ <div class="pageBody" tabindex="0">
  <p id="alertSource"></p>
  <div id="alertList"></div>
  <p>Keep official warning notifications enabled. This display depends on internet access and periodic updates.</p>
+ </div>
 </dialog>
 <template id="readingIcons"><svg viewBox="0 0 32 32"><path d="M16 2C13 9 6 15 6 20a10 10 0 0 0 20 0C26 15 19 9 16 2ZM10 20q0 5 5 6"/></svg><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><path d="M7 16h2m7-9v2m-6 1 1 1m12 5h2M16 16l6-6m-9 13h6"/><circle cx="16" cy="16" r="1.5"/></svg></template>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="iceCube" stroke="#dff8ff" stroke-width="1.8">
@@ -180,9 +184,12 @@
  <p id="forecastSource"></p>
  <button id="checkAccuracy" aria-haspopup="dialog">Forecast Accuracy</button>
 </dialog>
-<dialog class="devicePanel" id="accuracy" aria-labelledby="accuracyTitle">
- <form method="dialog"><button autofocus>Close ×</button></form>
- <h2 id="accuracyTitle">Forecast Accuracy</h2>
+<dialog class="devicePanel menuPage" id="accuracy" aria-labelledby="accuracyTitle">
+ <div class="pageBar">
+  <h2 id="accuracyTitle">Forecast Accuracy</h2>
+  <form method="dialog"><button autofocus>Close ×</button></form>
+ </div>
+ <div class="pageBody" tabindex="0">
  <p id="accuracyLocation"></p>
  <div class="unitChoice">
   <label>Compare<select id="accKind"><option value="hourly">Hourly</option><option value="daily">Highs &amp; lows</option></select></label>
@@ -217,10 +224,14 @@
    <table><thead><tr><th>Period</th><th>NWS</th><th>Actual</th><th>Diff.</th></tr></thead><tbody></tbody></table>
   </div>
  </div>
+ </div>
 </dialog>
-<dialog class="devicePanel" id="backgrounds" aria-labelledby="backgroundTitle">
- <form method="dialog"><button>Close</button></form>
- <h2 id="backgroundTitle">Digital background</h2>
+<dialog class="devicePanel menuPage" id="backgrounds" aria-labelledby="backgroundTitle">
+ <div class="pageBar">
+  <h2 id="backgroundTitle">Digital background</h2>
+  <form method="dialog"><button autofocus>Close ×</button></form>
+ </div>
+ <div class="pageBody" tabindex="0">
  <p id="slideSummary">Choose a scene or photo to open Digital view.</p>
  <div id="slideActions">
   <button id="editSlides">Create slideshow</button>
@@ -242,6 +253,7 @@
   <div id="localStatus" role="status"></div>
   <div id="photos" class="gallery"></div>
  </section>
+ </div>
  <div id="slideBar" hidden>
   <label>Change every <input id="slideMinutes" type="number" inputmode="numeric" min="1" step="1" required value="5"> min</label>
   <span id="slideCount" role="status"></span>
@@ -353,16 +365,21 @@
   <footer><button type="button" id="cancelDevices">Cancel</button><button id="saveDevices">Save changes</button></footer>
  </form>
 </dialog>
-<dialog class="devicePanel" id="sensorList" aria-labelledby="sensorHeading">
- <form method="dialog"><button>Close ×</button></form>
- <h2 id="sensorHeading">All sensors</h2>
- <p>Tap a measurement for its history.</p>
- <div id="sensorReadings"></div>
-</dialog>
-<dialog id="updateInfo" aria-labelledby="updateTitle">
- <div class="logTop"><h2 id="updateTitle">Update available</h2>
+<dialog class="devicePanel menuPage" id="sensorList" aria-labelledby="sensorHeading">
+ <div class="pageBar">
+  <h2 id="sensorHeading">All sensors</h2>
   <form method="dialog"><button autofocus>Close ×</button></form>
  </div>
+ <div class="pageBody" tabindex="0">
+ <p>Tap a measurement for its history.</p>
+ <div id="sensorReadings"></div>
+ </div>
+</dialog>
+<dialog class="menuPage" id="updateInfo" aria-labelledby="updateTitle">
+ <div class="pageBar"><h2 id="updateTitle">Update available</h2>
+  <form method="dialog"><button autofocus>Close ×</button></form>
+ </div>
+ <div class="pageBody" tabindex="0">
  <p class="tagline">No subscription, no account required. Your weather data stays in your home.</p>
  <div class="versionRow">Installed version <code id="installedVersion"></code></div>
  <p id="versionInfo" role="status"></p>
@@ -384,6 +401,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.60</b> Digital background, All sensors, Forecast Accuracy, Weather alerts and About fill the screen. Drag to scroll and use Close at the top. The Hub menu hides Full screen.</li>
     <li><b>1.0.59</b> Give every sensor a name and choose Inside or Outside. The chart follows the displayed sensors. Indoor low warnings check all Inside sensors.</li>
     <li><b>1.0.58</b> Tap a sensor name, location or IP address in Settings to type on the Hub touchscreen. Locations appear under Outside and Inside and rotate with the readings.</li>
     <li><b>1.0.57</b> Drag the Settings page up or down to scroll with a mouse or touchscreen. Start on text or open space.</li>
@@ -449,6 +467,7 @@
  <div id="updateDetails" hidden>
   <p>Only the dashboard software will change. Your readings and sensor firmware stay in place.</p>
   <a target="_blank" rel="noopener noreferrer">View changes on GitHub ↗</a>
+ </div>
  </div>
  <p id="installStatus" role="status"></p>
  <div id="installActions">

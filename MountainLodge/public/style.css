@@ -46,14 +46,12 @@ h2{font-weight:400;margin:0}
 .devicePanel button{border:1px solid var(--line);padding:.55em .8em;border-radius:7px;min-height:44px}
 .devicePanel footer,#sensorReadings section div{display:flex;justify-content:space-between;gap:.4em;flex-wrap:wrap}
 #saveDevices{background:var(--gold);color:#152c23;font-weight:600}
-#sensorList form{float:right}
-#backgrounds{width:min(94vw,680px)}
-#backgrounds form{float:right}
 #backgrounds footer{align-items:center}
 #backgrounds h3,#backgrounds section p{margin:0}
 #backgrounds #photoFiles{display:none}
 #addPhotos{color:var(--gold)}
-.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));gap:.7em;margin-bottom:1em}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9em,100%),1fr));gap:.7em;margin-bottom:1em}
+.gallery img{-webkit-user-drag:none}
 .gallery>div{min-width:0;text-align:center}
 #sharedPhotos,#photos{grid-template-columns:repeat(auto-fill,minmax(min(144px,100%),1fr))}
 .gallery button{width:100%}
@@ -62,8 +60,8 @@ h2{font-weight:400;margin:0}
 .gallery img{display:block;width:100%;height:clamp(75px,14vh,140px);object-fit:cover;border-radius:4px;margin-bottom:.3em;background:#193b44}
 #backgrounds .gallery button+button{border:none;color:var(--gold)}
 #slideActions{margin-bottom:1em}
-#slideBar:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:.5em;position:sticky;bottom:-1.3em;
- margin:0 -1.3em -1.3em;padding:.75em 1em;background:var(--pine);border-top:1px solid var(--gold);box-shadow:0 -6px 18px #0007}
+#slideBar:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:.5em;
+ padding:.5em var(--gutter);border-top:1px solid var(--gold)}
 #slideBar label{display:flex;align-items:center;gap:.4em}
 #slideBar input{width:5em;margin:0;min-height:44px}
 #slideCount{flex:auto;font-size:.9em}
@@ -71,8 +69,7 @@ h2{font-weight:400;margin:0}
 #startSlides:disabled{opacity:.5}
 #backgrounds .gallery button[data-order]::before{content:attr(data-order)}
 #backgrounds.editing .gallery button+button{display:none}
-#backgrounds.editing{scroll-padding-bottom:9em}
-#deviceSettings{
+#deviceSettings,dialog.menuPage{
  inset:0;margin:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;
  border:0;border-radius:0;padding:0;overflow:hidden;font-size:clamp(19px,2.25vw,26px);
  --gutter:max(4%,(100% - 46em)/2)
@@ -86,13 +83,31 @@ h2{font-weight:400;margin:0}
 #deviceForm button,#deviceForm select,#manualPlace summary{min-height:50px}
 #deviceForm button{border-color:#ab9156;padding:.4em .75em}
 #deviceForm button:hover,#deviceForm button:focus-visible{outline:2px solid var(--gold)}
-#settingsScroll{
+#settingsScroll,.pageBody{
  cursor:grab;user-select:none;touch-action:pan-y pinch-zoom;
  flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:.7em;
  padding:.7em var(--gutter) 1.5em;scrollbar-color:var(--gold) transparent;overflow-wrap:anywhere
 }
 #settingsScroll input{user-select:text}
-#settingsScroll.dragging,#settingsScroll.dragging *{cursor:grabbing}
+:is(#settingsScroll,.pageBody).dragging,:is(#settingsScroll,.pageBody).dragging *{cursor:grabbing}
+.menuPage[open]{display:flex;flex-direction:column}
+.menuPage .pageBar{
+ display:flex;align-items:center;justify-content:space-between;gap:.6em;
+ padding:.45em var(--gutter);border-bottom:1px solid var(--gold)
+}
+.menuPage .pageBar button{
+ white-space:nowrap;color:var(--gold);border:1px solid currentColor;
+ border-radius:.4em;min-height:50px;padding:.4em .75em
+}
+.menuPage .pageBar h2{font-size:1.45em}
+.menuPage .pageBody>p:first-child{margin-top:0}
+.menuPage .pageBody p{font-size:1em}
+.menuPage button,.menuPage select{min-height:50px}
+@media(max-width:600px),(max-height:480px){
+ .menuPage .pageBar{padding-block:.3em}
+ .menuPage .pageBar h2,#updateInfo .pageBar h2{font-size:1.16em}
+ .menuPage .pageBar button{padding:.35em .5em}
+}
 #settingsScroll h3{margin:0;color:var(--gold);font-size:1.25em}
 #settingsScroll p{font-size:1em;line-height:1.45}
 #settingsScroll section>*{min-width:0}
@@ -124,7 +139,8 @@ h2{font-weight:400;margin:0}
 #deviceFields details button{margin-top:.6em}
 #deviceFields .unitChoice{border:0;padding:.2em 0}
 #deviceFields .unitChoice select{max-width:100%}
-#sensorReadings button{flex:1 1 42%;font-size:.9em}
+#sensorReadings button{flex:1 1 21%;font-size:1em}
+@media(max-width:760px){#sensorReadings button{flex-basis:42%;padding-inline:.2em}}
 #sensorReadings strong{display:block;font-size:1.2em}
 .station>div:first-child,.history h2,#historyStation,#extremes{overflow-wrap:anywhere}
 .history .tools h2{min-width:0}
@@ -284,15 +300,15 @@ output:has(.insideLine){width:max-content;max-width:100%;white-space:normal;line
 }
 #extremes:has(.insideLine){white-space:pre-wrap}
 main[hidden]{display:none}
-#updateInfo{width:min(92vw,28em);padding:1.35em;background:var(--pine);color:var(--ivory);border:1px solid var(--gold);border-radius:.65em;font:clamp(16px,1.5vw,26px)/1.45 'Segoe UI',sans-serif}
+#updateInfo{background:var(--pine);color:var(--ivory);font-family:'Segoe UI',sans-serif;line-height:1.45}
+.vintage #updateInfo{background:#271d15}
 #updateInfo .tagline{font:1.08em/1.4 Georgia,serif;color:var(--gold);text-wrap:balance;margin:.8em 0}
-#updateInfo .logTop{padding:0}
 #backupStatus{border-block:1px solid var(--line);padding:.8em 0;margin:.65em 0}
 #backupStatus h3{margin:0;color:var(--gold);font:1.2em Georgia,serif}
 #backupStatus dl{display:grid;grid-template-columns:auto 1fr;gap:.4em .8em;margin:.55em 0}
 #backupStatus dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 #backupNote{margin:.35em 0;color:var(--gold)}
-#backupStatus small{opacity:.85}
+#backupStatus small{position:static;font-size:.9em;opacity:.9}
 @media(max-width:500px){
  #backupStatus dl{grid-template-columns:1fr auto}
  #backupStatus dt:first-child,#backupTime{grid-column:1/-1;text-align:left}
@@ -311,11 +327,12 @@ main[hidden]{display:none}
 #lastChecked{font-size:.86em;opacity:.84}
 #versionInfo{margin-bottom:.4em}
 #checkUpdate:disabled{opacity:.65;cursor:wait}
-#installActions{display:flex;justify-content:flex-end;gap:.6em;flex-wrap:wrap}
-#installActions button{border:1px solid var(--gold);border-radius:.4em;min-height:44px;padding:.5em .9em}
+#installActions{display:flex;justify-content:flex-end;gap:.6em;flex-wrap:wrap;border-top:1px solid var(--line);padding:.5em var(--gutter)}
+#installActions button{border:1px solid var(--gold);border-radius:.4em;min-height:50px;padding:.5em .9em}
 #install{background:var(--gold);color:#19170e;font-weight:600}
-#installStatus{font-size:.94em}
-#updateInfo{max-height:92svh;overflow:auto}
+#installStatus{font-size:.94em;margin:.4em var(--gutter)}
+#installStatus:empty,#installActions:not(:has(button:not([hidden]))){display:none}
+@media(max-width:600px){#installActions button{flex:auto;padding:.35em .4em}}
 #updateInfo::backdrop{background:#000a}
 #showSimple{border-left:1px solid var(--line);color:var(--gold)}
 #simple{
@@ -698,8 +715,6 @@ body:has(#roomWarning:not([hidden])){--roomBar:clamp(40px,6svh,72px)}
 #alertMore:empty{display:none}
 #alertMore{padding:.15em .55em;background:#0002;border:1px solid currentColor;border-radius:1em}
 #alertStatus{color:var(--gold);font-size:.82em;text-align:right}
-#alertInfo{width:min(94vw,660px);overflow-wrap:anywhere}
-#alertInfo form{float:right}
 #alertList{clear:both}
 #alertList details{border-block-start:1px solid var(--line)}
 #alertList summary{cursor:pointer;padding:.8em 0;font-size:1.2em;font-weight:600;color:var(--gold)}
@@ -804,13 +819,12 @@ body:has(#roomWarning:not([hidden])){--roomBar:clamp(40px,6svh,72px)}
 }
 
 /* Forecast verification */
-#accuracy{width:min(94vw,790px);font-variant-numeric:tabular-nums}
-#accuracy form{float:right}
+#accuracy{font-variant-numeric:tabular-nums}
 #accuracy h2{margin:.15em 0}
 #accuracy p{margin:.55em 0}
 #accuracy .unitChoice{clear:both;display:grid;grid-template-columns:1fr 1.45fr .9fr;padding:.55em 0 .9em}
 #accuracy label{font-size:.87em;min-width:0}
-#accuracy select{display:block;width:100%;margin-top:.25em;font-size:16px}
+#accuracy select{display:block;width:100%;margin-top:.25em;font-size:1.1em}
 #accLight{display:grid;grid-template-columns:repeat(3,1fr);gap:.35em;margin-top:.65em}
 #accLight button{padding:.45em .1em}
 .accDates,.accKey{display:flex;align-items:center;justify-content:space-between;text-align:center;gap:.5em}
@@ -823,17 +837,18 @@ body:has(#roomWarning:not([hidden])){--roomBar:clamp(40px,6svh,72px)}
 .accKey{justify-content:center;gap:1.5em;font-size:.9em}
 .accKey span:first-child,#accuracy td:nth-child(2){color:var(--gold)}
 .accKey span:last-child,#accuracy td:nth-child(3){color:#87dfd3}
-#accGraph svg{display:block;width:100%;height:174px}
+#accGraph svg{display:block;width:100%;height:clamp(190px,33svh,390px)}
 #accuracy summary{cursor:pointer;padding:.75em 0;color:var(--gold)}
-.accScroll{max-height:40svh;overflow:auto;border-top:1px solid var(--line)}
+.accScroll{border-top:1px solid var(--line)}
 #accuracy table{width:100%;border-collapse:collapse;text-align:right}
 #accuracy :is(td,th){padding:.6em .45em;border-bottom:1px solid var(--line)}
 #accuracy th{position:sticky;top:0;background:var(--pine)}
 .vintage #accuracy th{background:#271d15}
 #accuracy :is(td,th):first-child{text-align:left}
 @media(max-width:560px){
- #accuracy{padding:.85em;font-size:14px}
- #accuracy h2{font-size:1.35em;padding-top:.4em}
+ #accuracy .pageBody{font-size:17px}
+ #accuracy .accDates button{padding:.35em}
+ #accuracy .accKey{gap:.7em}
  #accuracy .unitChoice{grid-template-columns:1.25fr 1fr}
  #accuracy label:nth-child(2){grid-column:1/-1;grid-row:2}
  #accuracy :is(td,th){padding:.7em .18em}
@@ -850,7 +865,7 @@ body:has(#roomWarning:not([hidden])){--roomBar:clamp(40px,6svh,72px)}
 }
 
 #accGraph svg{stroke:none}
-#accGraph text{stroke:none;fill:var(--ivory);font:12px 'Segoe UI',sans-serif}
+#accGraph text{stroke:none;fill:var(--ivory);font:clamp(13px,1.5vw,20px) 'Segoe UI',sans-serif}
 
 #saver{
  width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;

@@ -88,6 +88,29 @@
 <div id="plot"><svg id="chart" role="img" aria-label="Outdoor temperature over time"></svg><div id="cursor" hidden></div><output hidden></output><p id="empty">Loading readings…</p></div>
 </section>
 </main>
+<section id="midnight" aria-label="Midnight" hidden>
+ <div class="nightMenu"></div>
+ <div class="nightFace">
+  <div id="nightDate"></div>
+  <div id="nightTime"></div>
+  <div class="nightPair">
+   <div id="nightOutside">
+    <strong>Outside</strong><div class="sensorRoom"></div>
+    <button class="nightTemp"><span></span><small></small></button>
+    <button class="nightRh"></button>
+    <button class="nightTrend"><svg aria-hidden="true"></svg><span class="nightChange"></span></button>
+    <div class="nightRange"><div class="rangeTrack" aria-hidden="true"></div><div class="rangeLabels"><b></b>24h range<b></b></div></div>
+   </div>
+   <div id="nightInside">
+    <strong>Inside</strong><div class="sensorRoom"></div>
+    <button class="nightTemp"><span></span><small></small></button>
+    <button class="nightRh"></button>
+    <button class="nightTrend"><svg aria-hidden="true"></svg><span class="nightChange"></span></button>
+    <div class="nightRange"><div class="rangeTrack" aria-hidden="true"></div><div class="rangeLabels"><b></b>24h range<b></b></div></div>
+   </div>
+  </div>
+ </div>
+</section>
 <section id="simple" aria-label="Weather instruments" hidden>
  <div class="simpleTop"><span id="simpleDate"></span>
   <span id="simpleTime"></span></div>
@@ -292,6 +315,19 @@
     <span class="themeName">Data View</span>
     <span class="themeCaption">Detailed readings and interactive charts</span>
    </button>
+   <button data-theme="midnight">
+    <svg class="themeArt nightArt" aria-hidden="true" viewBox="0 0 300 180">
+     <g stroke="none" fill="#fff8e8" text-anchor="middle" font-family="Segoe UI, sans-serif">
+      <text x="150" y="65" font-size="48" font-weight="300">10:24</text>
+      <text x="80" y="115" font-size="32" fill="#ffc579">48°</text>
+      <text x="220" y="115" font-size="32" fill="#80d9ff">72°</text>
+     </g>
+     <path stroke="#ffc579" stroke-width="3" d="M26 147Q53 148 66 139T96 140 132 129"/>
+     <path stroke="#80d9ff" stroke-width="3" d="M168 133Q188 141 209 136T246 138 274 140"/>
+    </svg>
+    <span class="themeName">Midnight</span>
+    <span class="themeCaption">Large clock, humidity and temperature trends</span>
+   </button>
   </div>
  </div>
 </dialog>
@@ -413,6 +449,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.68</b> Choose Midnight in Themes for a large clock, temperature and humidity, hourly trends and 24-hour ranges. Tap a reading for history.</li>
     <li><b>1.0.67</b> Open Themes to choose Digital, Analog or Data View in full screen. The dashboard stays visible when idle.</li>
     <li><b>1.0.66</b> Settings shows Remove sensor and Undo for extra sensors. The updated Special Edition touchscreen helper shows a mountain sunrise while the dashboard starts.</li>
     <li><b>1.0.65</b> Special Edition adds Wi-Fi and Bluetooth sensor setup, Restart Hub, Shut Down Hub and confirmed Factory Reset on touchscreens with the matching local helper and paired C5 firmware.</li>

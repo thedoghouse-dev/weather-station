@@ -886,17 +886,17 @@ body:has(#roomWarning:not([hidden])){--roomBar:clamp(40px,6svh,72px)}
 
 
 #themes .pageBody{display:flex;flex-direction:column;padding-block:1em}
-.themeGrid{margin-block:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.85em}
+.themeGrid{margin-block:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85em}
 #themes [data-theme]{
- display:flex;flex-direction:column;text-align:left;overflow:hidden;padding:0 0 .9em;
+ display:grid;grid-template-columns:37% 1fr;grid-template-rows:auto 1fr;text-align:left;overflow:hidden;padding:0;
  border:2px solid var(--line);border-radius:.7em;background:#0003;color:var(--ivory);font-weight:400
 }
 #themes [data-theme]:is(:hover,:focus-visible){outline:2px solid var(--ivory);outline-offset:3px}
 #themes [aria-pressed=true]{border-color:var(--gold);background:#edbc7115}
-.themeName{display:flex;align-items:center;justify-content:space-between;align-self:stretch;margin:.6em .65em .3em;font:1.23em Georgia;color:var(--gold)}
-.themeCaption{padding:0 1em;font-size:.82em;color:#e4d9c1}
+.themeName{display:flex;align-items:center;justify-content:space-between;align-self:stretch;margin:.6em .65em .3em;font:1.1em Georgia;color:var(--gold)}
+.themeCaption{padding:0 1em .9em;font-size:.82em;color:#e4d9c1}
 [aria-pressed=true]>.themeName::after{content:'✓';font:bold .7em/1.55 'Segoe UI',sans-serif;text-align:center;width:1.55em;background:var(--gold);color:var(--pine);border-radius:50%}
-.themeArt{display:flex;align-items:center;justify-content:center;gap:7%;width:100%;aspect-ratio:5/3;pointer-events:none;border-bottom:1px solid var(--line)}
+.themeArt{display:flex;align-items:center;justify-content:center;gap:7%;width:100%;grid-row:1/3;height:100%;pointer-events:none;font-size:.52em}
 .digitalArt{background:linear-gradient(#08242244,#04191655),url(range.png) center/cover,#16413c}
 .digitalArt span{font:2.45em Georgia;color:#ffcd7d;text-shadow:0 2px 6px #000,0 0 20px #000}
 .digitalArt span+span{color:#a5dfff}
@@ -913,8 +913,64 @@ body:has(#roomWarning:not([hidden])){--roomBar:clamp(40px,6svh,72px)}
 .dataArt{background:#051b18}
 @media(max-width:740px),(orientation:portrait){
  .themeGrid{grid-template-columns:1fr;width:min(100%,23em);margin:auto}
- #themes [data-theme]{display:grid;grid-template-columns:37% 1fr;grid-template-rows:auto 1fr;padding:0}
- .themeArt{grid-row:1/3;height:100%;aspect-ratio:auto;border:0;font-size:.52em}
- .themeName{font-size:1.1em}
- .themeCaption{padding-bottom:.9em}
 }
+
+body:has(#midnight:not([hidden])) #forecast{display:none}
+#midnight{
+ position:relative;isolation:isolate;overflow:hidden;container-type:size;
+ height:calc(100dvh - var(--banner,0px) - var(--roomBar,0px));background:#030d16;color:#fff8e8;
+ font:400 1rem/1.2 'Segoe UI',sans-serif;text-align:center;font-variant-numeric:tabular-nums
+}
+#midnight:not([hidden]){display:grid;place-items:center}
+.nightMenu{position:absolute;right:2%;top:1%;z-index:2}
+#midnight::before{content:"";position:absolute;inset:-20%;z-index:-1}
+#midnight::before,.nightArt{
+ background:radial-gradient(ellipse at 22% 76%,#97531b47,transparent 34%),
+ radial-gradient(ellipse at 81% 65%,#1364a65c,transparent 39%),
+ radial-gradient(ellipse at 49% 10%,#116d675c,transparent 38%),#030d16
+}
+.nightFace{width:min(94vw,178cqh);font-size:min(2.25vw,3.54cqh)}
+#nightDate{letter-spacing:.055em;color:#c5dedb}
+#nightTime{font-size:5.4em;font-weight:300;line-height:1.18;letter-spacing:-.045em}
+.nightPair{display:grid;grid-template-columns:1fr 1fr;margin-top:.65em}
+.nightPair>div{min-width:0;padding:0 8%;color:#ffc579}
+#nightInside{color:#80d9ff;border-left:1px solid #a9dcff38}
+.nightPair strong{font-size:1.25em;font-weight:600;letter-spacing:.05em}
+.nightPair:not(:has(.sensorRoom:not(:empty))) .sensorRoom{display:none}
+.nightPair .sensorRoom{color:#fff8e8;font-size:.95em}
+.nightPair button{display:block;margin:auto;border-radius:.35em;padding:0}
+.nightTemp span{font-size:3.3em;line-height:1.13;font-weight:500}
+.nightTemp small{position:static;color:inherit;font-size:1.55em;vertical-align:.85em;margin-left:.1em}
+.nightPair .nightRh{display:flex;align-items:center;justify-content:center;gap:.3em;min-height:max(2em,40px);padding:0 .65em;font-weight:500;font-size:1.14em}
+.nightRh .readingIcon{width:1em;height:1em;order:-1}
+.nightTrend{width:100%}
+.nightTrend svg{display:block;width:100%;height:3.6em;margin:.15em 0 .4em;background:linear-gradient(#ffffff18,#ffffff18) center/100% 1px no-repeat}
+.nightTrend path{stroke-width:.13em}
+.nightChange{font-size:.9em}
+.nightRange{margin:1.15em .35em 0}
+.rangeTrack{position:relative;height:.22em;border-radius:1em;background:color-mix(in srgb,currentColor 32%,transparent)}
+.hasCurrent .rangeTrack::before,.hasCurrent .rangeTrack::after{content:"";position:absolute;border-radius:1em}
+.hasCurrent .rangeTrack::before{inset:0 auto 0 0;width:var(--position);background:currentColor}
+.hasCurrent .rangeTrack::after{
+ left:var(--position);top:50%;transform:translate(-50%,-50%);width:.53em;height:.53em;
+ background:#fff;border:.13em solid currentColor;box-shadow:0 0 0 .1em #07131e,0 0 .6em currentColor
+}
+.rangeLabels{display:flex;justify-content:space-between;align-items:baseline;margin-top:.65em;font-size:.78em;color:#b5cbd3}
+.rangeLabels b{font-weight:600;color:#eef6f8;font-size:1.07em}
+
+@media(max-aspect-ratio:1/1){
+ .nightFace{width:92vw;font-size:min(4.4vw,2.22cqh)}
+ .nightPair{grid-template-columns:1fr}
+ #nightInside{border:0;border-top:1px solid #a9dcff38;padding-top:.8em;margin-top:.8em}
+ #nightTime{font-size:4em}
+ .nightTrend svg{height:2.9em}
+ #nightDate{font-size:.88em;letter-spacing:0}
+}
+@media(prefers-reduced-motion:no-preference){
+ #midnight::before{animation:nightLight 22s ease-in-out infinite alternate}
+ .nightTrend circle:last-child{animation:nightPulse 2.8s ease-in-out infinite}
+ .hasCurrent .rangeTrack::before{transition:width .8s ease}
+ .hasCurrent .rangeTrack::after{transition:left .8s ease}
+}
+@keyframes nightLight{from{transform:translate(-9%,-6%)}to{transform:translate(9%,7%)}}
+@keyframes nightPulse{50%{r:7px;opacity:.65}}

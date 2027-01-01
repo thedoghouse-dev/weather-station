@@ -77,7 +77,8 @@ function clock(advance=false){
  updateRoomWarning(now);
  updateSky(now);
  const live=outdoorOnline(now);
- if(!$('#simple').hidden)updateSimple(now,live);
+ if(!midnight.hidden)renderNight(now);
+ else if(!$('#simple').hidden)updateSimple(now,live);
  else renderReadings(now,live);
 }
 let displayedVersion,installing=false;
@@ -502,7 +503,8 @@ async function loadArchive(name){
  }
  if(Object.values(rotating).some(d=>d&&name.startsWith(d.id+'/'))){
   if(name.endsWith('/temperature')){
-   drawTemperatureTrend(Date.now());
+   if(!midnight.hidden)renderNight(Date.now());
+   else drawTemperatureTrend(Date.now());
   }
   if(comparing||differenceMode)draw();
  }
@@ -1430,10 +1432,12 @@ function setTheme(theme){
  document.body.classList.toggle('vintage',vintage);
  document.body.classList.toggle('dataView',data);
  $('main').hidden=!data;
- $('#simple').hidden=data;
- const host=$(data?'header':'.simpleTop');
+ const night=theme==='midnight';
+ midnight.hidden=!night;
+ $('#simple').hidden=data||night;
+ const host=$(night?'.nightMenu':data?'header':'.simpleTop');
  if(menu.parentElement!==host)host.append(menu);
- document.title=(data?'Data View':vintage?'Analog':'Digital')+' · Weather Station';
+ document.title=(night?'Midnight':data?'Data View':vintage?'Analog':'Digital')+' · Weather Station';
  document.querySelectorAll('[data-theme]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===theme));
  localStorage.theme=theme;
  localStorage.removeItem('simpleView');
@@ -2729,8 +2733,70 @@ function setupBackgrounds(){
 }
 setupBackgrounds();
 
+const midnight=$('#midnight');
+for(const [selector,prefix] of [['#nightOutside',''],['#nightInside','indoor-']]){
+ historyTrigger($(selector+' .nightTemp'),prefix+'temperature');
+ historyTrigger($(selector+' .nightTrend'),prefix+'temperature');
+ historyTrigger($(selector+' .nightRh'),prefix+'humidity');
+}
+const nightDate=fmt({weekday:'long',month:'long',day:'numeric',year:'numeric'});
+function renderNight(now){
+ if(midnight.hidden)return;
+ $('#nightDate').textContent=nightDate.format(now);
+ $('#nightTime').textContent=time.format(now);
+ const hour=3600000,start=now-hour;
+ function display(el,device){
+  const live=sensorReading(device,now),valid=Number.isFinite(live?.f);
+  const inside=el.id==='nightInside',name=sensorRoom(inside);
+  el.querySelector('.sensorRoom').textContent=sensorSubtitle(inside);
+  const temp=el.querySelector('.nightTemp'),rh=el.querySelector('.nightRh');
+  temp.querySelector('span').textContent=valid?temperature(live.f).toFixed(1):'—';
+  temp.querySelector('small').textContent=valid?tempUnit:'';
+  rh.querySelector('span').textContent=Number.isFinite(live?.rh)?Math.round(live.rh)+'%':'—';
+  temp.setAttribute('aria-label',name+' temperature '+temp.textContent+' · Show history');
+  rh.setAttribute('aria-label',name+' humidity '+rh.textContent+' · Show history');
+  el.querySelector('.nightTrend').setAttribute('aria-label',name+' temperature trend · Show history');
+  for(const button of el.querySelectorAll('button'))button.disabled=!device;
+  const dayRows=sensorSeries(device).filter(([t,v])=>t>=now-dayMs&&t<=now&&Number.isFinite(v));
+  renderNightRange(el.querySelector('.nightRange'),dayRows,live?.f);
+  const rows=dayRows.filter(([t])=>t>=start);
+  if(valid&&live.time>(rows.at(-1)?.[0]??start))rows.push([Math.min(now,live.time),live.f]);
+  const series=displaySeries(rows),graph=el.querySelector('.nightTrend svg'),parts=[];
+  let change=valid?'Gathering history':'Offline';
+  if(series.length){
+   const values=series.map(([,v])=>v),low=Math.min(...values),high=Math.max(...values);
+   const x=t=>8+(graph.clientWidth-16)*(t-start)/hour;
+   const y=v=>graph.clientHeight/2-((v-low)-(high-low)/2)*(graph.clientHeight-18)/Math.max(1,high-low);
+   addTrace(parts,series,'currentColor',graph.clientWidth,x,y,{overview:true});
+   if(valid&&series[0][0]-start<=180000){
+    const delta=Number((values.at(-1)-values[0]).toFixed(1));
+    change=delta?(delta>0?'↗ Rising ':'↘ Falling ')+Math.abs(delta).toFixed(1)+'°':'→ Steady';
+   }
+  }
+  graph.innerHTML=parts.join('');
+  el.querySelector('.nightChange').textContent=change+' · 1 hour';
+ }
+ display($('#nightOutside'),rotating.outside);
+ display($('#nightInside'),rotating.inside);
+}
+function renderNightRange(range,rows,current){
+ // Include a new extreme immediately, before the next minute is logged.
+ const values=rows.map(([,f])=>f),online=Number.isFinite(current);
+ if(online)values.push(current);
+ const low=Math.min(...values),high=Math.max(...values);
+ const label=f=>values.length?temperature(f).toFixed(1)+'°':'—';
+ range.querySelector('b:first-child').textContent='Low '+label(low);
+ range.querySelector('b:last-child').textContent='High '+label(high);
+ range.classList.toggle('hasCurrent',online);
+ if(online){
+  const fraction=high===low ? 0.5 : (current-low)/(high-low);
+  range.style.setProperty('--position',fraction*100+'%');
+ }
+}
+new ResizeObserver(()=>renderNight(Date.now())).observe($('.nightPair'));
+
 const initialTheme=localStorage.simpleView==='false'?'data':localStorage.theme;
-setTheme(['data','vintage'].includes(initialTheme)?initialTheme:'lodge');
+setTheme(['data','vintage','midnight'].includes(initialTheme)?initialTheme:'lodge');
 let rotationTicks=0;
 setInterval(()=>{
  const advance=++rotationTicks>=2&&!historyDialog.open&&!document.querySelector('[data-history]:active');

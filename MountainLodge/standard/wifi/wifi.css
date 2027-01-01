@@ -1,0 +1,37 @@
+:root{color-scheme:dark;--gold:#f6cd85;--line:#a2cac438;--pad:clamp(14px,3vw,56px)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(ellipse at top right,#264d4b,transparent 65%),#0c2427;color:#f6f2e4;font:clamp(18px,1.65vw,32px)/1.25 system-ui,sans-serif}
+main{margin:auto;max-width:1600px;height:100dvh;padding:2vh var(--pad);display:flex;flex-direction:column;gap:2vh}
+header,.bar,footer,#list button{display:flex;align-items:center;justify-content:space-between;gap:.7em}
+header{color:var(--gold);border-bottom:1px solid var(--line);padding-bottom:1.5vh}
+header span{font:1.24em Georgia,serif}
+small{font-size:.82em;white-space:nowrap}
+h1,p{margin:0}
+h1{font:1.75em Georgia,serif}
+button,input{color:inherit;font:inherit;background:#ffffff0d;border:1px solid var(--line);border-radius:.55em;min-height:clamp(48px,7.7vh,88px);padding:.42em .88em}
+button{cursor:pointer;touch-action:manipulation;font-weight:550;white-space:nowrap}
+button:active{background:#ffffff38}
+button:disabled{opacity:.5}
+button:focus-visible,input:focus{outline:2px solid var(--gold)}
+.gold{color:#112e30;background:var(--gold)}
+p,#list small{color:#c7ded8}
+#choose,#entry{display:flex;flex-direction:column;gap:1.6vh;min-height:0;flex:1}
+#list{overflow-y:auto;flex:1;touch-action:pan-y}
+#list button{width:100%;padding:.7em 1em;margin-bottom:.4em;text-align:left}
+#list span,#name,#status{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#list span{flex:1}
+#list svg{height:1.1em;width:1.5em;fill:var(--gold)}
+footer{padding-top:1.5vh;border-top:1px solid var(--line)}
+#secret{background:#091b1d;flex:1;min-width:0;font:1.15em monospace}
+#name{font-size:1.32em}
+#keys{flex:1;display:grid;grid-template-rows:repeat(5,1fr);gap:.8vh;min-height:260px}
+#keys div{display:flex;gap:.55vw;justify-content:center}
+#keys button{padding:0;flex:1;min-width:0;font-size:1.15em;max-width:11%}
+#keys .wide{flex:2;max-width:21%;font-size:.95em}
+#keys .space{flex:5;max-width:50%}
+#keys .on{background:var(--gold);color:#112e30}
+#success{margin:auto;text-align:center;overflow-wrap:anywhere}
+#success p{margin:1em 0 2em}
+#success button{margin:.4em}
+@media(max-height:650px){main{gap:1vh}#entry{gap:1vh}#keys button{min-height:44px}}

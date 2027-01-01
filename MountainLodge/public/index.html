@@ -298,6 +298,7 @@
     <button type="button" data-jump="generalHeading" autofocus>General</button>
     <button type="button" data-jump="sensorSettingsHeading">Sensors</button>
     <button type="button" data-jump="locationHeading">Location</button>
+    <button id="systemJump" type="button" data-jump="systemHeading" hidden>System</button>
    </div>
   </div>
   <div id="settingsScroll" tabindex="0" role="region" aria-label="Settings options">
@@ -359,11 +360,28 @@
    </details>
    <button type="button" id="clearPlace">Clear location</button>
   </section>
+  <section id="systemSettings" hidden>
+   <h3 id="systemHeading" tabindex="-1">System</h3>
+   <p>Restart or turn off this hub. Your saved settings and weather history will stay on the hub.</p>
+   <div class="powerActions">
+    <button type="button" data-power="restart">Restart Hub</button>
+    <button type="button" data-power="shutdown">Shut Down Hub</button>
+   </div>
+  </section>
   </div>
   <div role="alert" id="deviceError"></div>
   <div id="settingsKeys" role="group" aria-label="On-screen keyboard" hidden></div>
   <footer><button type="button" id="cancelDevices">Cancel</button><button id="saveDevices">Save changes</button></footer>
  </form>
+</dialog>
+<dialog class="devicePanel" id="powerDialog" aria-labelledby="powerTitle" aria-describedby="powerText">
+ <h2 id="powerTitle"></h2>
+ <p id="powerText"></p>
+ <p id="powerStatus" role="status"></p>
+ <footer>
+  <button type="button" id="powerCancel" autofocus>Cancel</button>
+  <button type="button" id="powerConfirm" disabled>Confirm</button>
+ </footer>
 </dialog>
 <dialog class="devicePanel menuPage" id="sensorList" aria-labelledby="sensorHeading">
  <div class="pageBar">
@@ -401,6 +419,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.62</b> Standard Edition adds Restart Hub and Shut Down Hub under Settings → System on the touchscreen. Both actions require confirmation and the local system helper.</li>
     <li><b>1.0.61</b> About identifies your station edition. Standard keeps weather tools and manual updates. Special supports the local agenda, network backups and dashboard update checks.</li>
     <li><b>1.0.60</b> Digital background, All sensors, Forecast Accuracy, Weather alerts and About fill the screen. Drag to scroll and use Close at the top. The Hub menu hides Full screen.</li>
     <li><b>1.0.59</b> Give every sensor a name and choose Inside or Outside. The chart follows the displayed sensors. Indoor low warnings check all Inside sensors.</li>

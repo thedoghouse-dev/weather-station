@@ -19,6 +19,12 @@ for (const name of ['server.mjs','station.mjs','freeze.mjs','updates.mjs',
   writeFileSync(resolve(target, 'app', name), blob(name));
 }
 for(const name of ['compose.yaml','install.sh','upgrade.sh'])writeFileSync(resolve(target,name),blob('standard/'+name));
+if(git('ls-tree',revision,'--','wifi').length){
+  mkdirSync(resolve(target,'wifi'));
+  for(const name of ['setup.py','wifi.js','wifi.css','index.html','enable.sh']){
+    writeFileSync(resolve(target,'wifi',name),blob('standard/wifi/'+name));
+  }
+}
 writeFileSync(resolve(target,'app/build.json'),JSON.stringify({revision,version:tag.slice(1)})+'\n');
 writeFileSync(resolve(target,'REVISION'), revision+'\n');
 console.log(target);

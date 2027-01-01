@@ -37,7 +37,16 @@ h2{font-weight:400;margin:0}
 @media(max-width:460px){.unitChoice select{width:100%}}
 .devicePanel p{color:#e4d9c1;font-size:.92em}
 #lowSettings{border-top:0;border-bottom:1px solid var(--line)}
-#backupSettings[hidden]{display:none}
+#backupSettings[hidden],#systemSettings[hidden]{display:none}
+.powerActions{display:flex;flex-wrap:wrap;gap:.7em}
+.powerActions button{flex:1;white-space:nowrap}
+#powerDialog{width:min(92vw,28em);font-size:clamp(18px,2.2vw,26px)}
+#powerDialog p{margin:.9em 0}
+#powerDialog button{min-height:52px}
+#powerConfirm{background:var(--gold);color:#152c23;font-weight:600}
+#powerConfirm:disabled{opacity:.5}
+#powerStatus{color:var(--gold)}
+@media(max-width:450px){#deviceForm .settingsLinks:has(#systemJump:not([hidden])){display:grid;grid-template-columns:1fr 1fr}}
 #backupSettings .unitChoice,#lowSettings .unitChoice{padding:0;border:0}
 #backupSettings p,#lowSettings p{margin:0}
 #lowField:not([hidden]){display:flex;align-items:center;gap:.3em;flex-wrap:wrap}

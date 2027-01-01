@@ -1,2 +1,3 @@
 updates.mjs export-subst
 standard/*.sh text eol=lf
+standard/wifi/*.sh text eol=lf

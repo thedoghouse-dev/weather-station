@@ -2148,6 +2148,64 @@ function devicePayload(){
   backupMode:backupMode.value===originalBackup?undefined:backupMode.value,temperatureUnit:$('#temperatureUnit').value,indoorLowF});
 }
 const settingsScroll=$('#settingsScroll');
+const powerDialog=$('#powerDialog'),powerConfirm=$('#powerConfirm'),powerCancel=$('#powerCancel');
+let powerRequest=null,powerBusy=false,powerTimeout;
+async function powerCall(stage,body){
+ const response=await fetch('http://127.0.0.1:8734/power/'+stage,{
+  method:'POST',headers:{'Content-Type':'application/json','X-Station-Power':'1'},
+  body:JSON.stringify(body),signal:AbortSignal.timeout(8000),credentials:'omit',redirect:'error'
+ });
+ if(!response.ok)throw Error();
+ return response.json();
+}
+function powerMessage(text){
+ $('#powerStatus').textContent=text;
+ powerConfirm.disabled=true;
+ powerCancel.textContent='Close';
+ powerCancel.disabled=false;
+ powerBusy=false;
+}
+for(const button of document.querySelectorAll('[data-power]')){
+ button.onclick=async()=>{
+  if(!hubScreen||weather?.edition!=='standard'||powerDialog.open)return;
+  const action=button.dataset.power,restart=action==='restart';
+  const request=powerRequest={action};
+  $('#powerTitle').textContent=restart?'Restart this hub?':'Shut down this hub?';
+  $('#powerText').textContent=(restart?'The dashboard will reopen automatically.':'The hub will stay off until you press its power button.')+' Unsaved changes will be lost.';
+  $('#powerStatus').textContent='Checking availability…';
+  powerCancel.textContent='Cancel';
+  powerCancel.disabled=false;
+  powerConfirm.textContent=restart?'Confirm restart':'Confirm shut down';
+  powerConfirm.disabled=true;
+  powerDialog.showModal();
+  try{
+   const result=await powerCall('prepare',{action});
+   if(request!==powerRequest||!powerDialog.open)return;
+   if(!result.token)throw Error();
+   request.token=result.token;
+   $('#powerStatus').textContent='';
+   powerConfirm.disabled=false;
+   powerTimeout=setTimeout(()=>powerMessage('Confirmation expired. Close and try again.'),29000);
+  }catch{
+   if(request===powerRequest)powerMessage('Power controls are unavailable. Close and try again.');
+  }
+ };
+}
+powerCancel.onclick=()=>powerDialog.close();
+powerDialog.oncancel=event=>{if(powerBusy)event.preventDefault()};
+powerDialog.onclose=()=>{clearTimeout(powerTimeout);powerRequest=null};
+powerConfirm.onclick=async()=>{
+ if(!powerRequest?.token||powerBusy||powerConfirm.disabled||!powerDialog.open)return;
+ clearTimeout(powerTimeout);
+ powerBusy=powerConfirm.disabled=powerCancel.disabled=true;
+ const restart=powerRequest.action==='restart';
+ $('#powerStatus').textContent=restart?'Restarting…':'Shutting down…';
+ try{
+  const result=await powerCall('confirm',powerRequest);
+  if(!result.accepted){powerMessage('The hub declined this request. Close and try again.');return}
+  powerMessage(restart?'Restart requested. Please wait.':'Shutdown requested. Please wait until the hub powers off.');
+ }catch{powerMessage('Could not confirm the request. Wait to see if the hub powers off before trying again.')}
+};
 if(hubScreen){
  const keys=$('#settingsKeys');
  placeInput.inputMode='none';
@@ -2221,6 +2279,7 @@ for(const button of document.querySelectorAll('.settingsLinks button')){
 }
 $('#settings').onclick=()=>{
  dismissMenu();
+ $('#systemJump').hidden=$('#systemSettings').hidden=!hubScreen||weather.edition!=='standard';
  selectPlace(settings.location);
  $('#manualPlace').open=false;
  editingVersion=settings.version;

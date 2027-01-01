@@ -9,7 +9,7 @@ test ! -e ~/.config/systemd/user/weather-standard.service
 test ! -e ~/.config/autostart/weather-standard.desktop
 if ss -ltnH 'sport = :8732' | grep -q .; then echo 'Port occupied'; exit 1; fi
 sudo -v
-sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-remove docker.io docker-compose chromium curl
+sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-remove docker.io docker-compose chromium curl python3-dbus
 command -v chromium
 command -v curl
 sudo -n systemctl enable --now docker
@@ -48,7 +48,5 @@ Name=Standard Edition weather display
 Exec=/usr/bin/systemctl --user start weather-standard.service
 EOF
 systemctl --user daemon-reload
-systemctl --user start weather-standard.service
-sleep 6
-systemctl --user is-active weather-standard.service
+bash wifi/enable.sh
 echo 'Standard kiosk started'

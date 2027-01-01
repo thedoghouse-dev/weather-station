@@ -24,6 +24,26 @@ class PairTest(unittest.TestCase):
         self.radio.connected.return_value = 'Lab'
         self.setup = setup.Setup(self.radio,root/'done',self.pair)
 
+    def test_disconnect_eof_requires_verified_receipt(self):
+        import asyncio
+        import sys
+        client = AsyncMock()
+        client.__aenter__.return_value = client
+        client.__aexit__.side_effect = EOFError
+        bleak = Mock()
+        bleak.BleakClient.return_value = client
+        board = self.pair.boards['indoor']
+        ticket = bytes(range(16))
+        with patch.dict(sys.modules, {'bleak':bleak}), patch('pairing.device_for',return_value=True), \
+                patch('pairing.secrets.token_bytes',side_effect=lambda n: ticket[:n]), patch('asyncio.sleep'):
+            for erase in (False, True):
+                client.read_gatt_char.side_effect = [bytes(16),ticket]
+                self.assertTrue(asyncio.run(pairing.control(board,erase=erase)))
+                for bad in ([bytes(16),EOFError()], [bytes(16)]*13):
+                    client.read_gatt_char.side_effect = bad
+                    with self.assertRaises(EOFError):
+                        asyncio.run(pairing.control(board,erase=erase))
+
     def test_frames(self):
         key = AESGCM.generate_key(bit_length=256)
         challenge = bytes(range(16))

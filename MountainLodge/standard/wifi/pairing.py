@@ -49,17 +49,24 @@ async def control(board, *, erase=False):
     device = await device_for(board)
     if not device:
         return False
-    async with BleakClient(device, timeout=10) as client:
-        challenge = await client.read_gatt_char(HELLO)
-        ticket = secrets.token_bytes(16)
-        command = (b'\0R' if erase else b'\0P') + ticket
-        for part in encrypted(bytes.fromhex(board['key']), challenge, command):
-            await client.write_gatt_char(WRITE, part, response=True)
-        for _ in range(12):
-            await asyncio.sleep(.15)
-            if secrets.compare_digest(ticket, bytes(await client.read_gatt_char(RECEIPT))):
-                return True
-    return False
+    verified = False
+    try:
+        async with BleakClient(device, timeout=10) as client:
+            challenge = await client.read_gatt_char(HELLO)
+            ticket = secrets.token_bytes(16)
+            command = (b'\0R' if erase else b'\0P') + ticket
+            for part in encrypted(bytes.fromhex(board['key']), challenge, command):
+                await client.write_gatt_char(WRITE, part, response=True)
+            for _ in range(12):
+                await asyncio.sleep(.15)
+                if secrets.compare_digest(ticket, bytes(await client.read_gatt_char(RECEIPT))):
+                    verified = True
+                    break
+    except EOFError:
+        # BlueZ can close the bus during BleakClient.__aexit__ after a valid reply.
+        if not verified:
+            raise
+    return verified
 
 
 async def send(board, name, password):

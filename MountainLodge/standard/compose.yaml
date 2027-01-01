@@ -1,0 +1,36 @@
+name: weather-standard
+services:
+  dashboard:
+    image: node:24-alpine
+    user: "1000:1000"
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+    cpus: 0.75
+    ports:
+      - "127.0.0.1:8732:8732"
+    environment:
+      STATION_EDITION: standard
+      STATION_HOST: 127.0.0.1
+      STATION_BIND: 0.0.0.0
+      # Unpaired slots must never fall back to the original LAN defaults.
+      INDOOR_HOST: 127.0.0.1
+      OUTDOOR_HOST: 127.0.0.1
+      INDOOR_FILE: /data/indoor-history.jsonl
+      OUTDOOR_FILE: /data/outdoor-history.jsonl
+    volumes:
+      - ./app:/app:ro
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8732/api/weather').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      options:
+        max-size: 5m
+        max-file: "3"

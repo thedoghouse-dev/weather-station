@@ -105,7 +105,7 @@ test('ambiguous resets near freezing or after missing data stay separate',()=>{
  assert.equal(freezes([[10,1,10],[14,1,14]])[0].minutes,14);
 });
 
-async function testHub(t){
+async function testHub(t,env={}){
  const dir=mkdtempSync(join(tmpdir(),'weather-devices-'));
  const file=name=>join(dir,name);
  let worker,url;
@@ -128,7 +128,7 @@ async function testHub(t){
   `],{cwd:new URL('.',import.meta.url),stdio:['ignore','pipe','inherit'],env:{
    ...process.env,STATION_HOST:'127.0.0.1',STATION_BIND:'127.0.0.1',STATION_PORT:'0',
    INDOOR_HOST:'10.0.0.12',OUTDOOR_HOST:'10.0.0.7',INDOOR_FILE:file('in.jsonl'),OUTDOOR_FILE:file('out.jsonl'),
-   BACKUP_STATUS_FILE:file('backup.json')
+   BACKUP_STATUS_FILE:file('backup.json'),...env
   }});
   const [line]=await Promise.race([once(worker.stdout,'data'),once(worker,'exit')]);
   url=String(line).trim().split(' ').at(-1);
@@ -137,6 +137,39 @@ async function testHub(t){
  await start();
  return {get,url:()=>url,file,restart:async()=>{await stop();await start()}};
 }
+
+test('Standard keeps USB and weather settings but excludes network backup, agenda and releases',async t=>{
+ const {get,url,file,restart}=await testHub(t,{STATION_EDITION:'standard'});
+ writeFileSync(file('backup.json'),JSON.stringify({mode:'disabled',networkConfigured:true,checked:Date.now(),queued:0,delivered:null,snapshotFailed:false}));
+ const w=await get('/api/weather');
+ assert.equal(w.edition,'standard');
+ assert.deepEqual(w.features,{agenda:false,networkBackup:false,releaseChecks:false});
+ assert.equal(w.canInstall,false);
+ assert.equal(w.settings.networkConfigured,false);
+ assert.equal(w.settings.backupMode,'disabled');
+ assert.equal((await get('/api/updates/check')).updateInfo.status,'manual');
+ assert.doesNotMatch((await fetch(url())).headers.get('content-security-policy'),/8733/);
+ const save=backupMode=>fetch(url()+'/api/devices',{method:'POST',headers:{'X-Station-Settings':'1'},
+  body:JSON.stringify({...w.settings,temperatureUnit:'C',edition:'special',backupMode})});
+ assert.equal((await save('network')).status,400);
+ assert.equal((await save('usb')).status,200);
+ await restart();
+ const next=await get('/api/weather');
+ assert.equal(next.edition,'standard');
+ assert.equal(next.settings.temperatureUnit,'C');
+ assert.equal(next.settings.backupMode,'usb');
+ assert.equal((await fetch(url()+'/api/install',{method:'POST'})).status,403);
+});
+
+test('Special and legacy profiles retain agenda, network and update support',async t=>{
+ for(const env of [{},{STATION_EDITION:'special'}]){
+  const {get,url}=await testHub(t,env);
+  const w=await get('/api/weather');
+  assert.equal(w.edition,'special');
+  assert.deepEqual(w.features,{agenda:true,networkBackup:true,releaseChecks:true});
+  assert.match((await fetch(url())).headers.get('content-security-policy'),/8733/);
+ }
+});
 
 test('display assignments survive old clients, moves and restarts without replacing feeds',async t=>{
  const {get,url,restart}=await testHub(t);

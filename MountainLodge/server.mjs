@@ -12,14 +12,38 @@ import {basename,dirname,join} from 'node:path';
 // On slower links 250 ms can abandon every working IPv4 address before
 // the handshake completes. Preserve longer overrides and request deadlines.
 if(getDefaultAutoSelectFamilyAttemptTimeout()<1500)setDefaultAutoSelectFamilyAttemptTimeout(1500);
-const revision=installedRevision(),updates=updateChecker(revision,fetch,process.send?'/data/dashboard-version.json':null);
-const canInstall=!!process.send&&!!revision;
 const file = name => fileURLToPath(new URL(name,import.meta.url));
+// Deployment policy stays outside browser-editable settings and release directories.
+function stationEdition(){
+ let name=process.env.STATION_EDITION;
+ if(name===undefined&&process.send){
+  try{name=readFileSync('/releases/edition','utf8').trim()}
+  catch(error){if(error.code!=='ENOENT')throw error}
+ }
+ // Existing unprofiled installations keep their original integrations.
+ if(name===undefined)return 'special';
+ if(!['standard','special'].includes(name))throw Error('Invalid station edition');
+ return name;
+}
+const edition=stationEdition(),special=edition==='special';
+const features={agenda:special,networkBackup:special,releaseChecks:special};
+function packagedBuild(){
+ try{
+  const build=JSON.parse(readFileSync(file('build.json'),'utf8'));
+  if(!/^[a-f0-9]{40}$/.test(build.revision)||!/^1\.0\.\d+$/.test(build.version))throw Error('Invalid build');
+  return build;
+ }catch(error){if(error.code!=='ENOENT')throw error;return {}}
+}
+const build=special?{}:packagedBuild();
+const revision=build.revision??installedRevision();
+const updates=updateChecker(features.releaseChecks?revision:null,fetch,process.send?'/data/dashboard-version.json':null);
+const updateInfo=()=>features.releaseChecks?updates.info:{status:'manual',version:build.version??null};
+const canInstall=features.releaseChecks&&!!process.send&&!!revision;
 const host=process.env.STATION_HOST||'127.0.0.1';
 let port=Number(process.env.STATION_PORT??8732),home='http://'+host+':'+port;
 const types={'/':'text/html; charset=utf-8','/style.css':'text/css','/app.js':'text/javascript','/range.png':'image/png'};
 import {station,day,temperatureArchive} from './station.mjs';
-const primary={outdoor:process.env.OUTDOOR_HOST||'10.0.0.7',indoor:process.env.INDOOR_HOST||'10.0.0.12'};
+const primary={outdoor:process.env.OUTDOOR_HOST||(special?'10.0.0.7':'127.0.0.1'),indoor:process.env.INDOOR_HOST||(special?'10.0.0.12':'127.0.0.1')};
 const indoor=station(primary.indoor,process.env.INDOOR_FILE||file('indoor-history.jsonl'));
 const outdoor=station(primary.outdoor,process.env.OUTDOOR_FILE||file('outdoor-history.jsonl'),'outdoor');
 const fields={temperature:1,humidity:2,dewpoint:'dewpoint',pressure:3};
@@ -38,7 +62,7 @@ function backupStatus(){
      typeof snapshotFailed!=='boolean')return {unavailable:true};
   const status={delivered,checked,queued,snapshotFailed,stale:Date.now()-checked>45*60000};
   if(backupModes.includes(mode)&&typeof networkConfigured==='boolean'){
-   Object.assign(status,{mode,networkConfigured,deliveryFailed:deliveryFailed===true});
+   Object.assign(status,{mode,networkConfigured:features.networkBackup&&networkConfigured,deliveryFailed:deliveryFailed===true});
   }
   return status;
  }catch(error){
@@ -159,6 +183,7 @@ function backupOptions(status){
   backupManaged:managed,networkConfigured:status?.networkConfigured===true};
 }
 function selectedBackup(input){
+ if(input==='network'&&!features.networkBackup)throw Error('Network backup is unavailable on this edition.');
  if(input===undefined||input===config.backupMode)return config.backupMode;
  const status=backupStatus();
  if(!backupModes.includes(input)||!status?.mode||status.stale)
@@ -466,7 +491,8 @@ async function photoRequest(req,send){
  }catch{return fail(503,'Photo storage unavailable')}
 }
 const server=createServer(async (req,res)=>{
- const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':type==='image/png'?'private, max-age=3600':'no-store','Content-Security-Policy':"default-src 'self'; connect-src 'self' http://127.0.0.1:8733; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",'X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'});res.end(data)};
+ const agendaSource=features.agenda?' http://127.0.0.1:8733':'';
+ const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':type==='image/png'?'private, max-age=3600':'no-store','Content-Security-Policy':`default-src 'self'; connect-src 'self'${agendaSource}; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'`,'X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'});res.end(data)};
  if(req.headers.host!==host+':'+port)return send(403,'text/plain','Forbidden');
  if(req.url.startsWith('/api/photos'))return photoRequest(req,send);
  if(req.method==='POST'&&req.url==='/api/devices')return saveDevices(req,send);
@@ -514,8 +540,8 @@ const server=createServer(async (req,res)=>{
   catch{return send(502,'text/plain','Location search unavailable. Try again or enter coordinates.')}
  }
  if(req.url==='/api/updates/check'){
-  await updates.check(true);
-  return json({revision,update:updates.notice,updateInfo:updates.info});
+  if(features.releaseChecks)await updates.check(true);
+  return json({revision,update:updates.notice,updateInfo:updateInfo()});
  }
  if(req.url.startsWith('/api/'))await firstPoll;
  if(req.url==='/api/indoor'){
@@ -525,7 +551,7 @@ const server=createServer(async (req,res)=>{
  }
  if(req.url==='/api/weather'){
   const backup=backupStatus();
-  return json({...weather,backup,settings:deviceStatus(backup),revision,canInstall,failedUpdate:process.env.FAILED_UPDATE,update:updates.notice,updateInfo:updates.info});
+  return json({...weather,edition,features,backup,settings:deviceStatus(backup),revision,canInstall,failedUpdate:process.env.FAILED_UPDATE,update:updates.notice,updateInfo:updateInfo()});
  }
  const extra=req.url.match(/^\/api\/history\/([-a-f0-9]{36})\/(temperature|humidity|dewpoint|pressure)$/);
  if(extra&&feeds.has(extra[1]))return json({points:feeds.get(extra[1]).sensor.points(fields[extra[2]],Date.now()-30*day),backfill:'ready'});
@@ -547,8 +573,10 @@ server.listen(port,process.env.STATION_BIND || host,()=>{
  console.log('Mountain Lodge  '+home);
  firstPoll=pollStation();
  collectForecast(config.location);
- void updates.check();
- setInterval(updates.check,300000);
+ if(features.releaseChecks){
+  void updates.check();
+  setInterval(updates.check,300000);
+ }
  setInterval(pollStation,15000);
  setInterval(()=>{for(const [id,{sensor}] of feeds)pollExtra(id,sensor)},15000);
  setInterval(()=>{

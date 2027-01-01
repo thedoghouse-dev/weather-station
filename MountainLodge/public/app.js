@@ -177,17 +177,19 @@ function showBackups(status){
 }
 function reviewUpdate(notice){
  const {status,lastChecked,version,availableVersion}=weather.updateInfo||{};
+ $('#stationEdition').textContent=weather.edition==='standard'?'Standard Edition':'Special Edition';
  previewChanges(notice,version,availableVersion);
  $('#installedVersion').textContent=version||(status==='checking'?'Checking…':'Unavailable');
  $('#lastChecked').textContent=lastChecked?'Last checked '+date.format(lastChecked)+' · '+time.format(lastChecked)+' MT':'';
- $('#updateTitle').textContent=notice?'Update available':'Version and updates';
+ $('#updateTitle').textContent=notice?'Update available':'About this station';
  $('#versionInfo').textContent=({
+  manual:'Updates are installed manually on this station.',
   checking:'Checking GitHub…',current:'Your dashboard is up to date.',
   offline:'Could not reach GitHub. Try again later.',
   different:'This version differs from main. Installation is unavailable.',
   unknown:'The installed version could not be identified.'
  })[status]||'Check GitHub for a newer version.';
- checkButton.hidden=false;
+ checkButton.hidden=status==='manual';
  checkButton.disabled=checking||!weather.revision;
  $('#updateDetails').hidden=!notice;
  installButton.hidden=cancelInstall.hidden=true;
@@ -249,6 +251,10 @@ async function poll(){
   const response=await fetch('/api/weather',{signal:AbortSignal.timeout(8000)});
   if(!response.ok)throw Error();
   weather=await response.json(); failed=false;
+  if(hubScreen&&weather.features?.agenda&&!agendaStarted){
+   agendaStarted=true;
+   setupAgenda();
+  }
   if(weather.settings)applyDevices(weather.settings);
   showUpdate(weather.update);
   updateToday(Date.now());
@@ -692,7 +698,7 @@ function touchKeyboard(keys,dismiss){
 // Only the touchscreen talks to its own loopback service. No event data in shared settings.
 const hubScreen=location.origin==='http://127.0.0.1:8732';
 $('#full').hidden=hubScreen;
-if(hubScreen)setupAgenda();
+let agendaStarted=false;
 function setupAgenda(){
  const button=$('#agenda'),dialog=$('#agendaInfo'),list=$('#agendaList');
  let data,previous='',next=0,loading=false;
@@ -2221,7 +2227,10 @@ $('#settings').onclick=()=>{
  originalBackup=settings.backupMode??'disabled';
  backupMode.value=originalBackup;
  backupMode.disabled=!settings.backupManaged||!!weather.backup?.stale;
- backupMode.querySelector('[value=network]').disabled=!settings.networkConfigured;
+ const networkOption=backupMode.querySelector('[value=network]');
+ networkOption.hidden=!weather.features?.networkBackup;
+ networkOption.disabled=networkOption.hidden||!settings.networkConfigured;
+ $('#backupSettings').hidden=weather.edition==='standard'&&!settings.backupManaged;
  backupHelp();
  $('#temperatureUnit').value=settings.temperatureUnit??'F';
  editingLowF=settings.indoorLowF??null;

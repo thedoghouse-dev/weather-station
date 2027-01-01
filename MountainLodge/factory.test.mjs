@@ -8,15 +8,16 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as wait} from 'node:timers/promises';
 
-test('Standard clears only weather files for a matching single-run local ticket',async t=>{
+for(const edition of ['standard','special'])test(edition+' clears only weather files for a matching single-run local ticket',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'weather-reset-'));
  const path=name=>join(dir,name);
  const erase=['devices.json','indoor-history.jsonl','outdoor-history.jsonl',
   'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee-history.jsonl','station-photos.sqlite','temperature-history.sqlite'];
- const keep=['pair.json','external-backup.jsonl','paired-hosts.json'];
+ const keep=['pair.json','external-backup.jsonl','paired-hosts.json','dashboard-version.json'];
+ if(edition==='special')keep.push('.special-controls');
  for(const file of [...erase,...keep])writeFileSync(path(file),file.endsWith('.json')?'{}':'');
  const worker=spawn(process.execPath,[fileURLToPath(new URL('./server.mjs',import.meta.url))],{
-  env:{...process.env,STATION_EDITION:'standard',STATION_FACTORY_RESET:'1',STATION_PORT:'0',
+  env:{...process.env,STATION_EDITION:edition,STATION_FACTORY_RESET:edition==='standard'?'1':'0',STATION_PORT:'0',
    INDOOR_FILE:path(erase[1]),OUTDOOR_FILE:path(erase[2]),STATION_BIND:'127.0.0.1'}});
  const exit=once(worker,'exit');
  t.after(async()=>{worker.kill();await exit;rmSync(dir,{recursive:true,force:true})});

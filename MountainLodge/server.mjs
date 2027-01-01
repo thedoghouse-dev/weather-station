@@ -45,8 +45,8 @@ const types={'/':'text/html; charset=utf-8','/style.css':'text/css','/app.js':'t
 import {station,day,temperatureArchive} from './station.mjs';
 const primary={outdoor:process.env.OUTDOOR_HOST||(special?'10.0.0.7':'127.0.0.1'),indoor:process.env.INDOOR_HOST||(special?'10.0.0.12':'127.0.0.1')};
 function source(role){
- if(special)return primary[role];
  return ()=>{
+  if(special&&!specialControls)return primary[role];
   try{
    const map=JSON.parse(readFileSync(join(dataDir,'paired-hosts.json'),'utf8'));
    const age=Date.now()-map.checked,addr=map[role];
@@ -60,11 +60,13 @@ const outdoor=station(source('outdoor'),process.env.OUTDOOR_FILE||file('outdoor-
 const fields={temperature:1,humidity:2,dewpoint:'dewpoint',pressure:3};
 // Names are presentation only. Keep the original two feeds and logs intact.
 const dataDir=dirname(process.env.OUTDOOR_FILE||file('outdoor-history.jsonl'));
+// Explicit opt-in by the Special kiosk installer. Never enable on generic servers.
+const specialControls=special&&host==='127.0.0.1'&&existsSync(join(dataDir,'.special-controls'));
 // Private handshake with the local kiosk helper. No dashboard HTTP reset API.
-// The Standard container restarts with new in-memory state after unlinking
+// The dashboard container restarts with new in-memory state after unlinking
 // these files. Ignore stale requests, other files, and any external backups.
 function watchFactoryReset(){
- if(special||process.env.STATION_FACTORY_RESET!=='1')return;
+ if(special ? !specialControls : process.env.STATION_FACTORY_RESET!=='1')return;
  const ticket=randomUUID(),request=join(dataDir,'.reset-request');
  writeFileSync(join(dataDir,'.reset-ticket'),ticket,{mode:0o600});
  setInterval(()=>{
@@ -82,7 +84,7 @@ function watchFactoryReset(){
    writeFileSync(join(dataDir,'.reset-done'),ticket,{mode:0o600});
    process.exit(0);
   }catch(error){
-   console.error('Standard reset failed',error.code);
+   console.error('Dashboard reset failed',error.code);
    process.exit(1);
   }
  },500);
@@ -529,7 +531,8 @@ async function photoRequest(req,send){
  }catch{return fail(503,'Photo storage unavailable')}
 }
 const server=createServer(async (req,res)=>{
- const localService=features.agenda?'http://127.0.0.1:8733':'http://127.0.0.1:8734';
+ const localService=[features.agenda&&'http://127.0.0.1:8733',
+  (!special||specialControls)&&'http://127.0.0.1:8734'].filter(Boolean).join(' ');
  const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':type==='image/png'?'private, max-age=3600':'no-store','Content-Security-Policy':`default-src 'self'; connect-src 'self' ${localService}; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'`,'X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'});res.end(data)};
  if(req.headers.host!==host+':'+port)return send(403,'text/plain','Forbidden');
  if(req.url.startsWith('/api/photos'))return photoRequest(req,send);
@@ -589,7 +592,7 @@ const server=createServer(async (req,res)=>{
  }
  if(req.url==='/api/weather'){
   const backup=backupStatus();
-  return json({...weather,edition,features,backup,settings:deviceStatus(backup),revision,canInstall,failedUpdate:process.env.FAILED_UPDATE,update:updates.notice,updateInfo:updateInfo()});
+  return json({...weather,edition,specialControls,features,backup,settings:deviceStatus(backup),revision,canInstall,failedUpdate:process.env.FAILED_UPDATE,update:updates.notice,updateInfo:updateInfo()});
  }
  const extra=req.url.match(/^\/api\/history\/([-a-f0-9]{36})\/(temperature|humidity|dewpoint|pressure)$/);
  if(extra&&feeds.has(extra[1]))return json({points:feeds.get(extra[1]).sensor.points(fields[extra[2]],Date.now()-30*day),backfill:'ready'});

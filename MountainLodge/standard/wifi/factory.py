@@ -15,8 +15,8 @@ import pairing
 KIOSK = 'weather-standard.service'
 
 
-def kiosk(action):
-    subprocess.run(['systemctl','--user',action,KIOSK],check=True,timeout=35)
+def kiosk(action, unit=KIOSK):
+    subprocess.run(['systemctl','--user',action,unit],check=True,timeout=35)
 
 
 def dashboard():
@@ -38,7 +38,7 @@ async def boards(pair, report):
     return True
 
 
-def clear_weather(data, ticket):
+def clear_weather(data, ticket, edition='standard'):
     request = data/'.reset-request'
     request.write_text(ticket)
     try:
@@ -47,7 +47,7 @@ def clear_weather(data, ticket):
             try:
                 if ((data/'.reset-done').read_text()==ticket and
                         (data/'.reset-ticket').read_text()!=ticket and
-                        dashboard()['edition']=='standard'):
+                        dashboard()['edition']==edition):
                     return
             except (OSError,ValueError,KeyError):
                 continue
@@ -63,11 +63,8 @@ def clear_browser(profile):
         shutil.rmtree(profile)
 
 
-class Factory:
-    def __init__(self, setup, home):
-        self.setup = setup
-        self.home = home
-        self.data = home/'weather-standard/data'
+class Confirmation:
+    def __init__(self):
         self.pending = None
         self.running = False
         self.message = ''
@@ -77,8 +74,11 @@ class Factory:
         with self.lock:
             if route == '/reset/status':
                 return dict(busy=self.running, message=self.message)
-            if self.running or not self.setup.pair or self.setup.pair.status()['busy']:
-                return dict(error='Two paired sensors are required. Finish any Wi-Fi setup first.')
+            if self.running:
+                return dict(error='Reset in progress.')
+            problem = self.unavailable()
+            if problem:
+                return dict(error=problem)
             if route == '/reset/prepare':
                 code = str(secrets.randbelow(9000)+1000)
                 token = secrets.token_urlsafe(32)
@@ -93,6 +93,20 @@ class Factory:
             threading.Thread(target=self.run,daemon=True).start()
             return dict(busy=True)
 
+class Factory(Confirmation):
+    def __init__(self, setup, home, *, special=False):
+        super().__init__()
+        self.setup = setup
+        self.home = home
+        self.edition = 'special' if special else 'standard'
+        self.data = home/('weather-station/data' if special else 'weather-standard/data')
+        self.unit = 'weather-dashboard.service' if special else KIOSK
+        self.profile = home/'.config'/('weather-dashboard' if special else 'weather-standard-browser')
+
+    def unavailable(self):
+        if not self.setup.pair or self.setup.pair.status()['busy']:
+            return 'Two paired sensors are required. Finish any Wi-Fi setup first.'
+
     def run(self):
         setup = self.setup
         def report(text):
@@ -101,7 +115,10 @@ class Factory:
         stopped = False
         try:
             with setup.lock:
-                if setup.pair.status()['busy'] or dashboard()['edition']!='standard':
+                state = dashboard()
+                if (setup.pair.status()['busy'] or state['edition']!=self.edition
+                        or self.data.resolve()!=self.data or (self.edition=='special' and
+                        (not state.get('specialControls') or not (self.data/'.special-controls').is_file()))):
                     raise RuntimeError()
                 ticket = (self.data/'.reset-ticket').read_text()
                 if str(uuid.UUID(ticket))!=ticket or setup.pair.path.parent!=self.data:
@@ -121,11 +138,11 @@ class Factory:
                 report('Clearing weather data and restarting the dashboard')
                 with setup.pair.lock:
                     setup.pair.publish({})
-                    clear_weather(self.data,ticket)
+                    clear_weather(self.data,ticket,self.edition)
                 report('Reopening first-time setup')
-                kiosk('stop')
+                kiosk('stop',self.unit)
                 stopped = True
-                clear_browser(self.home/'.config/weather-standard-browser')
+                clear_browser(self.profile)
                 report('Reset complete')
         except Exception:
             report('Could not finish. Check both sensors and retry the reset. Some settings may already be cleared.')
@@ -133,4 +150,4 @@ class Factory:
             with self.lock:
                 self.running = False
             if stopped:
-                kiosk('start')
+                kiosk('start',self.unit)

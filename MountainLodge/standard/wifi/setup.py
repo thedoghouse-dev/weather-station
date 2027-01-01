@@ -316,11 +316,13 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(size))
             if not isinstance(body, dict):
                 return self.reply(status=400)
-            service = self.server.power if power else self.server.setup
+            service = self.server.power if power else getattr(self.server,'setup',None)
             if self.path.startswith('/reset/'):
                 service = self.server.factory
             elif getattr(getattr(self.server,'factory',None),'running',False):
                 return self.reply(b'{"error":"Reset in progress."}', 'application/json')
+            if not service:
+                return self.reply(status=404)
             result = service.action(self.path, body)
         except Exception:
             if power:

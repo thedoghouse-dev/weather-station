@@ -2148,8 +2148,9 @@ function devicePayload(){
   backupMode:backupMode.value===originalBackup?undefined:backupMode.value,temperatureUnit:$('#temperatureUnit').value,indoorLowF});
 }
 const settingsScroll=$('#settingsScroll');
-$('#networkSetup').onclick=()=>location.assign('http://127.0.0.1:8734/network');
-$('#factoryReset').onclick=()=>location.assign('http://127.0.0.1:8734/reset');
+const systemAvailable=()=>hubScreen&&(weather?.edition==='standard'||weather?.specialControls===true);
+$('#networkSetup').onclick=()=>{if(systemAvailable())location.assign('http://127.0.0.1:8734/network')};
+$('#factoryReset').onclick=()=>{if(systemAvailable())location.assign('http://127.0.0.1:8734/reset')};
 const powerDialog=$('#powerDialog'),powerConfirm=$('#powerConfirm'),powerCancel=$('#powerCancel');
 let powerRequest=null,powerBusy=false,powerTimeout;
 async function powerCall(stage,body){
@@ -2169,7 +2170,7 @@ function powerMessage(text){
 }
 for(const button of document.querySelectorAll('[data-power]')){
  button.onclick=async()=>{
-  if(!hubScreen||weather?.edition!=='standard'||powerDialog.open)return;
+  if(!systemAvailable()||powerDialog.open)return;
   const action=button.dataset.power,restart=action==='restart';
   const request=powerRequest={action};
   $('#powerTitle').textContent=restart?'Restart this hub?':'Shut down this hub?';
@@ -2281,7 +2282,7 @@ for(const button of document.querySelectorAll('.settingsLinks button')){
 }
 $('#settings').onclick=()=>{
  dismissMenu();
- $('#systemJump').hidden=$('#systemSettings').hidden=!hubScreen||weather.edition!=='standard';
+ $('#systemJump').hidden=$('#systemSettings').hidden=!systemAvailable();
  selectPlace(settings.location);
  $('#manualPlace').open=false;
  editingVersion=settings.version;

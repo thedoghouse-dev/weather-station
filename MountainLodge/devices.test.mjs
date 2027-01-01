@@ -138,6 +138,20 @@ async function testHub(t,env={}){
  return {get,url:()=>url,file,restart:async()=>{await stop();await start()}};
 }
 
+test('Special system controls need explicit local installation and retain calendar CSP',async t=>{
+ const {get,url,file,restart}=await testHub(t,{STATION_EDITION:'special'});
+ assert.equal((await get('/api/weather')).specialControls,false);
+ writeFileSync(file('.special-controls'),'');
+ writeFileSync(file('paired-hosts.json'),JSON.stringify({indoor:'10.0.0.23',outdoor:'10.0.0.7',checked:Date.now()}));
+ await restart();
+ assert.equal((await get('/api/weather')).specialControls,true);
+ assert.equal((await get('/api/indoor')).f,23);
+ assert.equal((await get('/api/weather')).values.temperature.value,7);
+ const policy=(await fetch(url())).headers.get('content-security-policy');
+ for(const port of ['8733','8734'])assert.ok(policy.includes('http://127.0.0.1:'+port));
+ assert.equal((await fetch(url()+'/reset/confirm',{method:'POST'})).status,403);
+});
+
 test('Standard keeps USB and weather settings but excludes network backup, agenda and releases',async t=>{
  const {get,url,file,restart}=await testHub(t,{STATION_EDITION:'standard'});
  writeFileSync(file('backup.json'),JSON.stringify({mode:'disabled',networkConfigured:true,checked:Date.now(),queued:0,delivered:null,snapshotFailed:false}));

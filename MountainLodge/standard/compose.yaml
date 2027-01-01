@@ -15,6 +15,7 @@ services:
       - "127.0.0.1:8732:8732"
     environment:
       STATION_EDITION: standard
+      STATION_FACTORY_RESET: "1"
       STATION_HOST: 127.0.0.1
       STATION_BIND: 0.0.0.0
       # Unpaired slots must never fall back to the original LAN defaults.

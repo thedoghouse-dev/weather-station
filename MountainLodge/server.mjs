@@ -1,6 +1,6 @@
 import {brotliDecompressSync} from 'node:zlib';
 import {createServer} from 'node:http';
-import {readFileSync,writeFileSync,renameSync} from 'node:fs';
+import {readFileSync,writeFileSync,renameSync,readdirSync,unlinkSync,existsSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {isIPv4,getDefaultAutoSelectFamilyAttemptTimeout,setDefaultAutoSelectFamilyAttemptTimeout} from 'node:net';
@@ -60,6 +60,33 @@ const outdoor=station(source('outdoor'),process.env.OUTDOOR_FILE||file('outdoor-
 const fields={temperature:1,humidity:2,dewpoint:'dewpoint',pressure:3};
 // Names are presentation only. Keep the original two feeds and logs intact.
 const dataDir=dirname(process.env.OUTDOOR_FILE||file('outdoor-history.jsonl'));
+// Private handshake with the local kiosk helper. No dashboard HTTP reset API.
+// The Standard container restarts with new in-memory state after unlinking
+// these files. Ignore stale requests, other files, and any external backups.
+function watchFactoryReset(){
+ if(special||process.env.STATION_FACTORY_RESET!=='1')return;
+ const ticket=randomUUID(),request=join(dataDir,'.reset-request');
+ writeFileSync(join(dataDir,'.reset-ticket'),ticket,{mode:0o600});
+ setInterval(()=>{
+  if(!existsSync(request))return;
+  try{
+   if(readFileSync(request,'utf8')!==ticket)return;
+   unlinkSync(request);
+   archive.close();
+   gallery?.close();
+   for(const name of readdirSync(dataDir)){
+    if(/^(?:devices\.json(?:\.tmp)?|(?:indoor|outdoor|[-a-f0-9]{36})-history\.jsonl(?:\.tmp)?|(?:temperature-history|station-photos)\.sqlite(?:-wal|-shm|-journal)?)$/.test(name)){
+     unlinkSync(join(dataDir,name));
+    }
+   }
+   writeFileSync(join(dataDir,'.reset-done'),ticket,{mode:0o600});
+   process.exit(0);
+  }catch(error){
+   console.error('Standard reset failed',error.code);
+   process.exit(1);
+  }
+ },500);
+}
 const configPath=join(dataDir,'devices.json');
 // The optional backup job publishes a small receipt outside the backed-up data.
 const backupFile=process.env.BACKUP_STATUS_FILE||(process.send?'/releases/backup-status.json':null);
@@ -579,6 +606,7 @@ const server=createServer(async (req,res)=>{
 function open(){if(process.argv.includes('--open')&&process.platform==='win32')spawn('explorer.exe',[home],{windowsHide:true,stdio:'ignore'}).unref()}
 server.on('error',e=>{if(e.code==='EADDRINUSE'){open();process.exit(0)}throw e});
 server.listen(port,process.env.STATION_BIND || host,()=>{
+ watchFactoryReset();
  port=server.address().port;
  home='http://'+host+':'+port;
  console.log('Mountain Lodge  '+home);

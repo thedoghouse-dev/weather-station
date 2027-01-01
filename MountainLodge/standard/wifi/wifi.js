@@ -141,4 +141,46 @@ $('scan').onclick=$('back').onclick=$('change').onclick=()=>scan();
 $('skip').onclick=dashboard;
 $('current').onclick=$('done').onclick=finish;
 window.addEventListener('pagehide',clearSecret);
-scan();
+let resetToken,code='',typed='';
+function inputDigit(key){
+ if(busy)return;
+ typed=key==='Clear'?'':(typed+key).slice(0,4);
+ $('digits').textContent=typed.padEnd(4,'_');
+ $('erase').disabled=typed!==code;
+}
+for(const key of [...'1234567890','Clear']){
+ const button=document.createElement('button');
+ button.textContent=key;button.onclick=()=>inputDigit(key);
+ $('pad').append(button);
+}
+$('cancelReset').onclick=dashboard;
+$('reviewReset').onclick=async()=>{
+ if(busy)return;
+ const r=await request('/reset/prepare');
+ if(!r.token){$('resetStatus').textContent=r.error||'Reset unavailable.';return}
+ resetToken=r.token;code=r.code;inputDigit('Clear');
+ $('challenge').textContent=code;
+ $('resetStatus').textContent='Code expires in two minutes.';
+ $('reviewReset').hidden=true;
+ $('resetCode').hidden=$('erase').hidden=false;
+ $('erase').scrollIntoView({block:'nearest'});
+};
+async function watchReset(r){
+ $('resetCode').hidden=$('erase').hidden=$('cancelReset').hidden=$('reviewReset').hidden=true;
+ while(r.busy){
+  $('resetStatus').textContent=(r.message||'Starting reset')+'… Keep power connected.';
+  await new Promise(resolve=>setTimeout(resolve,1200));
+  r=await request('/reset/status');
+ }
+ $('resetStatus').textContent=r.error||r.message||'Check reset status.';
+ $('cancelReset').hidden=$('reviewReset').hidden=false;
+}
+$('erase').onclick=async()=>{
+ if(busy||!resetToken||typed!==code)return;
+ const token=resetToken;resetToken=null;
+ await watchReset(await request('/reset/confirm',{token,code:typed}));
+};
+if(location.pathname==='/reset'){
+ page('resetPanel');
+ request('/reset/status').then(r=>{if(r.busy)watchReset(r)});
+}else scan();

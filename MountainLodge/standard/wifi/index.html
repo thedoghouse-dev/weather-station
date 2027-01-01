@@ -7,7 +7,19 @@
 <script defer src="/wifi.js"></script>
 <main>
  <header><span>Weather Station</span><small>Standard Edition</small></header>
- <section id="choose">
+ <section id="resetPanel" hidden>
+  <h1>Factory Reset</h1>
+  <p>Erase all saved Wi-Fi networks on this hub and both C5 sensors, weather history, photos and dashboard settings. This cannot be undone.</p>
+  <p>Software, screen rotation, factory pairings and external backups stay intact. Keep both sensors powered nearby.</p>
+  <div id="resetCode" hidden>
+   <div>Enter <strong id="challenge"></strong> to confirm</div>
+   <output id="digits"></output>
+   <div id="pad"></div>
+  </div>
+  <p id="resetStatus" role="status"></p>
+  <footer><button id="cancelReset">Cancel</button><button id="reviewReset">Continue</button><button id="erase" hidden disabled>Erase and reset</button></footer>
+ </section>
+ <section id="choose" hidden>
   <div class="bar"><h1>Connect to Wi-Fi</h1><button id="scan">Scan again</button></div>
   <p id="status" role="status">Looking for nearby networks…</p>
   <div id="list" aria-label="Available networks"></div>

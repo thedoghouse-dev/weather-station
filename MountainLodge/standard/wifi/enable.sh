@@ -33,7 +33,7 @@ restore() {
   exit 1
 }
 trap restore ERR
-cp index.html wifi.js wifi.css setup.py pairing.py "$dest/"
+cp index.html wifi.js wifi.css setup.py pairing.py factory.py "$dest/"
 cat > "$units/weather-wifi.service" <<'EOF'
 [Unit]
 Description=Standard Edition local Wi-Fi setup

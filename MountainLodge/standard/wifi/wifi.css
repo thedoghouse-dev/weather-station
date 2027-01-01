@@ -34,6 +34,13 @@ footer{padding-top:1.5vh;border-top:1px solid var(--line)}
 #success{margin:auto;text-align:center;overflow-wrap:anywhere}
 #success p{margin:1em 0 2em}
 #success button{margin:.4em}
+#resetPanel{margin:auto;overflow-y:auto;max-width:48em;max-height:100%}
+#resetPanel p,#resetCode{margin:1em 0}
+#resetPanel strong,#resetStatus{color:var(--gold)}
+#digits{display:block;margin:.5em 0;font:1.25em monospace;letter-spacing:.35em}
+#pad{display:grid;grid-template-columns:repeat(6,1fr);gap:.4em}
+#pad button:last-child{grid-column:span 2}
+#erase{background:#982f32;color:white}
 #sensors{width:min(76vw,32em);margin:auto}
 #sensors div{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:.65em}
 #sensors strong{color:var(--gold)}

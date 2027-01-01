@@ -67,6 +67,18 @@ class Radio:
         if ap != '/':
             return bytes(self.prop(ap, NM+'.AccessPoint', 'Ssid')).decode('utf-8', 'replace')
 
+    def reset_profiles(self):
+        if self.manager.GetPermissions().get(NM+'.settings.modify.system') != 'yes':
+            raise RuntimeError('Wi-Fi management unavailable')
+        profiles = []
+        settings = self.interface(MANAGER+'/Settings', NM+'.Settings')
+        for path in settings.ListConnections():
+            profile = self.interface(path, PROFILE)
+            record = profile.GetSettings()['connection']
+            if record['type'] == WIRELESS and record.get('interface-name','wlan0') == 'wlan0':
+                profiles.append(profile)
+        return profiles
+
     def scan(self):
         if not self.prop(MANAGER, NM, 'WirelessEnabled'):
             raise RuntimeError('Wi-Fi is off')
@@ -257,7 +269,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get('Host') != ADDRESS:
             return self.reply(status=403)
-        if self.path in ('/', '/network'):
+        if self.path in ('/', '/network','/reset'):
             setup = self.server.setup
             if self.path == '/' and setup.marker.exists():
                 try:
@@ -305,6 +317,10 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(body, dict):
                 return self.reply(status=400)
             service = self.server.power if power else self.server.setup
+            if self.path.startswith('/reset/'):
+                service = self.server.factory
+            elif getattr(getattr(self.server,'factory',None),'running',False):
+                return self.reply(b'{"error":"Reset in progress."}', 'application/json')
             result = service.action(self.path, body)
         except Exception:
             if power:
@@ -316,9 +332,11 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     import pairing
+    import factory
     server = ThreadingHTTPServer(('127.0.0.1',8734), Handler)
     radio = Radio()
     server.setup = Setup(radio, Path.home()/'.local/state/weather-standard/wifi-complete', pairing.installed())
+    server.factory = factory.Factory(server.setup, Path.home())
     login = radio.bus.get_object('org.freedesktop.login1', '/org/freedesktop/login1', introspect=False)
     server.power = Power(radio.dbus.Interface(login, 'org.freedesktop.login1.Manager'))
     server.serve_forever()

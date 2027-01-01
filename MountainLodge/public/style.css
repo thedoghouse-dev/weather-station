@@ -40,6 +40,7 @@ h2{font-weight:400;margin:0}
 #backupSettings[hidden],#systemSettings[hidden]{display:none}
 .powerActions{display:flex;flex-wrap:wrap;gap:.7em}
 .powerActions button{flex:1;white-space:nowrap}
+#factoryReset{color:#fff;background:#8a3030}
 #powerDialog{width:min(92vw,28em);font-size:clamp(18px,2.2vw,26px)}
 #powerDialog p{margin:.9em 0}
 #powerDialog button{min-height:52px}

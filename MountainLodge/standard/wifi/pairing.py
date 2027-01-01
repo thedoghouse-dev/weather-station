@@ -16,26 +16,55 @@ import uuid
 ROLES = ('indoor', 'outdoor')
 HELLO = 'ec549690-c907-4dda-8593-09932c7e62a1'
 WRITE = 'ec549690-c907-4dda-8593-09932c7e62a2'
+RECEIPT = 'ec549690-c907-4dda-8593-09932c7e62a3'
 
 
 def frames(key, challenge, name, password):
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     ssid, psk = name.encode(), password.encode()
     if len(challenge) != 16 or not 1 <= len(ssid) <= 32 or len(psk) > 64 or b'\0' in ssid+psk:
         raise ValueError('Invalid setup data')
-    nonce = secrets.token_bytes(12)
     data = bytes([len(ssid)]) + ssid + psk
+    yield from encrypted(key, challenge, data)
+
+
+def encrypted(key, challenge, data):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    if len(challenge) != 16:
+        raise ValueError('Invalid challenge')
+    nonce = secrets.token_bytes(12)
     packet = nonce + AESGCM(key).encrypt(nonce, data, bytes(challenge))
     for offset in range(0, len(packet), 19):
         last = offset + 19 >= len(packet)
         yield bytes([offset | (128 if last else 0)]) + packet[offset:offset+19]
 
 
+async def device_for(board):
+    from bleak import BleakScanner
+    return await BleakScanner.find_device_by_filter(
+        lambda d, a: board['service'] in a.service_uuids, timeout=6)
+
+
+async def control(board, *, erase=False):
+    from bleak import BleakClient
+    device = await device_for(board)
+    if not device:
+        return False
+    async with BleakClient(device, timeout=10) as client:
+        challenge = await client.read_gatt_char(HELLO)
+        ticket = secrets.token_bytes(16)
+        command = (b'\0R' if erase else b'\0P') + ticket
+        for part in encrypted(bytes.fromhex(board['key']), challenge, command):
+            await client.write_gatt_char(WRITE, part, response=True)
+        for _ in range(12):
+            await asyncio.sleep(.15)
+            if secrets.compare_digest(ticket, bytes(await client.read_gatt_char(RECEIPT))):
+                return True
+    return False
+
+
 async def send(board, name, password):
-    from bleak import BleakClient, BleakScanner
-    service = board['service']
-    device = await BleakScanner.find_device_by_filter(
-        lambda d, a: service in a.service_uuids, timeout=6)
+    from bleak import BleakClient
+    device = await device_for(board)
     if not device:
         return False
     async with BleakClient(device, timeout=12) as client:

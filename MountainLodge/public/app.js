@@ -2149,6 +2149,7 @@ function devicePayload(){
 }
 const settingsScroll=$('#settingsScroll');
 $('#networkSetup').onclick=()=>location.assign('http://127.0.0.1:8734/network');
+$('#factoryReset').onclick=()=>location.assign('http://127.0.0.1:8734/reset');
 const powerDialog=$('#powerDialog'),powerConfirm=$('#powerConfirm'),powerCancel=$('#powerCancel');
 let powerRequest=null,powerBusy=false,powerTimeout;
 async function powerCall(stage,body){

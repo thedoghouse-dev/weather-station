@@ -57,6 +57,27 @@ class SpecialTest(unittest.TestCase):
         self.assertEqual(self.request('/power/prepare',{},'http://other')[0],403)
         self.login.Reboot.assert_not_called()
 
+    def test_startup(self):
+        self.assertIn(b'Weather Station',self.request('/')[1])
+        for url in ('/startup.css','/startup.js'):
+            self.assertEqual(self.request(url)[0],200)
+        status = lambda: self.request('/startup-status')[1]
+        self.assertEqual(status(),b'setup')
+        self.setup.marker.touch()
+        self.setup.radio.connected.return_value = None
+        self.assertEqual(status(),b'wifi')
+        self.setup.radio.connected.return_value = 'test'
+        with patch('special.urllib.request.urlopen') as page, patch('factory.dashboard') as dashboard:
+            page.side_effect = ConnectionRefusedError()
+            self.assertEqual(status(),b'waiting')
+            dashboard.assert_not_called()
+            page.side_effect = None
+            page.return_value.__enter__.return_value.status = 200
+            dashboard.side_effect = [TimeoutError(),{'edition':'standard'},{'edition':'special'}]
+            self.assertEqual(status(),b'waiting')
+            self.assertEqual(status(),b'waiting')
+            self.assertEqual(status(),b'ready')
+
     def test_restart(self):
         body = dict(action='restart')
         body.update(json.loads(self.request('/power/prepare',body)[1]))

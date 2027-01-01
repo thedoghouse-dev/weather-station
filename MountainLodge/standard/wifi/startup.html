@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weather Station</title>
+<link rel="stylesheet" href="/startup.css">
+<script defer src="/startup.js"></script>
+<body>
+<svg id="landscape" aria-hidden="true" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1">
+   <stop stop-color="#081e30"/><stop offset=".36" stop-color="#235269"/>
+   <stop offset=".56" stop-color="#c18c78"/><stop offset=".69" stop-color="#ffcb85"/>
+  </linearGradient>
+  <radialGradient id="glow">
+   <stop stop-color="#fff0ad"/><stop offset=".38" stop-color="#ffc571" stop-opacity=".68"/>
+   <stop offset="1" stop-color="#ff8860" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="lake" x2="0" y2="1">
+   <stop stop-color="#ffcc8b"/><stop offset=".22" stop-color="#b5816a"/><stop offset=".65" stop-color="#204458"/><stop offset="1" stop-color="#092234"/>
+  </linearGradient>
+  <path id="fir" d="M0 0l-4 17 2-1-6 13 4-2-8 15 6-3-9 16 7-3-9 15 15-4v9h4v-9l15 4-9-15 7 3-9-16 6 3-8-15 4 2-6-13 2 1Z"/>
+  <g id="grove"><use href="#fir" transform="translate(0 30) scale(.7)"/><use href="#fir" x="16"/><use href="#fir" transform="translate(31 22) scale(.8)"/><use href="#fir" transform="translate(46 37) scale(.5)"/><use href="#fir" transform="translate(58 10) scale(.9)"/></g>
+  <g id="trees"><path d="M0 65l64-5 54 7 72-5v25H0z"/><use href="#grove"/><use href="#grove" transform="translate(65 9) scale(.92)"/><use href="#grove" transform="translate(128 -8) scale(1.15)"/></g>
+ </defs>
+ <rect width="1440" height="900" fill="url(#sky)"/>
+ <path stroke="#ffefd0" stroke-width="2.6" stroke-linecap="round" opacity=".7" d="M202 144h.1M320 224h.1M140 310h.1M1082 255h.1M986 98h.1M385 112h.1M1250 191h.1M830 64h.1M543 68h.1M73 117h.1"/>
+ <ellipse cx="720" cy="596" rx="560" ry="246" fill="url(#glow)"/>
+ <g fill="#ffd3a6" opacity=".38">
+  <path d="M0 411l226 9 139 19-186-6 56 7L0 426zM255 461l221 15-121 1zM1440 373l-232 39-89 5 53 3-173 26 441-40zM876 489l218-21-78 16z"/>
+ </g>
+ <circle cx="720" cy="576" r="62" fill="#fff5c5"/>
+ <path fill="#af7372" d="M0 606L320 490l150 63 55-16 46 29 43-10 62 26 29-4 42 12 58-38 21 6 49-35 53 12 117-66L1440 566V664H0Z"/>
+ <path fill="#70576a" d="M0 540l214-82 198 95 38-8 62 26 79 20 38-4 81 34 80-19 67-32 22-1 93-53 32 7 128-60 308 68v126H0z"/>
+ <path fill="#35465d" d="M0 409l85 68 49-12 51 32 83-94 50 52 30 14 41 57 52 15 62 52 89 14 68 36H0ZM1440 400l-132 98-57-34-54 20-81-58-36 42-42 9-56 66-55 14-79 62-101 24h693z"/>
+ <path fill="#f4b48c" d="M268 403l50 52 30 14 41 57-59-37-13 4-31-46 5 24-23-22-37 28zM1116 426l-36 42-42 9-56 66 64-46 18 5 38-36-4 19 24-31 40 19zM85 477l-85-68 35 53 29 9 9 16z"/>
+ <path fill="#21394c" d="M0 490l180 69 67-24 86 26 52 38 114 13 80 39H0ZM1440 501l-166 35-36-21-110 50-73 3-66 38-139 43h590z"/>
+ <path fill="url(#lake)" d="M0 641h1440v259H0z"/>
+ <path fill="#ffecad" opacity=".85" d="M668 644h109l-52 5 36 4-95 1 63-5zm19 19h82l-52 4zm-22 13h91l-49 5zm24 21h107l-88 4zm-62 16h100l13 3zm77 20h86l-63 3z"/>
+ <g fill="#122f40">
+  <path d="M0 552L313 605 524 647 610 664 299 670 0 739ZM1440 533l-301 74-159 32-99 22 165 7 394 76z"/>
+  <use href="#trees" transform="translate(236 567) scale(.71)"/><use href="#trees" transform="translate(379 603) scale(.51)"/>
+  <use href="#trees" transform="translate(1200 556) scale(-.82 .82)"/><use href="#trees" transform="translate(1051 608) scale(-.5 .5)"/>
+ </g>
+ <g fill="#061e2a">
+  <path d="M0 585l341 110 90 32 140 33 78 62 126 1 102-58 213-70 350-111v316H0z"/>
+  <use href="#trees" transform="translate(0 412) skewY(18) scale(1.16 2.9)"/>
+  <use href="#trees" transform="translate(200 562) skewY(19) scale(.97 1.5)"/>
+  <use href="#trees" transform="translate(375 650) skewY(16) scale(.68 .97)"/>
+  <use href="#trees" transform="translate(495 702) skewY(19) scale(.56 .81)"/>
+  <use href="#trees" transform="translate(1440 375) skewY(-18) scale(-1.13 3.5)"/>
+  <use href="#trees" transform="translate(1234 520) skewY(-17) scale(-.94 2.12)"/>
+  <use href="#trees" transform="translate(1065 632) skewY(-18) scale(-.77 1.22)"/>
+  <use href="#trees" transform="translate(927 703) skewY(-18) scale(-.56 .82)"/>
+ </g>
+</svg>
+<main>
+ <div class="edition">Special Edition</div>
+ <h1>Weather Station</h1>
+ <div class="track" aria-hidden="true"></div>
+ <p id="status" role="status">Starting dashboard</p>
+</main>
+<a id="network" hidden href="/network">Wi-Fi setup</a>
+</body>
+</html>

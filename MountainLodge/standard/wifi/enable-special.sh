@@ -29,7 +29,7 @@ for f in "$units/$service" "$override" "$data/.special-controls" "$state/wifi-co
   if test -f "$f"; then cp -p "$f" "$backup/"; fi
 done
 echo "Restore directory $backup"
-cp index.html wifi.js wifi.css setup.py pairing.py factory.py special.py "$base/wifi/"
+cp index.html wifi.js wifi.css setup.py pairing.py factory.py special.py startup.html startup.css startup.js "$base/wifi/"
 cat > "$units/$service" <<'EOF'
 [Unit]
 Description=Special Edition local touchscreen controls

@@ -1,0 +1,13 @@
+*{box-sizing:border-box}
+body{margin:0;background:#081e30;color:#fff8e5;text-align:center;font-family:system-ui,sans-serif}
+#landscape{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+main{position:absolute;top:28%;transform:translateY(-50%);width:100%;text-shadow:0 2px 10px #06172466}
+.edition{font-size:clamp(12px,1.65vmin,24px);text-transform:uppercase;letter-spacing:.32em;font-weight:600;color:#ffdb9a}
+h1{font:normal min(10.5vw,10.8vmin)/1.05 Georgia,'DejaVu Serif',serif;letter-spacing:-.04em;margin:.21em 0 .42em}
+.track{margin:auto;width:clamp(138px,22vmin,320px);height:3px;border-radius:2px;background:#fff6;overflow:hidden}
+.track::before{display:block;content:"";width:40%;height:100%;background:#ffdc99;animation:travel 1.65s ease-in-out infinite alternate}
+@keyframes travel{to{transform:translateX(150%)}}
+@media(prefers-reduced-motion:reduce){.track::before{animation:none;width:100%}}
+p{font-size:clamp(16px,2.45vmin,34px);margin:.8em 0;font-weight:500}
+a{position:fixed;left:50%;bottom:4%;transform:translateX(-50%);font-size:20px;padding:.75em 1.5em;border:1px solid #efc487;border-radius:10px;text-decoration:none;color:#fff6da;background:#102939}
+@media(min-aspect-ratio:17/10){#landscape{height:110%;top:-10%}}

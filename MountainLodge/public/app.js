@@ -2045,14 +2045,21 @@ function deviceRow({id='',name='',address='',displayGroup='inside'}){
   summary.textContent='Connection details';
   details.open=!id;
   details.append(summary,field('Local IP address','address',address));
-  const remove=document.createElement('button');
+  const remove=document.createElement('button'),notice=document.createElement('span');
   remove.type='button';
+  remove.className='removeSensor';
   remove.textContent='Remove sensor';
+  notice.setAttribute('role','status');
+  notice.className='removalNote';
   remove.onclick=()=>{
-   if(!id||confirm('Stop collecting readings when you save? The log stays on the hub. Adding this sensor again starts a new history.'))row.remove();
+   if(!id){row.remove();$('#addSensor').focus();return}
+   const pending=row.classList.toggle('pendingRemoval');
+   for(const input of row.querySelectorAll('input,select'))input.disabled=pending;
+   notice.textContent=pending?'Save changes to remove '+name+'. Past readings stay on the hub. Adding it again starts a new history.':'';
+   remove.textContent=pending?'Undo removal':'Remove sensor';
+   remove.scrollIntoView({block:'nearest'});
   };
-  details.append(remove);
-  row.append(details);
+  row.append(details,notice,remove);
  }
  deviceFields.append(row);
  return row;
@@ -2138,7 +2145,7 @@ backupMode.onchange=backupHelp;
 function devicePayload(){
  const lat=$('#latitude').value,lon=$('#longitude').value;
  const location=lat?{latitude:Number(lat),longitude:Number(lon),name:placeName}:null;
- const devices=Array.from(deviceFields.children,row=>({
+ const devices=Array.from(deviceFields.querySelectorAll(':scope > section:not(.pendingRemoval)'),row=>({
   id:row.dataset.id,name:row.querySelector('[name=name]').value.trim(),
   displayGroup:row.querySelector('[name=displayGroup]').value,
   address:row.querySelector('[name=address]')?.value.trim()

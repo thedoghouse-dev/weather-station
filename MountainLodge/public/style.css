@@ -147,7 +147,16 @@ h2{font-weight:400;margin:0}
 #deviceFields section button{justify-self:end}
 #deviceFields details{grid-column:1/-1}
 #deviceFields summary{cursor:pointer;color:var(--gold);padding:.4em 0}
-#deviceFields details button{margin-top:.6em}
+#deviceFields .removalNote:empty{display:none}
+#deviceFields .removalNote{grid-column:1/-1;color:var(--gold);line-height:1.4}
+#deviceFields .pendingRemoval>label,#deviceFields .pendingRemoval>details{display:none}
+#deviceForm .removeSensor{grid-column:1/-1;color:#ffcab8;border-color:#cb8e79}
+#deviceForm .pendingRemoval .removeSensor{color:var(--gold);border-color:currentColor}
+@media(min-width:680px){
+ #deviceFields section:has(.removeSensor):not(.pendingRemoval){grid-template-columns:1fr 1fr;align-items:end}
+ #deviceFields section:not(.pendingRemoval) details{grid-column:1;align-self:center}
+ #deviceForm section:not(.pendingRemoval) .removeSensor{grid-column:2}
+}
 #deviceFields .unitChoice{border:0;padding:.2em 0}
 #deviceFields .unitChoice select{max-width:100%}
 #sensorReadings button{flex:1 1 21%;font-size:1em}

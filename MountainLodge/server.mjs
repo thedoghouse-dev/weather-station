@@ -319,11 +319,12 @@ function locationPoint(location){
 function gridFor(cache){
  if(cache.grid&&Date.now()<cache.gridExpires)return Promise.resolve(cache.grid);
  if(!cache.lookup){
-  cache.lookup=nwsProperties(nws+'/points/'+cache.point).then(({forecast,timeZone})=>{
+  cache.lookup=nwsProperties(nws+'/points/'+cache.point).then(({forecast,timeZone,observationStations})=>{
    if(!/^https:\/\/api\.weather\.gov\/gridpoints\/[A-Z0-9]{3}\/\d+,\d+\/forecast$/.test(forecast))
     throw Error('No grid forecast');
    cache.calendar=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'});
    cache.gridExpires=Date.now()+day;
+   cache.stationsUrl=observationStations===forecast.replace(/forecast$/,'stations')?observationStations:null;
    cache.grid=forecast;
    return forecast;
   }).finally(()=>{cache.lookup=null});
@@ -356,6 +357,11 @@ async function refreshForecast(cache,kind){
   if(!valid.length)throw Error('No current periods');
   if(kind==='daily'){
    displayDaily(cache,valid,fetched,Date.parse(properties.updateTime)||Date.parse(properties.generatedAt)||fetched);
+  }
+  if(kind==='hourly'){
+   cache.hours=valid.slice(0,3).map(p=>({
+    start:Date.parse(p.startTime),end:Date.parse(p.endTime),text:p.shortForecast
+   }));
   }
   // Keep all valid periods, including the days beyond the five-day strip.
   // NWS supplies ISO start/end with offsets, wind, precipitation and narrative.
@@ -396,7 +402,8 @@ async function forecastFor(location){
  const {point}=cache;
  await cache.daily.pending;
  const now=Date.now();
- if(!cache.periods||now-cache.fetched>6*3600000)return {point,days:[]};
+ const hourly=cache.hours?.find(p=>p.start<=now&&now<p.end&&typeof p.text==='string');
+ if(!cache.periods||now-cache.fetched>6*3600000)return {point,hourly,days:[]};
  const today=cache.calendar.format(now);
  const periods=cache.periods.filter(p=>p.end>now);
  // Before dawn, include the remaining overnight period with today's forecast.
@@ -407,7 +414,42 @@ async function forecastFor(location){
   days.at(-1).periods.push(p);
  }
  if(early&&days.length)days[0].early=early;
- return {point,updated:cache.updated,stale:cache.daily.failed,days:days.slice(0,5)};
+ return {point,hourly,updated:cache.updated,stale:cache.daily.failed,days:days.slice(0,5)};
+}
+// Reuse the station directory supplied by the existing forecast lookup.
+// Only Alpine requests observations. Never make forecast polling wait for them.
+async function readSky(cache){
+ if(!cache.stationsUrl)return;
+ if(!cache.stations||Date.now()>=cache.stationsExpire){
+  const {features}=await nwsJSON(cache.stationsUrl);
+  cache.stations=features.map(f=>f.properties?.stationIdentifier)
+   .filter(id=>typeof id==='string'&&/^[A-Z0-9]{3,10}$/.test(id)).slice(0,3);
+  cache.stationsExpire=Date.now()+day;
+ }
+ for(const id of cache.stations){
+  try{
+   const p=await nwsProperties(nws+'/stations/'+id+'/observations/latest');
+   const at=Date.parse(p.timestamp),age=Date.now()-at;
+   if(!Number.isFinite(age)||age<0||age>90*60000)continue;
+   const text=p.textDescription?.trim();
+   if(!text||text.length>100||/unknown|unavailable|^N\/A$/i.test(text))continue;
+   cache.observation={id,at,text};
+   return;
+  }catch{/* Another nearby station might have a usable report. */}
+ }
+}
+async function alpineFor(location){
+ const point=locationPoint(location),cache=forecastCache;
+ if(!point||point!==cache?.point)return {point};
+ if(cache.stationsUrl&&!(cache.skyRetry>Date.now())){
+  cache.skyPending??=readSky(cache).catch(()=>{}).finally(()=>{
+   cache.skyRetry=Date.now()+5*60000;
+   cache.skyPending=null;
+  });
+  await cache.skyPending;
+ }
+ const report=cache.observation;
+ return {point,report:report&&Date.now()-report.at<=90*60000?report:null};
 }
 // Active bulletins are independent of the slower five-day forecast cache.
 let alertCache;
@@ -574,6 +616,7 @@ const server=createServer(async (req,res)=>{
   if(alertCache?.point===locationPoint(config.location)&&alertCache?.checked===null)status.alertFailure=alertCache.failure;
   return json(status);
  }
+ if(req.url==='/api/alpine')return json(await alpineFor(config.location));
  if(req.url==='/api/forecast')return json(await forecastFor(config.location));
  if(req.url.startsWith('/api/locations?')){
   const query=new URLSearchParams(req.url.split('?')[1]).get('q')||'';

@@ -440,9 +440,13 @@ test('NWS forecast and alerts share requests, filter expired messages and handle
   globalThis.fetch=async url=>{
    if(url===alerts)return bulletin();
    if(url==='https://api.weather.gov/points/39.74,-104.99')
-    return Response.json({properties:{forecast,timeZone:'America/Denver'}});
+    return Response.json({properties:{forecast,observationStations:forecast.replace('forecast','stations'),timeZone:'America/Denver'}});
+   if(url===forecast.replace('forecast','stations'))return Response.json({features:['OLD','NEW'].map(stationIdentifier=>({properties:{stationIdentifier}}))});
+   if(url.endsWith('/observations/latest'))return Response.json({properties:{
+    timestamp:stamp(url.includes('/OLD/')?-7200000:0),textDescription:'Light Snow'
+   }});
    if(url===forecast+'/hourly')return Response.json({properties:{periods:[
-    {startTime:stamp(0),endTime:stamp(3600000),temperature:now===start?29:28,temperatureUnit:'F'}
+    {startTime:stamp(0),endTime:stamp(3600000),temperature:now===start?29:28,temperatureUnit:'F',shortForecast:'Overcast'}
    ]}});
    if(url===forecast&&++count===1){
     const start=Date.parse('2025-12-31T18:00:00-07:00');
@@ -479,6 +483,11 @@ test('NWS forecast and alerts share requests, filter expired messages and handle
  assert.ok(initialStatus.storageOK);
  assert.deepEqual(initialStatus.forecasts.map(f=>f.kind).sort(),['daily','hourly']);
  const alerts=async()=> (await fetch(base+'/api/alerts')).json();
+ const alpine=async()=> (await fetch(base+'/api/alpine')).json();
+ const observed=await alpine();
+ assert.equal(observed.report.id,'NEW');
+ assert.equal(observed.report.text,'Light Snow');
+ assert.equal((await get()).hourly.text,'Overcast');
  const [initial,shared]=await Promise.all([alerts(),alerts()]);
  assert.deepEqual(initial,shared);
  assert.deepEqual(initial.alerts.map(a=>a.id),['b','a']);

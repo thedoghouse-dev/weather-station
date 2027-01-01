@@ -88,6 +88,19 @@
 <div id="plot"><svg id="chart" role="img" aria-label="Outdoor temperature over time"></svg><div id="cursor" hidden></div><output hidden></output><p id="empty">Loading readings…</p></div>
 </section>
 </main>
+<section id="alpine" aria-label="Alpine" hidden>
+ <canvas id="terrain" aria-hidden="true"></canvas>
+ <div id="alpineWeather" aria-hidden="true"></div>
+ <div class="alpineBar">
+  <div><div id="alpineClock"></div><span id="alpineDate"></span></div>
+  <div class="alpineSky"><div id="alpineCondition"></div><span id="alpineSource"></span></div>
+  <div class="alpineMenu"></div>
+ </div>
+ <div class="alpineStats">
+  <div id="alpineOutside"><b></b><button class="alpineTemp"></button><button class="alpineRh"></button></div>
+  <div id="alpineInside"><b></b><button class="alpineTemp"></button><button class="alpineRh"></button></div>
+ </div>
+</section>
 <section id="midnight" aria-label="Midnight" hidden>
  <div class="nightMenu"></div>
  <div class="nightFace">
@@ -328,6 +341,17 @@
     <span class="themeName">Midnight</span>
     <span class="themeCaption">Large clock, humidity and temperature trends</span>
    </button>
+   <button data-theme="alpine">
+    <svg class="themeArt alpineArt" aria-hidden="true" viewBox="0 0 300 180" preserveAspectRatio="xMidYMid slice" stroke="none">
+     <circle cx="187" cy="75" r="19" fill="#fff3bd"/>
+     <path fill="#565274" d="M0 95L48 60 74 79 117 33 193 105 245 49 300 101V180H0Z"/>
+     <path fill="#ffe2be" d="M79 74L117 33 158 72 125 55 124 67 110 53ZM219 77L245 49 273 76 246 64 240 70 237 64Z"/>
+     <path fill="#182f42" d="M0 80L113 131 204 110 300 91V180H0Z"/>
+     <path fill="#071c29" d="M0 118L91 146 192 139 300 106V180H0Z"/>
+    </svg>
+    <span class="themeName">Alpine</span>
+    <span class="themeCaption">A mountain lake that changes with daylight and weather</span>
+   </button>
   </div>
  </div>
 </dialog>
@@ -449,6 +473,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.69</b> Alpine adds a mountain lake with changing daylight, weather effects and tappable sensor readings.</li>
     <li><b>1.0.68</b> Choose Midnight in Themes for a large clock, temperature and humidity, hourly trends and 24-hour ranges. Tap a reading for history.</li>
     <li><b>1.0.67</b> Open Themes to choose Digital, Analog or Data View in full screen. The dashboard stays visible when idle.</li>
     <li><b>1.0.66</b> Settings shows Remove sensor and Undo for extra sensors. The updated Special Edition touchscreen helper shows a mountain sunrise while the dashboard starts.</li>

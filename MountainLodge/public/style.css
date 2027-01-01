@@ -974,3 +974,46 @@ body:has(#midnight:not([hidden])) #forecast{display:none}
 }
 @keyframes nightLight{from{transform:translate(-9%,-6%)}to{transform:translate(9%,7%)}}
 @keyframes nightPulse{50%{r:7px;opacity:.65}}
+
+#alpine{
+ position:relative;isolation:isolate;background:#0a1e30;color:#fff9eb;container-type:size;
+ height:calc(100dvh - var(--strip,0px) - var(--banner,0px) - var(--roomBar,0px));
+ font:500 1rem/1.2 'Segoe UI',sans-serif;text-shadow:0 2px 7px #00101c;
+ --gold:#ffda92;--ivory:#fff9eb
+}
+#terrain,#alpineWeather,#alpine::after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#terrain{z-index:-3}
+#alpineWeather{z-index:-2;overflow:hidden}
+#alpine::after{content:"";z-index:-1;background:linear-gradient(#03101f9c,transparent 27%,transparent 55%,#03152388 68%,#031320f5)}
+.alpineBar{display:flex;gap:2vw;align-items:flex-start;padding:3cqh 2vw 0 4vw}
+.alpineBar>div:first-child{flex:none}
+#alpineClock{font:400 min(4.25vw,8cqh)/1 Georgia,serif}
+#alpineDate,#alpineSource{display:block;margin-top:.35em;color:#f0f5fa;font-size:clamp(13px,1.6vw,26px)}
+.alpineSky{margin-left:auto;text-align:right;max-width:49%}
+#alpineCondition{font:400 min(3vw,6cqh) Georgia,serif;text-wrap:balance}
+.alpineMenu{flex:none}
+.alpineStats{position:absolute;inset:auto 0 3cqh;display:grid;grid-template-columns:1fr 1fr;text-align:center;font-size:min(2vw,4cqh)}
+.alpineStats>div{min-width:0;padding-inline:2vw}
+#alpineInside{border-left:1px solid #fff5}
+.alpineStats b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.alpineStats button{padding:0 .1em;text-shadow:inherit;border-radius:.2em;min-height:40px}
+.alpineTemp{font:400 2.6em Georgia;color:#ffda91}
+#alpineInside .alpineTemp{color:#a3e4ff}
+.alpineRh{display:inline-flex;align-items:center;gap:.2em;vertical-align:.32em;margin-left:.4em;font-size:1.15em}
+.alpineRh svg{width:1em;height:1em;order:-1}
+#alpineWeather i{position:absolute;background:#fff;border-radius:50%;width:4px;height:4px}
+#alpineWeather.rain i{width:1px;height:18px;transform:rotate(12deg)}
+@media(prefers-reduced-motion:no-preference){
+ #alpineWeather i{top:-20px!important;animation:alpineFall linear infinite}
+}
+@keyframes alpineFall{to{transform:translate(-10vw,110vh) rotate(12deg)}}
+.alpineArt{background:linear-gradient(#29416a,#f59c72 60%,#efc891)}
+@media(max-aspect-ratio:1/1){
+ #alpineClock{font-size:6.6vw}
+ #alpineCondition{font-size:4.7vw}
+ .alpineBar{padding-top:2cqh}
+ .alpineSky{max-width:43%}
+ .alpineStats{font-size:min(4.4vw,4.1cqh);bottom:1cqh}
+ .alpineTemp{display:block;margin:auto;font-size:2em}
+ .alpineRh{margin:0}
+}

@@ -77,7 +77,8 @@ function clock(advance=false){
  updateRoomWarning(now);
  updateSky(now);
  const live=outdoorOnline(now);
- if(!midnight.hidden)renderNight(now);
+ if(!alpine.hidden)renderAlpine(now);
+ else if(!midnight.hidden)renderNight(now);
  else if(!$('#simple').hidden)updateSimple(now,live);
  else renderReadings(now,live);
 }
@@ -1432,12 +1433,13 @@ function setTheme(theme){
  document.body.classList.toggle('vintage',vintage);
  document.body.classList.toggle('dataView',data);
  $('main').hidden=!data;
- const night=theme==='midnight';
+ const night=theme==='midnight',mountain=theme==='alpine';
+ alpine.hidden=!mountain;
  midnight.hidden=!night;
- $('#simple').hidden=data||night;
- const host=$(night?'.nightMenu':data?'header':'.simpleTop');
+ $('#simple').hidden=data||night||mountain;
+ const host=$(mountain?'.alpineMenu':night?'.nightMenu':data?'header':'.simpleTop');
  if(menu.parentElement!==host)host.append(menu);
- document.title=(night?'Midnight':data?'Data View':vintage?'Analog':'Digital')+' · Weather Station';
+ document.title=(mountain?'Alpine':night?'Midnight':data?'Data View':vintage?'Analog':'Digital')+' · Weather Station';
  document.querySelectorAll('[data-theme]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===theme));
  localStorage.theme=theme;
  localStorage.removeItem('simpleView');
@@ -1901,6 +1903,7 @@ async function syncForecast(changed,point){
   const data=await response.json();
   if(data.point!==point)return;
   forecastData=data;
+  if(!alpine.hidden)renderAlpine(Date.now());
  }catch{
   if(!request.signal.aborted)forecastData=null;
  }finally{
@@ -2795,8 +2798,225 @@ function renderNightRange(range,rows,current){
 }
 new ResizeObserver(()=>renderNight(Date.now())).observe($('.nightPair'));
 
+// Alpine redraws the terrain only when the light, conditions or viewport change.
+function paintAlpine(canvas,sky,condition){
+ const {day,elapsed,twilight,phase}=sky;
+ const wet=/rain|drizzle|snow|shower|ice pellet|sleet|thunder|freezing|flurr/i.test(condition);
+ const snow=/snow|ice pellet|sleet|flurr/i.test(condition);
+ const mist=/fog|mist|haze|smoke/i.test(condition);
+ const gray=wet||mist||/overcast|mostly cloudy|broken/i.test(condition);
+ const clouds=gray||/cloud|few|scatter|partly/i.test(condition);
+ const scale=Math.min(1.5,devicePixelRatio,1600/canvas.clientWidth);
+ const w=canvas.width=Math.round(canvas.clientWidth*scale),h=canvas.height=Math.round(canvas.clientHeight*scale);
+ if(!w||!h)return;
+ const c=canvas.getContext('2d'),u=Math.min(w,h*1.65),shore=h*.635;
+ let seed=813;
+ const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+ function poly(color,points){
+  c.fillStyle=color;c.beginPath();
+  for(const [x,y] of points)c.lineTo(x,y);
+  c.closePath();c.fill();
+ }
+ function disc(color,x,y,r){
+  c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+ }
+ function wash(y,end,...colors){
+  const g=c.createLinearGradient(0,y,0,end);
+  colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color));
+  return g;
+ }
+ const night=!day&&!twilight;
+ const [top,mid,horizon,rock,lit,ice,shadow,forest]=night?
+  ['#05132c','#213c68','#9bb0cf','#223659','#465881','#b0ccea','#57759c','#07192a']:
+  twilight?['#233862','#cc7180','#ffc875','#533f58','#c17365','#ffe1b5','#ae7d8b','#201f34']:
+  ['#115383','#64b6d9','#ffefcf','#355273','#6683a0','#fff9e8','#a8cde0','#092f37'];
+ c.fillStyle=wash(0,shore,top,mid,horizon);c.fillRect(0,0,w,h);
+ if(night)for(let i=0;i<220;i++)disc('#fff9dfaa',rand()*w,rand()*h*.48,rand()*1.35);
+ const x=w*(.16+.68*elapsed),y=h*(.34-.19*Math.sin(elapsed*Math.PI));
+ const r=u*.034,g=c.createRadialGradient(x,y,0,x,y,r*6);
+ g.addColorStop(0,night?'#bddfff88':'#fff5c9ee');g.addColorStop(1,'#ffffdd00');
+ disc(g,x,y,r*6);
+ if(day)disc('#fffbdc',x,y,r);
+ else{
+  disc('#344762',x,y,r);
+  const a=phase.angle<180?1:-1;
+  c.save();c.translate(x,y);c.scale(a,1);
+  c.beginPath();c.arc(0,0,r,-Math.PI/2,Math.PI/2);
+  const k=cosDeg(phase.angle);
+  c.ellipse(0,0,Math.abs(k)*r,r,0,Math.PI/2,Math.PI*1.5,k>0);
+  c.fillStyle='#fff4db';c.fill();c.restore();
+ }
+ if(clouds){
+  if(gray){c.fillStyle=night?'#19283ee0':'#738497ce';c.fillRect(0,0,w,shore)}
+  for(let i=0;i<(gray?44:11);i++){
+   const cx=rand()*w,cy=rand()*h*.42,sz=u*(.06+rand()*.16);
+   const fog=c.createRadialGradient(cx,cy,0,cx,cy,sz);
+   fog.addColorStop(0,gray?(night?'#06142596':'#30466099'):'#fff5e984');
+   fog.addColorStop(1,gray?(night?'#06142500':'#30466000'):'#fff5e900');
+   c.save();c.translate(cx,cy);c.scale(1,.28);c.translate(-cx,-cy);
+   disc(fog,cx,cy,sz);c.restore();
+  }
+ }
+ // Subdivide each ridge, retaining the same summit positions in every season.
+ function ridge(points,rough){
+  for(let n=0;n<5;n++){
+   const next=[points[0]];
+   for(let j=1;j<points.length;j++){
+    const [a,b]=points[j-1],[d,e]=points[j];
+    next.push([(a+d)/2,(b+e)/2+rough*(rand()-.5)],points[j]);
+   }
+   points=next;rough*=.56;
+  }
+  return points;
+ }
+ seed=1783;
+ const far=ridge(Array.from({length:16},(_,i)=>[i*w/15,h*(.36+rand()*.13)]),h*.065);
+ poly(lit,[...far,[w,shore],[0,shore]]);
+ for(const [px,py,size] of [[.48,.345,.27],[.07,.325,.25],[.9,.3,.27],[.33,.245,.32],[.69,.29,.31]]){
+  const X=px*w,Y=py*h,W=size*w,H=shore-Y;
+  for(const side of [-1,1]){
+   const line=ridge([[X,Y],[X+W*side*.36,Y+H*.34],[X+W*side*.58,Y+H*.48],[X+W*side,shore]],H*.14);
+   const base=[X+W*.09,shore];
+   poly((side<0)===(elapsed<.5)?lit:rock,[...line,base]);
+   c.save();c.clip();
+   for(let i=0;i<line.length-2;i+=2){
+    const [a,b]=line[i],[d,e]=line[i+2];
+    const length=H*(.12+rand()*.45);
+    poly(rand()<.5?'#071c3630':'#f5dfcc1c',[[a,b],[d,e],[a+W*side*(.08+rand()*.2),Math.min(shore,b+length)]]);
+   }
+   c.restore();
+   const cap=line.slice(0,snow||sky.frozen?49:29);
+   const rim=cap.map(([a,b],i)=>[a+side*W*.025,b+H*(.04+rand()*.16)*(1-i/cap.length)]);
+   poly((side<0)===(elapsed<.5)?ice:shadow,[...cap,...rim.reverse(),[X+W*.03,Y+H*.22]]);
+  }
+ }
+ c.fillStyle=wash(h*.4,shore,'#ffffff00',horizon+'bb');c.fillRect(0,h*.4,w,shore-h*.4);
+ function pine(a,b,z,color){
+  const edges=[];
+  for(const side of [-1,1]){
+   const branch=[];
+   for(let j=1;j<=10;j++){
+    const dy=j*.09;
+    branch.push([a+side*z*dy*(.15+rand()*.1),b-z+z*dy],[a+side*z*dy*.07,b-z+z*(dy-.04)]);
+   }
+   edges.push(side<0?branch.reverse():branch);
+  }
+  poly(color,[...edges[0],[a,b-z],...edges[1]]);
+  c.fillStyle=color;c.fillRect(a-z*.015,b-z*.3,z*.03,z*.31);
+ }
+ for(let layer=0;layer<3;layer++){
+  const color=[rock,night?'#13253b':twilight?'#463349':'#184955',forest][layer];
+  const line=Array.from({length:201},(_,i)=>{
+   const t=i/200;
+   return [w*t,shore-h*(.025+.14*Math.abs(2*t-1)+.024*Math.sin(10*t+layer*4)-layer*.02)];
+  });
+  poly(color,[...line,[w,shore+3],[0,shore+3]]);
+  for(const [a,b] of line)pine(a,b+3,u*(.005+rand()*.017),color);
+ }
+ // Reflect the actual painted peaks in broken horizontal bands on the lake.
+ for(let i=0;i<h-shore;i+=2){
+  const offset=(rand()-.5)*(2+i*.09);
+  c.drawImage(canvas,0,shore-i*1.3-3,w,3,offset,shore+i,w,3);
+ }
+ c.fillStyle=wash(shore,h,'#23607855','#061827dc');c.fillRect(0,shore,w,h-shore);
+ for(let i=0;i<320;i++){
+  c.fillStyle='#ffe8c542';c.fillRect(rand()*w,shore+rand()*h*.32,rand()*u*.04,1);
+ }
+ if(mist||gray){
+  c.fillStyle=wash(0,shore,'#4d607633',mist?'#b4c5cbdb':'#56637a66');
+  c.fillRect(0,0,w,h);
+ }
+ for(const side of [0,1]){
+  for(let j=0;j<55;j++){
+   const t=rand()*.23;
+   pine(w*Math.abs(side-t),h*(.74+t),h*(.16+rand()*.26)*(1-t*3.7),'#061c25');
+  }
+ }
+ return snow?'snow':wet?'rain':'';
+}
+let skyStation=null,skyDue=0,skyRequest,skyPoint;
+async function requestSky(point,now){
+ if(point!==skyPoint){
+  skyRequest?.abort();
+  skyPoint=point;skyRequest=skyStation=null;skyDue=0;
+ }
+ if(!point||skyRequest||now<skyDue)return;
+ const request=skyRequest=new AbortController();
+ try{
+  const response=await fetch('/api/alpine',{signal:AbortSignal.any([request.signal,AbortSignal.timeout(35000)])});
+  if(!response.ok)return;
+  const data=await response.json();
+  if(data.point===point&&skyRequest===request)skyStation=data.report;
+ }catch{/* Keep a recent report during a brief network outage. */}
+ finally{
+  if(skyRequest===request){
+   skyRequest=null;
+   skyDue=Date.now()+(skyStation?300000:60000);
+   renderAlpine(Date.now());
+  }
+ }
+}
+function alpineReport(now){
+ if(skyStation&&now>=skyStation.at&&now-skyStation.at<=90*60000)
+  return {text:skyStation.text,source:'NWS · '+skyStation.id+' · '+time.format(skyStation.at)};
+ const hourly=forecastData?.hourly;
+ if(hourly?.text&&hourly.start<=now&&now<hourly.end)return {text:hourly.text,source:'NWS hourly forecast'};
+ return null;
+}
+const alpine=$('#alpine'),terrain=$('#terrain');
+let landscapeKey='';
+for(const [id,prefix] of [['#alpineOutside',''],['#alpineInside','indoor-']]){
+ historyTrigger($(id+' .alpineTemp'),prefix+'temperature');
+ historyTrigger($(id+' .alpineRh'),prefix+'humidity');
+}
+function renderAlpine(now){
+ if(alpine.hidden)return;
+ $('#alpineClock').textContent=time.format(now);
+ $('#alpineDate').textContent=date.format(now);
+ for(const [id,inside] of [['#alpineOutside',false],['#alpineInside',true]]){
+  const device=inside?rotating.inside:rotating.outside,live=sensorReading(device,now);
+  const name=sensorRoom(inside),el=$(id);
+  el.querySelector('b').textContent=sensorSubtitle(inside)||name;
+  const temp=el.querySelector('.alpineTemp'),rh=el.querySelector('.alpineRh');
+  temp.textContent=Number.isFinite(live?.f)?temperature(live.f).toFixed(1)+tempUnit:'—';
+  rh.querySelector('span').textContent=Number.isFinite(live?.rh)?Math.round(live.rh)+'%':'—';
+  temp.disabled=rh.disabled=!device;
+  temp.setAttribute('aria-label',name+' temperature '+temp.textContent+' · Show history');
+  rh.setAttribute('aria-label',name+' humidity '+rh.textContent+' · Show history');
+ }
+ const location=settings?.location;
+ void requestSky(forecastPoint,now);
+ const report=alpineReport(now);
+ const condition=report?.text||'';
+ $('#alpineCondition').textContent=condition||'Sky unavailable';
+ $('#alpineSource').textContent=report?.source||(location?'Daylight only':'Set location in Settings');
+ const frozen=sensorReading(rotating.outside,now)?.f<=32;
+ const key=[Math.floor(now/60000),condition,frozen,settings?.version,terrain.clientWidth,terrain.clientHeight].join('/');
+ if(landscapeKey===key)return;
+ landscapeKey=key;
+ const interval=location&&skyInterval(now,location);
+ const day=interval?.day??document.body.classList.contains('day'),elapsed=interval?.elapsed??.5;
+ const twilight=interval&&Math.min(now-interval.start,interval.end-now)<(day?55:32)*60000;
+ const effect=paintAlpine(terrain,{day,elapsed,twilight,frozen,phase:lunarPhase(now)},condition);
+ const layer=$('#alpineWeather');
+ if(layer.className!==effect){
+  layer.className=effect;
+  layer.replaceChildren();
+  if(effect)for(let i=0;i<75;i++){
+   const flake=document.createElement('i');
+   flake.style.left=Math.random()*110+'%';
+   flake.style.animationDelay=-Math.random()*6+'s';
+   flake.style.animationDuration=(effect==='snow'?4:0.7)*(1+Math.random())+'s';
+   flake.style.opacity=.25+Math.random()*.65;
+   flake.style.top=Math.random()*100+'%';
+   layer.append(flake);
+  }
+ }
+}
+new ResizeObserver(()=>renderAlpine(Date.now())).observe(terrain);
+
 const initialTheme=localStorage.simpleView==='false'?'data':localStorage.theme;
-setTheme(['data','vintage','midnight'].includes(initialTheme)?initialTheme:'lodge');
+setTheme(['data','vintage','midnight','alpine'].includes(initialTheme)?initialTheme:'lodge');
 let rotationTicks=0;
 setInterval(()=>{
  const advance=++rotationTicks>=2&&!historyDialog.open&&!document.querySelector('[data-history]:active');

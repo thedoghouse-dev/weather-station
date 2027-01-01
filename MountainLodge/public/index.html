@@ -37,11 +37,7 @@
 <div id="dashboardMenu">
 <button id="menuToggle" aria-label="Dashboard menu" aria-controls="menuPanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
 <div id="menuPanel" hidden>
-<div role="group" aria-label="Display theme">
-<button data-theme="lodge" aria-pressed="true">Digital</button>
-<button data-theme="vintage" aria-pressed="false">Analog</button>
-<button data-theme="data" aria-pressed="false">Data View</button>
-</div>
+<button id="themesMenu" aria-haspopup="dialog" aria-controls="themes">Themes</button>
 <button id="backgroundMenu" aria-haspopup="dialog" aria-controls="backgrounds">Digital background</button>
 <button id="taskMenu" hidden aria-haspopup="dialog">＋ Add Task</button>
 <button id="appointmentMenu" hidden aria-haspopup="dialog">＋ Add Appointment</button>
@@ -270,24 +266,33 @@
  <p id="phaseDetails"></p>
  <button id="editLocation">Station location</button>
 </dialog>
-<dialog id="saver" aria-label="Weather screensaver">
- <div class="saverFace">
-  <div id="saverDate"></div>
-  <div id="saverTime"></div>
-  <div class="saverPair">
-   <div id="saverOutside">
-    <strong>Outside</strong><div class="sensorRoom"></div><div><span></span><small></small></div>
-    <svg aria-hidden="true"></svg><div class="saverChange"></div>
-    <div class="saverRange"><div class="rangeTrack" aria-hidden="true"></div><div class="rangeLabels"><b></b>24h range<b></b></div></div>
-   </div>
-   <div id="saverInside">
-    <strong>Inside</strong><div class="sensorRoom"></div><div><span></span><small></small></div>
-    <svg aria-hidden="true"></svg><div class="saverChange"></div>
-    <div class="saverRange"><div class="rangeTrack" aria-hidden="true"></div><div class="rangeLabels"><b></b>24h range<b></b></div></div>
-   </div>
+<dialog class="devicePanel menuPage" id="themes" aria-labelledby="themesTitle">
+ <div class="pageBar">
+  <h2 id="themesTitle">Themes</h2>
+  <form method="dialog"><button autofocus>Close ×</button></form>
+ </div>
+ <div class="pageBody" tabindex="0">
+  <div class="themeGrid">
+   <button data-theme="lodge">
+    <span class="themeArt digitalArt" aria-hidden="true"><span>48°</span><span>72°</span></span>
+    <span class="themeName">Digital</span>
+    <span class="themeCaption">Large readings over a scene or your photos</span>
+   </button>
+   <button data-theme="vintage">
+    <span class="themeArt analogArt" aria-hidden="true"><i></i><i></i></span>
+    <span class="themeName">Analog</span>
+    <span class="themeCaption">Classic needle gauges in brass and walnut</span>
+   </button>
+   <button data-theme="data">
+    <svg class="themeArt dataArt" aria-hidden="true" viewBox="0 0 300 180">
+     <path stroke="#86b7a74a" stroke-width="1" d="M24 36H276M24 72H276M24 108H276M24 144H276M66 20V144M108 20V144M150 20V144M192 20V144M234 20V144"/>
+     <path stroke="#edbc71" stroke-width="4" d="M24 128L48 125 68 131 95 113 116 110 147 77 162 82 186 61 206 66 236 39 256 51 276 41"/>
+     <path stroke="#8cd7ff" stroke-width="4" d="M24 84L51 80 84 88 112 84 132 94 158 90 192 98 226 91 253 100 276 96"/>
+    </svg>
+    <span class="themeName">Data View</span>
+    <span class="themeCaption">Detailed readings and interactive charts</span>
+   </button>
   </div>
-  <div class="roomWarning" id="saverWarning" role="status" hidden></div>
-  <div class="saverHint">Tap anywhere to return</div>
  </div>
 </dialog>
 <dialog class="devicePanel" id="deviceSettings" aria-labelledby="settingsHeading">
@@ -303,19 +308,6 @@
   </div>
   <div id="settingsScroll" tabindex="0" role="region" aria-label="Settings options">
   <h3 id="generalHeading" tabindex="-1">General</h3>
-  <div class="unitChoice">
-   <label for="saverDelay">Screensaver on this browser</label>
-   <select id="saverDelay">
-    <option value="0">Off</option>
-    <option value="1">After 1 minute</option>
-    <option value="5">After 5 minutes</option>
-    <option value="10">After 10 minutes</option>
-    <option value="15">After 15 minutes</option>
-    <option value="30">After 30 minutes</option>
-    <option value="60">After 1 hour</option>
-   </select>
-   <button type="button" id="previewSaver">Preview</button>
-  </div>
   <label class="unitChoice">Temperature on all screens
    <select id="temperatureUnit">
     <option value="F">Fahrenheit (°F)</option>
@@ -339,7 +331,7 @@
    <label id="lowField" hidden>Warn at or below <span id="lowUnit"></span>
     <input id="lowLimit" type="number" step="0.1" required disabled>
    </label>
-   <p>Shows a warning on every dashboard and screensaver. Clears when the indoor temperature rises above the limit.</p>
+   <p>Shows a warning on every dashboard. Clears when the indoor temperature rises above the limit.</p>
   </section>
   <h3 id="sensorSettingsHeading" tabindex="-1">Sensors</h3>
   <p>Name each sensor for its spot, like Bedroom or Front Porch. Choose Inside or Outside to group its readings.</p>
@@ -421,6 +413,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.67</b> Open Themes to choose Digital, Analog or Data View in full screen. The dashboard stays visible when idle.</li>
     <li><b>1.0.66</b> Settings shows Remove sensor and Undo for extra sensors. The updated Special Edition touchscreen helper shows a mountain sunrise while the dashboard starts.</li>
     <li><b>1.0.65</b> Special Edition adds Wi-Fi and Bluetooth sensor setup, Restart Hub, Shut Down Hub and confirmed Factory Reset on touchscreens with the matching local helper and paired C5 firmware.</li>
     <li><b>1.0.64</b> Standard Edition adds a confirmed Factory Reset for the hub and two reset-capable C5 sensors under Settings → System.</li>

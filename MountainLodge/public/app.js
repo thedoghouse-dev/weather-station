@@ -75,7 +75,6 @@ function clock(advance=false){
  $('#clock').textContent=time.format(now);
  $('#date').textContent=date.format(now);
  updateRoomWarning(now);
- if($('#saver').open)renderSaver(now);
  updateSky(now);
  const live=outdoorOnline(now);
  if(!$('#simple').hidden)updateSimple(now,live);
@@ -290,11 +289,10 @@ function updateRoomWarning(now){
   else if(missing)message=readings.find(d=>!Number.isFinite(d.f)).name+' · Temperature unavailable · Warning paused for this sensor';
   else if(!sensors.length)message='No Inside sensors · Low warning paused';
  }
- for(const el of [$('#roomWarning'),$('#saverWarning')]){
-  if(el.textContent!==message)el.textContent=message;
-  el.hidden=!message;
-  el.classList.toggle('unavailable',missing);
- }
+ const el=$('#roomWarning');
+ if(el.textContent!==message)el.textContent=message;
+ el.hidden=!message;
+ el.classList.toggle('unavailable',missing);
 }
 const differences=[
  ['temperature','f','#diffTemp',null,'warmer','cooler'],
@@ -504,7 +502,6 @@ async function loadArchive(name){
  }
  if(Object.values(rotating).some(d=>d&&name.startsWith(d.id+'/'))){
   if(name.endsWith('/temperature')){
-   if(saver.open)renderSaver(Date.now());
    drawTemperatureTrend(Date.now());
   }
   if(comparing||differenceMode)draw();
@@ -1444,7 +1441,14 @@ function setTheme(theme){
  clock();
  if(data){updateToday(Date.now());draw()}
 }
-document.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{
+const themes=$('#themes');
+$('#themesMenu').onclick=()=>{
+ dismissMenu();
+ themes.showModal();
+ themes.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+};
+themes.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{
+ themes.close();
  setTheme(b.dataset.theme);
  dismissMenu();
 });
@@ -2308,7 +2312,6 @@ $('#settings').onclick=()=>{
  deviceFields.replaceChildren();
  settings.devices.forEach(deviceRow);
  originalDevices=devicePayload();
- saverDelay.value=String(saverMinutes);
  $('#deviceError').textContent=settings.configError?'Check the device configuration on the hub before editing.':'';
  $('#saveDevices').disabled=settings.configError;
  deviceDialog.showModal();
@@ -2325,8 +2328,7 @@ $('#deviceForm').onsubmit=async event=>{
  const lat=$('#latitude').value,lon=$('#longitude').value;
  if(!!lat!==!!lon){$('#deviceError').textContent='Enter both coordinates or clear the location.';return}
  const body=devicePayload();
- const delay=saverDelay.value;
- if(body===originalDevices){saveSaver(delay);return}
+ if(body===originalDevices){deviceDialog.close();return}
  $('#saveDevices').disabled=true;
  $('#deviceError').textContent='';
  try{
@@ -2340,7 +2342,7 @@ $('#deviceForm').onsubmit=async event=>{
   applyDevices(await response.json());
   showBackups(weather.backup);
   clock();
-  saveSaver(delay);
+  deviceDialog.close();
  }catch{$('#deviceError').textContent='Could not confirm changes. Check the hub connection and try again.'}
  finally{$('#saveDevices').disabled=false}
 };
@@ -2726,97 +2728,6 @@ function setupBackgrounds(){
  };
 }
 setupBackgrounds();
-
-const saver=$('#saver'),saverDelay=$('#saverDelay');
-saverDelay.value=localStorage.saverMinutes||'0';
-let saverMinutes=Number(saverDelay.value),idleTimer;
-function saveSaver(delay){
- localStorage.saverMinutes=delay;
- saverMinutes=Number(delay);
- deviceDialog.close();
- resetIdle();
-}
-function resetIdle(){
- clearTimeout(idleTimer);
- if(!saverMinutes||document.hidden||saver.open)return;
- idleTimer=setTimeout(()=>{
-  if(installing||$('dialog[open]')||!alertBanner.hidden){resetIdle();return}
-  setMenu(false);
-  openSaver();
- },saverMinutes*60000);
-}
-function openSaver(){
- clearTimeout(idleTimer);
- saver.showModal();
- updateRoomWarning(Date.now());
- renderSaver(Date.now());
-}
-$('#previewSaver').onclick=openSaver;
-saver.onclick=()=>saver.close();
-saver.onclose=resetIdle;
-for(const type of ['pointerdown','pointermove','keydown','wheel','visibilitychange']){
- document.addEventListener(type,event=>{
-  if(!saver.open){resetIdle();return}
-  // Let the modal consume the entire tap before closing on click.
-  if(type==='keydown'||type==='wheel'||(type==='pointermove'&&event.pointerType==='mouse'&&!event.buttons)){
-   event.preventDefault();
-   saver.close();
-  }
- },{capture:true,passive:false});
-}
-resetIdle();
-const saverDate=fmt({weekday:'long',month:'long',day:'numeric',year:'numeric'});
-function renderSaver(now){
- if(!alertBanner.hidden&&!deviceDialog.open){saver.close();return}
- $('#saverDate').textContent=saverDate.format(now);
- $('#saverTime').textContent=time.format(now);
- const hour=3600000,start=now-hour;
- function reading(el,history,live){
-  const valid=Number.isFinite(live?.value);
-  el.querySelector('.sensorRoom').textContent=sensorSubtitle(el.id==='saverInside');
-  el.querySelector('span').textContent=valid?temperature(live.value).toFixed(1):'—';
-  el.querySelector('small').textContent=valid?tempUnit:'';
-  const dayRows=(history||[]).filter(([t,v])=>t>=now-dayMs&&t<=now&&Number.isFinite(v));
-  renderSaverRange(el.querySelector('.saverRange'),dayRows,live?.value);
-  const rows=dayRows.filter(([t])=>t>=start);
-  if(valid&&live.time>(rows.at(-1)?.[0]??start))rows.push([Math.min(now,live.time),live.value]);
-  const series=displaySeries(rows),graph=el.querySelector('svg'),parts=[];
-  let change=valid?'Gathering history':'Offline';
-  if(series.length){
-   const values=series.map(([,v])=>v),low=Math.min(...values),high=Math.max(...values);
-   const x=t=>8+(graph.clientWidth-16)*(t-start)/hour;
-   const y=v=>graph.clientHeight/2-((v-low)-(high-low)/2)*(graph.clientHeight-18)/Math.max(1,high-low);
-   addTrace(parts,series,'currentColor',graph.clientWidth,x,y,{overview:true});
-   if(valid&&series[0][0]-start<=180000){
-    const delta=Number((values.at(-1)-values[0]).toFixed(1));
-    change=delta?(delta>0?'↗ Rising ':'↘ Falling ')+Math.abs(delta).toFixed(1)+'°':'→ Steady';
-   }
-  }
-  graph.innerHTML=parts.join('');
-  el.querySelector('.saverChange').textContent=change+' · 1 hour';
- }
- function display(el,device){
-  const live=sensorReading(device,now);
-  reading(el,sensorSeries(device),live?{time:live.time,value:live.f}:null);
- }
- display($('#saverOutside'),rotating.outside);
- display($('#saverInside'),rotating.inside);
-}
-function renderSaverRange(range,rows,current){
- // Include a new extreme immediately, before the next minute is logged.
- const values=rows.map(([,f])=>f),online=Number.isFinite(current);
- if(online)values.push(current);
- const low=Math.min(...values),high=Math.max(...values);
- const label=f=>values.length?temperature(f).toFixed(1)+'°':'—';
- range.querySelector('b:first-child').textContent='Low '+label(low);
- range.querySelector('b:last-child').textContent='High '+label(high);
- range.classList.toggle('hasCurrent',online);
- if(online){
-  const fraction=high===low ? 0.5 : (current-low)/(high-low);
-  range.style.setProperty('--position',fraction*100+'%');
- }
-}
-new ResizeObserver(()=>{if(saver.open)renderSaver(Date.now())}).observe(saver);
 
 const initialTheme=localStorage.simpleView==='false'?'data':localStorage.theme;
 setTheme(['data','vintage'].includes(initialTheme)?initialTheme:'lodge');

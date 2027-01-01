@@ -83,6 +83,9 @@ void loop() {
     lastSample = millis();
     sample();
     if (Serial) {
+#ifdef C5_PAIRED
+      Serial.printf("Pairing %s, free %u, max %u\n", pairing::stage, ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+#endif
       if (WiFi.isConnected()) Serial.printf("C5 http://%s/readings ", WiFi.localIP().toString().c_str());
       else Serial.print("C5 connecting ");
       Serial.println(readings[0] ? readings : "BME280 unavailable");

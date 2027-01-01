@@ -21,6 +21,7 @@ static uint8_t challenge[16], packet[128];
 static size_t used;
 static BLECharacteristic hello;
 static psa_key_id_t key;
+static const char *stage = "storage";
 
 static void refresh() {
   used = 0;
@@ -62,6 +63,7 @@ static void begin() {
   if (prefs.getBytesLength("network") == sizeof saved)
     prefs.getBytes("network", &saved, sizeof saved);
   if (saved.ssid[0]) connectTo(saved);
+  stage = "crypto";
   inbox = xQueueCreate(1, sizeof(Network));
   if (!inbox || psa_crypto_init() != PSA_SUCCESS) return;
   psa_key_attributes_t attr = PSA_KEY_ATTRIBUTES_INIT;
@@ -70,22 +72,31 @@ static void begin() {
   psa_set_key_type(&attr, PSA_KEY_TYPE_AES);
   psa_set_key_bits(&attr, 256);
   if (psa_import_key(&attr, PAIR_KEY, sizeof PAIR_KEY, &key) != PSA_SUCCESS) return;
-  if (!BLE.begin("Weather C5")) return;
+  stage = "BLE";
+  if (!BLE.begin("C5")) return;
+  stage = "server";
   BLEServer ble = BLE.createServer();
   if (!ble) return;
   ble.onDisconnect([](BLEServer s, const BLEConnInfo &, uint8_t){ s.startAdvertising(); });
+  stage = "service";
   BLEUUID uuid(PAIR_SERVICE);
   BLEService svc = ble.createService(uuid);
   if (!svc) return;
-  hello = svc.createCharacteristic(BLEUUID("ec549690-c907-4dda-8593-09932c7e62a1"), BLEProperty::Read, BLEPermission::ReadWriteOpen);
-  auto incoming = svc.createCharacteristic(BLEUUID("ec549690-c907-4dda-8593-09932c7e62a2"), BLEProperty::Write, BLEPermission::ReadWriteOpen);
+  hello = svc.createCharacteristic(BLEUUID("ec549690-c907-4dda-8593-09932c7e62a1"), BLEProperty::Read, BLEPermission::ReadOpen);
+  auto incoming = svc.createCharacteristic(BLEUUID("ec549690-c907-4dda-8593-09932c7e62a2"), BLEProperty::Write, BLEPermission::WriteOpen);
+  stage = "characteristics";
   if (!hello || !incoming) return;
   refresh();
   incoming.onWrite(receive);
+  stage = "start";
   if (!ble.start()) return;
+  stage = "advertising";
   auto adv = BLE.getAdvertising();
+  adv.setScanResponse(true);
   adv.addServiceUUID(uuid);
-  if (adv.start()) Serial.println("Pairing ready");
+  auto result = adv.start();
+  if (result) stage = "ready";
+  else Serial.println(result.toString());
 }
 
 static void tick() {

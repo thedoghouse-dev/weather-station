@@ -44,8 +44,19 @@ let port=Number(process.env.STATION_PORT??8732),home='http://'+host+':'+port;
 const types={'/':'text/html; charset=utf-8','/style.css':'text/css','/app.js':'text/javascript','/range.png':'image/png'};
 import {station,day,temperatureArchive} from './station.mjs';
 const primary={outdoor:process.env.OUTDOOR_HOST||(special?'10.0.0.7':'127.0.0.1'),indoor:process.env.INDOOR_HOST||(special?'10.0.0.12':'127.0.0.1')};
-const indoor=station(primary.indoor,process.env.INDOOR_FILE||file('indoor-history.jsonl'));
-const outdoor=station(primary.outdoor,process.env.OUTDOOR_FILE||file('outdoor-history.jsonl'),'outdoor');
+function source(role){
+ if(special)return primary[role];
+ return ()=>{
+  try{
+   const map=JSON.parse(readFileSync(join(dataDir,'paired-hosts.json'),'utf8'));
+   const age=Date.now()-map.checked,addr=map[role];
+   if(age>=0&&age<60000&&isIPv4(addr)&&/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(addr))return addr;
+  }catch(error){if(error.code==='ENOENT')return primary[role]}
+  throw Error('Waiting for paired sensor');
+ };
+}
+const indoor=station(source('indoor'),process.env.INDOOR_FILE||file('indoor-history.jsonl'));
+const outdoor=station(source('outdoor'),process.env.OUTDOOR_FILE||file('outdoor-history.jsonl'),'outdoor');
 const fields={temperature:1,humidity:2,dewpoint:'dewpoint',pressure:3};
 // Names are presentation only. Keep the original two feeds and logs intact.
 const dataDir=dirname(process.env.OUTDOOR_FILE||file('outdoor-history.jsonl'));

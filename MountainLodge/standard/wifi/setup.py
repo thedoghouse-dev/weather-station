@@ -173,33 +173,64 @@ class Power:
 
 
 class Setup:
-    def __init__(self, radio, marker):
+    def __init__(self, radio, marker, pair=None):
         self.radio, self.marker = radio, marker
+        self.pair = pair
+        self.retry = None
         self.choices = {}
         self.lock = threading.Lock()
+
+    def expire_retry(self):
+        with self.lock:
+            if self.retry and time.monotonic() >= self.retry[2]:
+                self.retry = None
 
     def action(self, route, body):
         with self.lock:
             if route == '/scan':
                 aps = self.radio.scan()
                 self.choices = {secrets.token_urlsafe(16): ap for ap in aps}
-                return dict(current=self.radio.connected(), networks=[
+                return dict(current=self.radio.connected(), paired=bool(self.pair), networks=[
                     dict(id=key, name=ap['name'], strength=ap['strength'], kind=ap['kind'])
                     for key, ap in self.choices.items()])
             if route == '/join':
+                if self.pair and self.pair.status()['busy']:
+                    return dict(error='Wait for sensor setup to finish.')
                 ap = self.choices.pop(body.get('id'), None)
                 password = body.get('password')
                 if not ap or not valid_password(ap['kind'], password):
                     return dict(error='Check the password or scan again.')
+                if self.pair and (ap['kind']=='Open' or len(password)>63):
+                    return dict(error='Choose a secured network with a password up to 63 characters.')
                 if not self.radio.join(ap, password):
                     return dict(error='Could not connect. Check the password and try again.')
-                return dict(current=ap['name'])
+                if self.pair:
+                    self.marker.unlink(missing_ok=True)
+                    self.retry = (ap['name'], password, time.monotonic()+900)
+                    timer = threading.Timer(900, self.expire_retry)
+                    timer.daemon = True
+                    timer.start()
+                    self.pair.start(ap['name'], password)
+                return dict(current=ap['name'], paired=bool(self.pair))
+            if self.pair and route in ('/sensors','/retry'):
+                status = self.pair.status()
+                if all(status['sensors'].values()) or (self.retry and time.monotonic() >= self.retry[2]):
+                    self.retry = None
+                if route == '/retry' and not status['busy']:
+                    if not self.retry or self.radio.connected() != self.retry[0]:
+                        return dict(error='Select your network again to reconnect the sensors.')
+                    self.pair.start(*self.retry[:2], retry=True)
+                    return self.pair.status()
+                return status
             if route == '/finish':
+                if self.pair and not all(self.pair.status()['sensors'].values()):
+                    return dict(error='Choose your network to connect the sensors.')
                 if not self.radio.connected():
                     return dict(error='Connection lost. Scan again to reconnect.')
                 self.marker.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
                 self.marker.touch(mode=0o600)
                 self.choices.clear()
+                self.retry = None
                 return dict(done=True)
             return dict(error='Unknown request.')
 
@@ -226,9 +257,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get('Host') != ADDRESS:
             return self.reply(status=403)
-        if self.path == '/':
+        if self.path in ('/', '/network'):
             setup = self.server.setup
-            if setup.marker.exists():
+            if self.path == '/' and setup.marker.exists():
                 try:
                     for _ in range(10):
                         with setup.lock:
@@ -284,9 +315,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
+    import pairing
     server = ThreadingHTTPServer(('127.0.0.1',8734), Handler)
     radio = Radio()
-    server.setup = Setup(radio, Path.home()/'.local/state/weather-standard/wifi-complete')
+    server.setup = Setup(radio, Path.home()/'.local/state/weather-standard/wifi-complete', pairing.installed())
     login = radio.bus.get_object('org.freedesktop.login1', '/org/freedesktop/login1', introspect=False)
     server.power = Power(radio.dbus.Interface(login, 'org.freedesktop.login1.Manager'))
     server.serve_forever()

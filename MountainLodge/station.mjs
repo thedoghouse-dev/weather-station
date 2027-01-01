@@ -44,7 +44,8 @@ export function station(host,path,role='indoor'){
   // Keep the normal 4 s attempt and one recovery attempt inside a 15 s poll.
   const link={retries:0,recovered:0,failedPolls:0,lastError:null,lastErrorAt:null};
   async function read(timeout){
-    const response=await fetch('http://'+host+'/readings',{signal:AbortSignal.timeout(timeout),redirect:'error'});
+    const address=typeof host==='function'?host():host;
+    const response=await fetch('http://'+address+'/readings',{signal:AbortSignal.timeout(timeout),redirect:'error'});
     if(!response.ok){
       await response.body?.cancel().catch(()=>{});
       throw Error('HTTP '+response.status);

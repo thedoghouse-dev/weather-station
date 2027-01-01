@@ -22,6 +22,12 @@
  <section id="success" hidden>
   <h1>Wi-Fi connected</h1>
   <p id="connected" role="status" dir="auto"></p>
+  <div id="sensors" hidden aria-live="polite">
+   <div>Indoor sensor <strong id="indoor"></strong></div>
+   <div>Outdoor sensor <strong id="outdoor"></strong></div>
+   <p id="progress"></p>
+   <button id="retry" hidden>Retry sensors</button>
+  </div>
   <button id="done" class="gold">Open dashboard</button>
   <button id="change">Change network</button>
  </section>

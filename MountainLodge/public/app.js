@@ -2148,6 +2148,7 @@ function devicePayload(){
   backupMode:backupMode.value===originalBackup?undefined:backupMode.value,temperatureUnit:$('#temperatureUnit').value,indoorLowF});
 }
 const settingsScroll=$('#settingsScroll');
+$('#networkSetup').onclick=()=>location.assign('http://127.0.0.1:8734/network');
 const powerDialog=$('#powerDialog'),powerConfirm=$('#powerConfirm'),powerCancel=$('#powerCancel');
 let powerRequest=null,powerBusy=false,powerTimeout;
 async function powerCall(stage,body){

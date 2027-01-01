@@ -34,4 +34,8 @@ footer{padding-top:1.5vh;border-top:1px solid var(--line)}
 #success{margin:auto;text-align:center;overflow-wrap:anywhere}
 #success p{margin:1em 0 2em}
 #success button{margin:.4em}
+#sensors{width:min(76vw,32em);margin:auto}
+#sensors div{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:.65em}
+#sensors strong{color:var(--gold)}
+#sensors p{font-size:.92em;margin:1em auto}
 @media(max-height:650px){main{gap:1vh}#entry{gap:1vh}#keys button{min-height:44px}}

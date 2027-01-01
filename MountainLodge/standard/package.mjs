@@ -21,7 +21,7 @@ for (const name of ['server.mjs','station.mjs','freeze.mjs','updates.mjs',
 for(const name of ['compose.yaml','install.sh','upgrade.sh'])writeFileSync(resolve(target,name),blob('standard/'+name));
 if(git('ls-tree',revision,'--','wifi').length){
   mkdirSync(resolve(target,'wifi'));
-  for(const name of ['setup.py','wifi.js','wifi.css','index.html','enable.sh']){
+  for(const name of ['setup.py','pairing.py','wifi.js','wifi.css','index.html','enable.sh']){
     writeFileSync(resolve(target,'wifi',name),blob('standard/wifi/'+name));
   }
 }

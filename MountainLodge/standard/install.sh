@@ -9,7 +9,7 @@ test ! -e ~/.config/systemd/user/weather-standard.service
 test ! -e ~/.config/autostart/weather-standard.desktop
 if ss -ltnH 'sport = :8732' | grep -q .; then echo 'Port occupied'; exit 1; fi
 sudo -v
-sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-remove docker.io docker-compose chromium curl python3-dbus
+sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-remove docker.io docker-compose chromium curl python3-dbus python3-bleak python3-cryptography avahi-daemon libnss-mdns
 command -v chromium
 command -v curl
 sudo -n systemctl enable --now docker

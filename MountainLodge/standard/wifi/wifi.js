@@ -35,7 +35,7 @@ function networkRow(ap){
  const name=document.createElement('span'),kind=document.createElement('small');
  name.textContent=ap.name;name.dir='auto';kind.textContent=ap.kind;
  button.append(bars,name,kind);
- button.disabled=ap.kind==='Unsupported';
+ button.disabled=ap.kind==='Unsupported'||ap.unavailable;
  button.onclick=()=>{
   clearSecret();selected=ap;page('entry');
   $('name').textContent=ap.name;
@@ -52,9 +52,11 @@ async function scan(message=''){
  $('status').textContent='Looking for nearby networks…';
  const result=await request('/scan');
  if(result.error){$('status').textContent=result.error;return}
- $('current').hidden=!result.current;
+ $('current').hidden=!result.current||result.paired;
+ if(result.paired)for(const ap of result.networks)ap.unavailable=ap.kind==='Open';
  $('status').textContent=message||(result.current?'Connected to '+result.current:
   result.networks.length?'Choose your home network.':'No networks found. Move closer to your router and scan again.');
+ if(result.paired&&!message)$('status').textContent='Choose a secured network with 2.4 GHz for the hub and both sensors.';
  $('list').replaceChildren(...result.networks.map(networkRow));
  $('list').scrollTop=0;
 }
@@ -104,7 +106,29 @@ async function join(){
  const result=await pending;
  if(result.error){await scan(result.error);return}
  page('success');$('connected').textContent=result.current;
+ $('sensors').hidden=!result.paired;
+ if(result.paired)await sensors(false);
 }
+async function sensors(retry){
+ $('done').hidden=$('retry').hidden=$('change').hidden=true;
+ $('progress').textContent='Keep both sensors powered on near the hub.';
+ for(const role of ['indoor','outdoor'])$(role).textContent='Connecting…';
+ for(let n=0;n<90;n++){
+  const s=await request(retry&&n===0?'/retry':'/sensors');
+  if(s.error){await scan(s.error);return}
+  for(const role of ['indoor','outdoor'])$(role).textContent=s.sensors[role]?'Connected':s.busy?'Connecting…':'Waiting';
+  if(!s.busy){
+   const ready=s.sensors.indoor&&s.sensors.outdoor;
+   $('progress').textContent=ready?'Both sensors are reporting.':'Check power and move the missing sensor closer, then retry.';
+   $('done').hidden=!ready;$('retry').hidden=ready;$('change').hidden=false;
+   return;
+  }
+  await new Promise(resolve=>setTimeout(resolve,1500));
+ }
+ $('progress').textContent='Setup is taking longer than expected.';
+ $('retry').hidden=$('change').hidden=false;
+}
+$('retry').onclick=()=>sensors(true);
 async function finish(){
  if(busy)return;
  const result=await request('/finish');

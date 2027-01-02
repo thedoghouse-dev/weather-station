@@ -3164,17 +3164,33 @@ function paintMoon(angle){
  }
  ctx.putImageData(img,0,0);
 }
-function nextSolarEvent(now,location,key){
- if(!location)return 'Set location';
- const today=ordinal(now);
- for(let i=-1;i<=2;i++){
-  const at=sunTimes(today+i,location)[key];
-  if(Number.isFinite(at)&&at>now){
-   const minutes=Math.ceil((at-now)/60000);
-   return time.format(at)+' · in '+(minutes>=60?Math.floor(minutes/60)+'h ':'')+minutes%60+'m';
+function observatorySolar(now,location){
+ const rise=$('#obsRise'),set=$('#obsSet'),bar=rise.parentElement.parentElement;
+ const events=[];
+ if(location){
+  const today=ordinal(now);
+  for(let i=-2;i<=2;i++){
+   for(const [kind,at] of Object.entries(sunTimes(today+i,location))){
+    if(Number.isFinite(at))events.push({kind,at});
+   }
   }
  }
- return 'No upcoming event';
+ events.sort((a,b)=>a.at-b.at);
+ const last=events.findLast(e=>e.at<=now);
+ const night=last?.kind==='set';
+ const first=night?set.parentElement:rise.parentElement;
+ if(bar.firstElementChild!==first)bar.prepend(first);
+ set.previousElementSibling.textContent=night?'Sun set':'Sunset';
+ rise.previousElementSibling.textContent=night?'Sun rises':'Sunrise';
+ function describe(event,past=false){
+  if(!location)return 'Set location';
+  if(!event)return 'No upcoming event';
+  const minutes=past?Math.floor((now-event.at)/60000):Math.ceil((event.at-now)/60000);
+  const duration=(minutes>=60?Math.floor(minutes/60)+'h ':'')+minutes%60+'m';
+  return time.format(event.at)+' · '+(past?(minutes?duration+' ago':'just now'):'in '+duration);
+ }
+ rise.textContent=describe(events.find(e=>e.kind==='rise'&&e.at>now));
+ set.textContent=night?describe(last,true):describe(events.find(e=>e.kind==='set'&&e.at>now));
 }
 function renderObservatory(now){
  const phase=lunarPhase(now);
@@ -3183,8 +3199,7 @@ function renderObservatory(now){
  $('#obsPhase').textContent=phase.name;
  $('#obsLight').textContent=phase.percent+'% illuminated';
  paintMoon(phase.angle);
- $('#obsRise').textContent=nextSolarEvent(now,settings?.location,'rise');
- $('#obsSet').textContent=nextSolarEvent(now,settings?.location,'set');
+ observatorySolar(now,settings?.location);
  for(const inside of [false,true]){
   const dial=$(inside?'#obsInside':'#obsOutside');
   const device=inside?rotating.inside:rotating.outside,live=sensorReading(device,now);

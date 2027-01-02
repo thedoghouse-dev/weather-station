@@ -167,7 +167,7 @@ function stationLocation(value){
  const name=typeof value.name==='string'?value.name.trim().slice(0,120):'';
  return {latitude,longitude,name};
 }
-// Load only on the first search. ZIPs retain leading zeros and their own coordinates.
+// Load on the first search or saved place lookup. ZIPs retain leading zeros and their own coordinates.
 let postalIndex;
 function placeKey(value){
  return value.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/^saint/,'st');
@@ -176,7 +176,7 @@ function loadPostalIndex(){
  const zips=new Map(),towns=new Map(),states=new Map();
  for(const line of brotliDecompressSync(Buffer.from(postalData,'base64')).toString().split('\n')){
   const [zip,city,state,code,lat,lon]=line.split('\t');
-  const place={name:city+', '+state,latitude:Number(lat),longitude:Number(lon)};
+  const place={zip,name:city+', '+state,latitude:Number(lat),longitude:Number(lon)};
   if(!zips.has(zip))zips.set(zip,[]);
   zips.get(zip).push(place);
   states.set(placeKey(state),code);
@@ -187,16 +187,41 @@ function loadPostalIndex(){
  }
  return {zips,towns,states};
 }
-function findLocations(query){
+// Match legacy choices exactly. Never move a saved point or guess the nearest ZIP.
+function identifyPostal(place){
+ if(!place?.name)return place;
+ const {zips}=postalIndex??=loadPostalIndex();
+ const matches=[];
+ for(const rows of zips.values())for(const p of rows){
+  if(p.name===place.name&&p.latitude===place.latitude&&p.longitude===place.longitude)matches.push(p);
+ }
+ return matches.length===1?matches[0]:place;
+}
+function findLocations(query,choices=false){
  if(query.length>100||!/^\d{5}$|^[\p{L} .’'-]+, [\p{L} .'-]+$/u.test(query))return [];
  const {zips,towns,states}=postalIndex??=loadPostalIndex();
- if(/^\d/.test(query))return zips.get(query)??[];
+ if(/^\d/.test(query)){
+  const exact=zips.get(query)??[];
+  if(!choices||!exact.length)return exact;
+  const [town,region]=exact[0].name.split(', ');
+  const other=towns.get(states.get(placeKey(region))+':'+placeKey(town))??[];
+  const rad=Math.PI/180;
+  const distance=p=>{
+   const a=Math.sin((p.latitude-exact[0].latitude)*rad/2)**2+
+    Math.cos(p.latitude*rad)*Math.cos(exact[0].latitude*rad)*Math.sin((p.longitude-exact[0].longitude)*rad/2)**2;
+   return 7918*Math.asin(Math.sqrt(Math.min(1,a)));
+  };
+  return exact.concat(other.filter(p=>p.zip!==query&&p.name===exact[0].name)
+   .map(p=>({...p,miles:distance(p)})).sort((a,b)=>a.miles-b.miles));
+ }
  const [city,state]=query.split(',');
  const matches=towns.get(states.get(placeKey(state))+':'+placeKey(city));
  if(!matches)return [];
  // City searches approximate the center of the town's postal areas.
  const mean=field=>Number((matches.reduce((sum,p)=>sum+p[field],0)/matches.length).toFixed(6));
- return [{name:matches[0].name,latitude:mean('latitude'),longitude:mean('longitude')}];
+ const center={name:matches[0].name,latitude:mean('latitude'),longitude:mean('longitude')};
+ if(!choices)return [center];
+ return matches.length===1?matches:[center,...matches];
 }
 function configure(next){
  const updated=new Map();
@@ -260,7 +285,7 @@ async function saveDevices(req,send){
   next={backupMode:selectedBackup(input.backupMode),version:config.version+1,devices:validate(input.devices),
    temperatureUnit:input.temperatureUnit===undefined?config.temperatureUnit:temperatureUnit(input.temperatureUnit),
    indoorLowF:input.indoorLowF===undefined?config.indoorLowF:indoorThreshold(input.indoorLowF),
-   location:input.location===undefined?config.location:stationLocation(input.location)};
+   location:input.location===undefined?config.location:identifyPostal(stationLocation(input.location))};
  }catch(e){return send(400,'text/plain',e.message)}
  try{
   const updated=configure(next);
@@ -363,7 +388,7 @@ async function refreshForecast(cache,kind){
   const valid=currentPeriods(properties.periods,fetched);
   if(!valid.length)throw Error('No current periods');
   if(kind==='daily'){
-   displayDaily(cache,valid,fetched,Date.parse(properties.updateTime)||Date.parse(properties.generatedAt)||fetched);
+   displayDaily(cache,valid,fetched,Date.parse(properties.updateTime)||Date.parse(properties.generatedAt)||null);
   }
   if(kind==='hourly'){
    cache.hours=valid.slice(0,3).map(p=>({
@@ -373,7 +398,7 @@ async function refreshForecast(cache,kind){
   // Keep all valid periods, including the days beyond the five-day strip.
   // NWS supplies ISO start/end with offsets, wind, precipitation and narrative.
   archive.forecast(cache.point,kind,url,fetched,properties,valid);
-  feed.retry=fetched+30*60000;
+  feed.retry=nextForecastSlot(fetched);
   feed.failed=false;
  }catch(error){
   feed.failure=nwsFailure(error);
@@ -389,6 +414,18 @@ async function refreshForecast(cache,kind){
    }catch{/* Invalid or expired periods leave the strip unavailable. */}
   }
  }
+}
+// Both editions use the same clock boundaries, independent of boot time.
+function nextForecastSlot(now){
+ const interval=30*60000;
+ return now-now%interval+interval;
+}
+function scheduleForecast(){
+ const now=Date.now();
+ setTimeout(()=>{
+  collectForecast(config.location);
+  scheduleForecast();
+ },nextForecastSlot(now)-now);
 }
 function collectForecast(location){
  const point=locationPoint(location);
@@ -626,8 +663,8 @@ const server=createServer(async (req,res)=>{
  if(req.url==='/api/alpine')return json(await alpineFor(config.location));
  if(req.url==='/api/forecast')return json(await forecastFor(config.location));
  if(req.url.startsWith('/api/locations?')){
-  const query=new URLSearchParams(req.url.split('?')[1]).get('q')||'';
-  try{return json(findLocations(query))}
+  const params=new URLSearchParams(req.url.split('?')[1]);
+  try{return json(findLocations(params.get('q')||'',params.get('choices')==='1'))}
   catch{return send(502,'text/plain','Location search unavailable. Try again or enter coordinates.')}
  }
  if(req.url==='/api/updates/check'){
@@ -659,11 +696,13 @@ const server=createServer(async (req,res)=>{
 function open(){if(process.argv.includes('--open')&&process.platform==='win32')spawn('explorer.exe',[home],{windowsHide:true,stdio:'ignore'}).unref()}
 server.on('error',e=>{if(e.code==='EADDRINUSE'){open();process.exit(0)}throw e});
 server.listen(port,process.env.STATION_BIND || host,()=>{
+ config.location=identifyPostal(config.location);
  watchFactoryReset();
  port=server.address().port;
  home='http://'+host+':'+port;
  console.log('Mountain Lodge  '+home);
  firstPoll=pollStation();
+ scheduleForecast();
  collectForecast(config.location);
  if(features.releaseChecks){
   void updates.check();

@@ -259,7 +259,7 @@ export function temperatureArchive(path){
    open();
    const row=previous.get(point,'daily');
    if(!row||row.lastSeen>now||now-row.lastSeen>6*3600000)return null;
-   return {fetched:row.lastSeen,updated:row.issued||row.generated||row.captured,
+   return {fetched:row.lastSeen,updated:row.issued||row.generated||null,
     periods:JSON.parse(inflateRawSync(row.periods))};
   }catch{return null}
  }

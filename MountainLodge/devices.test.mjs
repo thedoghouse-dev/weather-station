@@ -340,6 +340,14 @@ test('shared device settings and independent history survive a restart',async t=
  const search=query=>get('/api/locations?q='+encodeURIComponent(query));
  const [zip]=await search('10001');
  assert.equal(zip.name,'New York, New York');
+ assert.equal((await search('02108'))[0].zip,'02108');
+ const options=await get('/api/locations?choices=1&q=10001');
+ assert.deepEqual(options[0],zip);
+ assert.ok(options.length>1);
+ assert.ok(options.slice(1).every(p=>p.name===zip.name&&p.zip!==zip.zip&&p.miles>=0));
+ const town=await get('/api/locations?choices=1&q=Denver%2C%20CO');
+ assert.deepEqual(town[0],(await search('Denver, CO'))[0]);
+ assert.ok(town.slice(1).some(p=>p.zip));
  assert.ok(zip.latitude>40&&zip.latitude<41&&zip.longitude<-73&&zip.longitude>-75);
  assert.equal((await search('02108'))[0].name,'Boston, Massachusetts');
  assert.deepEqual(await search('denver, co'),await search('Denver, Colorado'));
@@ -403,7 +411,7 @@ test('NWS forecast and alerts share requests, filter expired messages and handle
  const devices=[{id:'outdoor',name:'Outside'},{id:'indoor',name:'Inside'}];
  writeFileSync(join(dir,'devices.json'),JSON.stringify({version:1,location,devices}));
  const worker=spawn(process.execPath,['--input-type=module','-e',`
-  let now=Date.parse('2026-01-01T03:00:00-07:00'),count=0;
+  let now=Date.parse('2026-01-01T03:10:00-07:00'),count=0;
   Date.now=()=>now;
   const interval=globalThis.setInterval;
   let tick;
@@ -505,7 +513,10 @@ test('NWS forecast and alerts share requests, filter expired messages and handle
  assert.equal(first.days.length,5);
  assert.equal(first.days[0].early.chance,0);
  assert.deepEqual(first.days[0].periods.map(p=>p.f),[21,22]);
- assert.equal(await advance(31),1);
+ // Started at 03:10. No refresh until 03:30, even with a browser request.
+ assert.equal(await advance(17),1);
+ assert.equal((await get()).stale,false);
+ assert.equal(await advance(1),1);
  const scheduled=await archiveStatus();
  assert.equal(scheduled.forecasts.find(f=>f.kind==='hourly').snapshots,2);
  const backup=await get();

@@ -702,7 +702,7 @@
    <label>US ZIP, city and state, or full address<input id="place" maxlength="200" placeholder="ZIP or City, ST" autocomplete="off"></label>
    <button id="findPlace" type="button">Find location</button>
    <div id="placeResults" role="status"></div>
-   <p>Search runs offline on the hub. ZIP and town coordinates are approximate. Times use Mountain Time.</p>
+   <p>Search runs offline on the hub. ZIP and town locations are approximate. For a specific spot within a ZIP, enter coordinates below. Times use Mountain Time.</p>
    <p>For forecasts and weather alerts, the hub sends coordinates rounded to two decimal places to the National Weather Service. Sensor readings stay local.</p>
    <p>Adapted from <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a> US postal data (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>).</p>
    <details id="manualPlace"><summary>Enter coordinates manually</summary>
@@ -773,6 +773,7 @@
  <details>
   <summary>Version history</summary>
   <ol>
+    <li><b>1.0.88</b> Choose a ZIP within a town, see when NWS issued the forecast and refresh forecasts on the hour and half hour on both editions.</li>
     <li><b>1.0.87</b> Updates retry temporary connection failures automatically. About explains errors and lets you retry without restarting. The hub saves a local update log for troubleshooting.</li>
     <li><b>1.0.86</b> Hub touchscreens keep update details on the dashboard. The GitHub link remains available in desktop and phone browsers.</li>
     <li><b>1.0.85</b> About now labels the list of past updates as Version history.</li>

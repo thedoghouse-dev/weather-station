@@ -1942,7 +1942,7 @@ function forecastTemp(period){
 }
 function openForecast(day){
  $('#forecastHeading').textContent=forecastDate(day,'long');
- $('#forecastLocation').textContent=settings.location.name||'Station location';
+ $('#forecastLocation').textContent=placeLabel(settings.location)||'Station location';
  const list=$('#forecastPeriods');
  list.replaceChildren();
  for(const p of [day.early,...day.periods].filter(Boolean)){
@@ -1956,10 +1956,15 @@ function openForecast(day){
   list.append(section);
  }
  $('#forecastSource').textContent='National Weather Service · '+(forecastData.stale?'Cached · ':'')+
-  'Updated '+dayStamp.format(forecastData.updated)+' at '+time.format(forecastData.updated)+' MT'+
+  (forecastData.updated?'Issued '+dayStamp.format(forecastData.updated)+' at '+time.format(forecastData.updated)+' MT':'Issue time unavailable')+
   (tempUnit==='°C'?' · NWS descriptions use °F.':'');
  showTimedHistory(forecastDialog);
  forecastDialog.scrollTop=0;
+}
+function forecastIssue(){
+ const at=forecastData?.updated;
+ if(!at)return 'Issue time unavailable';
+ return 'Issued '+(ordinal(at)===ordinal(Date.now())?'':dayStamp.format(at)+' ')+time.format(at)+' MT';
 }
 function renderForecast(){
  renderGazette(Date.now());
@@ -1994,11 +1999,10 @@ function renderForecast(){
   button.onclick=()=>openForecast(day);
   forecastStrip.append(button);
  }
- if(forecastData.stale){
-  const badge=document.createElement('span');
-  badge.textContent='Cached';
-  forecastStrip.append(badge);
- }
+ const stamp=document.createElement('div');
+ stamp.className='forecastIssue';
+ stamp.textContent='NWS forecast · '+(forecastData.stale?'Cached · ':'')+forecastIssue();
+ forecastStrip.append(stamp);
 }
 async function syncForecast(changed,point){
  if(point!==forecastPoint){
@@ -2026,7 +2030,7 @@ async function syncForecast(changed,point){
  }finally{
   if(request===forecastRequest){
    forecastRequest=null;
-   forecastDue=Date.now()+5*60000;
+   forecastDue=(Math.floor(Date.now()/300000)+1)*300000;
    renderForecast();
   }
  }
@@ -2193,6 +2197,9 @@ function deviceRow({id='',name='',address='',displayGroup='inside'}){
  return row;
 }
 const placeInput=$('#place'),placeResults=$('#placeResults');
+function placeLabel(place){
+ return place.zip?place.name+' · '+place.zip:place.name;
+}
 let placeName='',searchId=0;
 function selectPlace(place){
  searchId++;
@@ -2201,7 +2208,7 @@ function selectPlace(place){
  placeName=place?.name||'';
  $('#latitude').value=place?.latitude??'';
  $('#longitude').value=place?.longitude??'';
- $('#locationName').textContent=place?placeName||'Custom coordinates':'No location · Daylight from 7 AM to 6 PM';
+ $('#locationName').textContent=place?placeLabel(place)||'Custom coordinates':'No location · Daylight from 7 AM to 6 PM';
  $('#clearPlace').hidden=!place;
 }
 function locationQuery(text){
@@ -2222,7 +2229,7 @@ $('#findPlace').onclick=async()=>{
  placeInput.value=query;
  placeResults.textContent='Looking up location…';
  try{
-  const response=await fetch('/api/locations?q='+encodeURIComponent(query),{signal:AbortSignal.timeout(9000)});
+  const response=await fetch('/api/locations?choices=1&q='+encodeURIComponent(query),{signal:AbortSignal.timeout(9000)});
   if(!response.ok)throw Error();
   const matches=await response.json();
   if(id!==searchId)return;
@@ -2230,7 +2237,11 @@ $('#findPlace').onclick=async()=>{
   for(const place of matches){
    const option=document.createElement('button');
    option.type='button';
-   option.textContent=place.name;
+   option.textContent=placeLabel(place);
+   const note=document.createElement('small');
+   note.textContent=place.miles!=null?'Other ZIP in town · '+place.miles.toFixed(1)+' mi from '+query:
+    !place.zip?'Town center':place.zip===query?'ZIP match':'ZIP location';
+   option.append(note);
    option.onclick=()=>selectPlace(place);
    placeResults.append(option);
   }
@@ -3027,7 +3038,7 @@ async function requestSky(point,now){
 }
 function alpineReport(now){
  if(skyStation&&now>=skyStation.at&&now-skyStation.at<=90*60000)
-  return {text:skyStation.text,source:'NWS · '+skyStation.id+' · '+time.format(skyStation.at)};
+  return {text:skyStation.text,source:'NWS · '+skyStation.id+' · Observed '+time.format(skyStation.at)};
  const hourly=forecastData?.hourly;
  if(hourly?.text&&hourly.start<=now&&now<hourly.end)return {text:hourly.text,source:'NWS hourly forecast'};
  return null;
@@ -3617,7 +3628,7 @@ const depRows=$('#depRows');
 const depDay=fmt({weekday:'short',month:'short',day:'numeric'});
 function departureForecast(){
  const days=forecastPoint&&forecastData?.days;
- $('#depForecast').textContent=forecastData?.stale?'Forecast · cached':'Forecast';
+ $('#depForecast').textContent=days?.length?(forecastData.stale?'Cached · ':'Forecast · ')+forecastIssue():'Forecast';
  if(!days?.length){
   depRows.textContent=!forecastPoint?'Set a station location for the five-day forecast':
    forecastRequest?'Getting the forecast…':'Forecast unavailable';
@@ -3765,7 +3776,7 @@ function renderGazette(now){
  $('#gzHeadline').textContent=title;
  $('#gzStory').textContent=story;
  const list=$('#gzDays');
- $('#gzCaption').textContent=forecastData?.stale?'The Outlook · Cached':'The Outlook';
+ $('#gzCaption').textContent=days?.length?(forecastData.stale?'Cached':'The Outlook')+' · '+forecastIssue():'The Outlook';
  if(!days?.length){
   list.textContent=!forecastPoint?'Set a station location for the forecast.':forecastRequest?'Getting the forecast…':'Forecast unavailable';
   return;

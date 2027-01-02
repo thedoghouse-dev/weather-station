@@ -91,6 +91,30 @@
 <div id="plot"><svg id="chart" role="img" aria-label="Outdoor temperature over time"></svg><div id="cursor" hidden></div><output hidden></output><p id="empty">Loading readings…</p></div>
 </section>
 </main>
+<section id="departures" aria-label="Departure Board" hidden>
+ <div class="depHeader">
+  <div class="depBrand">
+   <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="4" width="30" height="33" rx="7"/><path d="M10 24H38M24 12V24M10 12H38M16 37 9 45M32 37 39 45M14 41H34M21 8H27"/><circle cx="16" cy="30" r="1.7"/><circle cx="32" cy="30" r="1.7"/></svg>
+   <div>Departures<span id="depDate"></span></div>
+  </div>
+  <div class="depClock"><span id="depTime"></span><span id="depPeriod"></span></div>
+  <div class="depOptions">
+   <button id="depSound" aria-pressed="false" aria-label="Mechanical clicks">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9H7L13 4V20L7 15H3Z"/><path class="depMute" d="M17 10L22 15M22 10L17 15"/><path class="depWave" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/></svg>
+    <span>Clicks off</span>
+   </button>
+   <div class="depMenu"></div>
+  </div>
+ </div>
+ <div class="depSensors">
+  <div id="depOut"><div class="depName"><b>Outside</b><span></span></div><button data-dep="temperature"></button><button data-dep="humidity"></button></div>
+  <div id="depIn"><div class="depName"><b>Inside</b><span></span></div><button data-dep="temperature"></button><button data-dep="humidity"></button></div>
+ </div>
+ <div class="depTable">
+  <div class="depCols"><span>Day</span><span id="depForecast">Forecast</span><span>High</span><span>Low</span><span>Precip.</span></div>
+  <div id="depRows"></div>
+ </div>
+</section>
 <section id="astrology" aria-label="Astrology" hidden>
  <div class="zMenu"></div>
  <div class="zHeader"><div id="zDate"></div><div id="zTime"></div></div>
@@ -502,6 +526,7 @@
  <div class="pageBar">
   <h2 id="themesTitle">Themes</h2>
   <form method="dialog"><button autofocus>Close ×</button></form>
+   <button id="startDemo" type="button">▶ Demo · 2 min</button>
  </div>
  <div class="pageBody" tabindex="0">
   <div class="themeGrid">
@@ -609,7 +634,11 @@
     <span class="themeName">Four Seasons</span>
     <span class="themeCaption">A lakeside cabin through the seasons and changing weather</span>
    </button>
-   <button id="startDemo" type="button">▶ Demo · 2 min</button>
+   <button data-theme="departures">
+    <span class="themeArt depArt" aria-hidden="true"><i>0</i><i>8</i><i>4</i><i>5</i></span>
+    <span class="themeName">Departure Board</span>
+    <span class="themeCaption">Split-flap clock and forecast with optional clicks</span>
+   </button>
   </div>
  </div>
 </dialog>
@@ -731,6 +760,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.79</b> Departure Board adds a split-flap clock, live sensor readings, five-day forecast and optional mechanical clicks.</li>
     <li><b>1.0.78</b> Theme swipes now work on touchscreens that send mouse drags. You can also drag left or right with a mouse.</li>
     <li><b>1.0.77</b> Four Seasons adds a lakeside cabin. Swipe between themes or start a two-minute-per-theme demo from Themes.</li>
     <li><b>1.0.76</b> Astrology adds a golden zodiac wheel and daily horoscopes for all twelve signs.</li>

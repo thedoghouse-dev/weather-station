@@ -77,7 +77,8 @@ function clock(advance=false){
  updateRoomWarning(now);
  updateSky(now);
  const live=outdoorOnline(now);
- if(!astrology.hidden)renderAstrology(now);
+ if(!departures.hidden)renderDepartures(now);
+ else if(!astrology.hidden)renderAstrology(now);
  else if(!almanac.hidden)renderAlmanac(now);
  else if(!field.hidden)renderField(now);
  else if(!observatory.hidden)renderObservatory(now);
@@ -1437,6 +1438,12 @@ function instrument(id,key,title,unit,min,max,major,precision){
 }
 function setTheme(theme,preview=false){
  if(!preview&&demoHome)endDemo();
+ if(theme==='departures'&&activeTheme!==theme){
+  for(const group of departures.querySelectorAll('[data-value]')){
+   group.replaceChildren();
+   delete group.dataset.value;
+  }
+ }
  activeTheme=theme;
  alpine.classList.toggle('cabin',theme==='seasons');
  alpine.setAttribute('aria-label',theme==='seasons'?'Four Seasons':'Alpine');
@@ -1446,7 +1453,7 @@ function setTheme(theme,preview=false){
  document.body.classList.toggle('dataView',data);
  $('main').hidden=!data;
  const layout=themeLayouts[theme];
- for(const section of document.querySelectorAll('#simple,#glass,#alpine,#midnight,#observatory,#fieldStation,#almanac,#astrology'))
+ for(const section of document.querySelectorAll('#simple,#glass,#alpine,#midnight,#observatory,#fieldStation,#almanac,#astrology,#departures'))
   section.hidden=section.id!==layout.section;
  const host=$(layout.menu);
  if(menu.parentElement!==host)host.append(menu);
@@ -1931,6 +1938,7 @@ function openForecast(day){
  forecastDialog.scrollTop=0;
 }
 function renderForecast(){
+ renderDepartures(Date.now());
  forecastStrip.hidden=!forecastPoint;
  forecastStrip.replaceChildren();
  if(!forecastPoint)return;
@@ -3671,7 +3679,154 @@ for(const [selector,prefix] of [['#zOutside',''],['#zInside','indoor-']]){
  historyTrigger($(selector+' .zRh'),prefix+'humidity');
 }
 
+// The sound is local to this page and unlocked by an explicit tap.
+const departures=$('#departures'),depSound=$('#depSound');
+const quietMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let flapAudio,flapBuffer,lastClack=0;
+depSound.onclick=async()=>{
+ const enable=depSound.getAttribute('aria-pressed')!=='true';
+ depSound.disabled=true;
+ try{
+  if(enable){
+   flapAudio??=new AudioContext();
+   await flapAudio.resume();
+   if(!flapBuffer){
+    // Two brief impacts: the latch releases, then the flap lands.
+    const rate=flapAudio.sampleRate;
+    flapBuffer=flapAudio.createBuffer(1,Math.ceil(rate*.11),rate);
+    const samples=flapBuffer.getChannelData(0);
+    for(let i=0;i<samples.length;i++){
+     const t=i/rate,age=t<.052?t:t-.052;
+     const impact=(Math.random()-.5)*Math.exp(-age*420);
+     const ring=Math.sin(2*Math.PI*(t<.052?1450:820)*age)*Math.exp(-age*190);
+     samples[i]=(.32*impact+.07*ring)*(t<.052?.65:1);
+    }
+   }
+  }else await flapAudio?.suspend();
+  depSound.setAttribute('aria-pressed',enable);
+  depSound.querySelector('span').textContent=enable?'Clicks on':'Clicks off';
+  if(enable)flapClick(1);
+ }catch{
+  depSound.setAttribute('aria-pressed','false');
+  depSound.querySelector('span').textContent='No audio';
+ }finally{depSound.disabled=false}
+};
+function flapClick(count){
+ if(!count||demoHome||document.hidden||departures.hidden||$('dialog[open]')||!panel.hidden||
+    depSound.getAttribute('aria-pressed')!=='true'||flapAudio?.state!=='running')return;
+ const now=flapAudio.currentTime;
+ if(now<lastClack)return;
+ lastClack=now+.32;
+ for(let i=0;i<Math.min(count,4);i++){
+  const hit=flapAudio.createBufferSource();
+  hit.buffer=flapBuffer;
+  hit.playbackRate.value=1-.055*i;
+  hit.connect(flapAudio.destination);
+  hit.start(now+.068*i);
+ }
+}
+// Each changed tile folds its old upper half down onto its new lower half.
+function flaps(host,text){
+ const value=text.toUpperCase();
+ if(host.dataset.value===value)return 0;
+ const first=host.dataset.value===undefined;
+ host.dataset.value=value;
+ host.setAttribute('aria-label',text);
+ const chars=Array.from(value);
+ while(host.childElementCount>chars.length)host.lastElementChild.remove();
+ let changed=0;
+ for(const [index,char] of chars.entries()){
+  let tile=host.children[index];
+  if(!tile){
+   tile=document.createElement('i');
+   tile.setAttribute('aria-hidden','true');
+   host.append(tile);
+  }
+  const old=tile.dataset.face;
+  if(old===char)continue;
+  tile.dataset.face=char;
+  tile.textContent=char;
+  // Stagger the clock, place names and weekday tiles on entry.
+  if(first&&host.closest('#depRows')&&host.previousElementSibling)continue;
+  if(!quietMotion.matches){
+   const fold=document.createElement('span');
+   const base=document.createElement('span');
+   base.className='depBase';
+   base.textContent=old||' ';
+   fold.append(base);
+   fold.dataset.old=old||' ';
+   fold.dataset.next=char;
+   fold.style.setProperty('--lag',Math.min(changed,9)*28+'ms');
+   fold.onanimationend=e=>{if(e.animationName==='depLand')fold.remove()};
+   tile.append(fold);
+  }
+  changed++;
+ }
+ return changed;
+}
+for(const [id,prefix] of [['#depOut',''],['#depIn','indoor-']]){
+ for(const button of $(id).querySelectorAll('[data-dep]'))historyTrigger(button,prefix+button.dataset.dep,true);
+}
+const depRows=$('#depRows');
+const depDay=fmt({weekday:'short',month:'short',day:'numeric'});
+function departureForecast(){
+ const days=forecastPoint&&forecastData?.days;
+ $('#depForecast').textContent=forecastData?.stale?'Forecast · cached':'Forecast';
+ if(!days?.length){
+  depRows.textContent=!forecastPoint?'Set a station location for the five-day forecast':
+   forecastRequest?'Getting the forecast…':'Forecast unavailable';
+  return 0;
+ }
+ if(!depRows.firstElementChild)depRows.replaceChildren();
+ while(depRows.childElementCount>days.length)depRows.lastElementChild.remove();
+ let changed=0;
+ for(const [i,day] of days.entries()){
+  let row=depRows.children[i];
+  if(!row){
+   row=document.createElement('button');
+   row.setAttribute('aria-haspopup','dialog');
+   row.innerHTML='<span></span>'.repeat(5);
+   depRows.append(row);
+  }
+  const [first,night]=day.periods,low=first.day?night:first;
+  const label=i?forecastDate(day,'short'):first.day?'Today':'Tonight';
+  const chance=first.chance==null?'—':first.chance+'%';
+  const high=first.day?forecastTemp(first)+'°':'—',minimum=low?forecastTemp(low)+'°':'—';
+  const words=first.summary.length>24?first.summary.replace(/thunderstorms/ig,'T-storms').replace(/partly/ig,'Ptly'):first.summary;
+  const limit=departures.clientWidth<620?23:24;
+  const summary=words.length>limit?words.slice(0,limit-1).trimEnd()+'…':words;
+  for(const [j,part] of [label,summary,high,minimum,chance].entries())changed+=flaps(row.children[j],part);
+  row.title=first.summary;
+  row.setAttribute('aria-label',[label,first.summary,'High '+high,'Low '+minimum,'Precipitation '+chance].join(', '));
+  row.onclick=()=>openForecast(day);
+ }
+ return changed;
+}
+function renderDepartures(now){
+ if(departures.hidden)return;
+ const [digits,period]=time.format(now).split(/\s+/);
+ $('#depDate').textContent=depDay.format(now);
+ let changed=flaps($('#depTime'),digits.padStart(5,'0'))+flaps($('#depPeriod'),period||'');
+ for(const inside of [false,true]){
+  const card=$(inside?'#depIn':'#depOut'),device=inside?rotating.inside:rotating.outside;
+  const name=sensorRoom(inside),live=sensorReading(device,now);
+  const room=card.querySelector('.depName span');
+  changed+=flaps(room,name.length>12?name.slice(0,11)+'…':name);
+  for(const button of card.querySelectorAll('[data-dep]')){
+   const key=button.dataset.dep;
+   const value=key==='temperature'?(Number.isFinite(live?.f)?temperature(live.f).toFixed(1)+tempUnit:'—'):
+    !live?(device?'Offline':'—'):Number.isFinite(live.rh)?Math.round(live.rh)+'%':'—';
+   changed+=flaps(button,value);
+   button.disabled=!device;
+   button.setAttribute('aria-label',name+' '+key+' '+value+' · Show history');
+  }
+ }
+ flapClick(changed+departureForecast());
+}
+new ResizeObserver(()=>renderDepartures(Date.now())).observe(departures);
+
 const themeLayouts={
+ departures:{section:'departures',menu:'.depMenu',title:'Departure Board'},
  seasons:{section:'alpine',menu:'.alpineMenu',title:'Four Seasons'},
  astrology:{section:'astrology',menu:'.zMenu',title:'Astrology'},
  almanac:{section:'almanac',menu:'.almMenu',title:'Almanac'},

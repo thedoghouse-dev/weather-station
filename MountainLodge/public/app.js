@@ -77,7 +77,8 @@ function clock(advance=false){
  updateRoomWarning(now);
  updateSky(now);
  const live=outdoorOnline(now);
- if(!field.hidden)renderField(now);
+ if(!almanac.hidden)renderAlmanac(now);
+ else if(!field.hidden)renderField(now);
  else if(!observatory.hidden)renderObservatory(now);
  else if(!glass.hidden)renderGlass(now);
  else if(!alpine.hidden)renderAlpine(now);
@@ -501,6 +502,7 @@ async function loadArchive(name){
  }catch{entry.state='partial'}
  entry.loading=false;
  entry.retry=Date.now()+(name.includes('/')?60000:entry.state==='ready'?300000:10000);
+ if(!almanac.hidden&&name.endsWith('temperature'))renderAlmanac(Date.now());
  if(extraChart&&name.startsWith(extraChart.id+'/')){
   if(name===extraChart.id+'/'+selected)draw();
   updateToday(Date.now());
@@ -556,7 +558,7 @@ function solarPosition(t){
  const equation=4*((L-ra+180)%360-180);
  return {longitude,g,equation,declination:Math.asin(sinDeg(tilt)*sinDeg(longitude))/rad};
 }
-function sunTimes(day,{latitude,longitude}){
+function sunTimes(day,{latitude,longitude},round=true){
  const midnight=day*dayMs;
  function event(direction){
   let t=midnight+(720-4*longitude)*60000;
@@ -566,7 +568,7 @@ function sunTimes(day,{latitude,longitude}){
    if(Math.abs(cosine)>1)return cosine<0?'Polar day':'Polar night';
    t=midnight+(720-4*longitude-equation+direction*4*Math.acos(cosine)/rad)*60000;
   }
-  return Math.round(t/60000)*60000;
+  return round?Math.round(t/60000)*60000:t;
  }
  return {rise:event(-1),set:event(1)};
 }
@@ -646,7 +648,7 @@ function updateSky(now){
   'Set a station location for sunrise and sunset. The current day schedule is 7 AM to 6 PM Mountain Time.';
  $('#editLocation').disabled=!settings;
 }
-for(const button of document.querySelectorAll('.sky,.simpleSky,.obsMoon,.obsSolar'))button.onclick=()=>showTimedHistory($('#skyInfo'));
+for(const button of document.querySelectorAll('.sky,.simpleSky,.obsMoon,.obsSolar,.almSky'))button.onclick=()=>showTimedHistory($('#skyInfo'));
 
 function touchKeyboard(keys,dismiss){
  let title,shift,symbols;
@@ -1439,7 +1441,7 @@ function setTheme(theme){
  document.body.classList.toggle('dataView',data);
  $('main').hidden=!data;
  const layout=themeLayouts[theme];
- for(const section of document.querySelectorAll('#simple,#glass,#alpine,#midnight,#observatory,#fieldStation'))
+ for(const section of document.querySelectorAll('#simple,#glass,#alpine,#midnight,#observatory,#fieldStation,#almanac'))
   section.hidden=section.id!==layout.section;
  const host=$(layout.menu);
  if(menu.parentElement!==host)host.append(menu);
@@ -3276,7 +3278,107 @@ function renderField(now){
  }
 }
 
+const almanac=$('#almanac');
+const almClock=fmt({hourCycle:'h23',hour:'2-digit',minute:'2-digit'});
+// A calendar day in Denver can span 23 or 25 hours. Skip a nonexistent hour.
+function almanacYesterday(now,rows){
+ const yesterday=ordinal(now)-1,clock=almClock.format(now);
+ for(const hours of [24,23,25]){
+  const target=now-hours*3600000;
+  if(ordinal(target)!==yesterday||almClock.format(target)!==clock)continue;
+  let best=null,distance=300001;
+  for(let i=rows.length-1;i>=0;i--){
+   const [at,f]=rows[i];
+   if(at<target-300000)break;
+   const gap=Math.abs(at-target);
+   if(gap<distance&&Number.isFinite(f)&&ordinal(at)===yesterday){
+    best=f;distance=gap;
+   }
+  }
+  return best;
+ }
+ return null;
+}
+function almanacComparison(device,now,f){
+ if(!device)return 'No sensor assigned';
+ const key=device.id==='indoor'?'indoor-temperature':device.id==='outdoor'?'temperature':device.id+'/temperature';
+ loadArchive(key);
+ const entry=archives.get(key);
+ if(entry.loading&&!entry.points)return 'Checking yesterday…';
+ const prior=almanacYesterday(now,entry.points||[]);
+ if(prior===null)return 'No reading yesterday';
+ const before=temperature(prior);
+ const delta=Math.round((temperature(f)-before)*10);
+ const difference=delta===0?'Unchanged':(Math.abs(delta)/10).toFixed(1)+'° '+(delta>0?'warmer':'cooler');
+ return before.toFixed(1)+'° · '+difference;
+}
+function almDuration(ms){
+ const minutes=Math.round(ms/60000);
+ return Math.floor(minutes/60)+'h '+minutes%60+'m';
+}
+function almDaylight(now,location){
+ const day=ordinal(now);
+ const today=location&&sunTimes(day,location,false);
+ const previous=location&&sunTimes(day-1,location,false);
+ const valid=s=>s&&Number.isFinite(s.rise)&&Number.isFinite(s.set);
+ const duration=s=>s.set-s.rise;
+ const ready=valid(today);
+ const stamp=t=>time.format(Math.round(t/60000)*60000);
+ $('#almRise').textContent=ready?stamp(today.rise):'—';
+ $('#almSet').textContent=ready?stamp(today.set):'—';
+ $('#almLength').textContent=ready?almDuration(duration(today)):location?(typeof today.rise==='string'?today.rise:'Unavailable'):'Set location';
+ let change=location?'Comparison unavailable':'For local daylight times';
+ if(ready&&valid(previous)){
+  const delta=Math.round((duration(today)-duration(previous))/1000),s=Math.abs(delta);
+  const amount=(s>=60?Math.floor(s/60)+'m ':'')+s%60+'s';
+  change=delta===0?'Same as yesterday':amount+(delta>0?' gained':' lost')+' since yesterday';
+ }
+ $('#almChange').textContent=change;
+ const interval=location&&skyInterval(now,location);
+ const angle=Math.PI*(interval?.elapsed??.5);
+ $('#almOrb').setAttribute('transform','translate('+(200-156*Math.cos(angle))+' '+(140-101*Math.sin(angle))+')');
+ $('#almSun').style.display=interval&&!interval.day?'none':'';
+ $('#almMoon').style.display=interval&&!interval.day?'':'none';
+ $('#almRemaining').textContent=interval?almDuration(interval.end-now)+(interval.day?' until sunset':' until sunrise'):'Sun & Moon';
+}
+function renderAlmanac(now){
+ if(almanac.hidden)return;
+ $('#almDate').textContent=nightDate.format(now);
+ $('#almTime').textContent=time.format(now);
+ almDaylight(now,settings?.location);
+ for(const inside of [false,true]){
+  const card=$(inside?'#almIn':'#almOut'),device=inside?rotating.inside:rotating.outside;
+  const live=sensorReading(device,now),name=sensorRoom(inside);
+  card.querySelector('h2').textContent=name;
+  const temp=live?temperature(live.f).toFixed(1):'—';
+  card.querySelector('.almValue').textContent=temp;
+  card.querySelector('sup').textContent=live?tempUnit:'';
+  card.querySelector('.almHumidity').textContent=live?(Number.isFinite(live.rh)?Math.round(live.rh)+'% humidity':'Humidity unavailable'):device?'Offline':'Unassigned';
+  card.querySelector('.almCompare').textContent=live?almanacComparison(device,now,live.f):'—';
+  for(const button of card.querySelectorAll('button')){
+   button.disabled=!device;
+   button.setAttribute('aria-label',name+' '+button.textContent.trim()+' · Show '+button.dataset.alm+' history');
+  }
+ }
+}
+for(const inside of [false,true]){
+ const card=$(inside?'#almIn':'#almOut');
+ card.append($('#almReadings').content.cloneNode(true));
+ for(const button of card.querySelectorAll('button'))historyTrigger(button,(inside?'indoor-':'')+button.dataset.alm,true);
+}
+// Engraved evergreen banks framing the valley.
+for(let i=0;i<34;i++){
+ const x=12+i*4.6,scale=(.32+.88*(1-i/34))*(.52+.6*Math.sin(i*17)**2);
+ for(const side of [x,400-x]){
+  const tree=document.createElementNS('http://www.w3.org/2000/svg','use');
+  tree.setAttribute('href','#almPine');
+  tree.setAttribute('transform','translate('+side+' '+(183+x*.3-36*scale)+') scale('+scale+')');
+  $('#almForest').append(tree);
+ }
+}
+
 const themeLayouts={
+ almanac:{section:'almanac',menu:'.almMenu',title:'Almanac'},
  field:{section:'fieldStation',menu:'.fieldMenu',title:'Field Station'},
  lodge:{section:'simple',menu:'.simpleTop',title:'Digital'},
  vintage:{section:'simple',menu:'.simpleTop',title:'Analog'},

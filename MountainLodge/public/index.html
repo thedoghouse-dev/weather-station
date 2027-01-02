@@ -88,6 +88,54 @@
 <div id="plot"><svg id="chart" role="img" aria-label="Outdoor temperature over time"></svg><div id="cursor" hidden></div><output hidden></output><p id="empty">Loading readings…</p></div>
 </section>
 </main>
+<template id="almReadings">
+ <h2></h2>
+ <button data-alm="temperature"><span class="almValue"></span><sup></sup></button>
+ <button data-alm="humidity"><svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 2Q8 6 4 12a7 7 0 1 0 12 0Q12 6 10 2ZM6 15q0 3 3 4"/></svg><span class="almHumidity"></span></button>
+ <div class="almYesterday">Yesterday · same time</div>
+ <div class="almCompare"></div>
+</template>
+<section id="almanac" aria-label="Almanac" hidden>
+ <div class="almMast">
+  <div id="almDate"></div>
+  <div class="almTitle">The Weather Almanac</div>
+  <div id="almTime"></div><div class="almMenu"></div>
+ </div>
+ <div class="almBody">
+  <div id="almOut" class="almPanel"><b>Outside</b></div>
+  <button class="almSky" aria-haspopup="dialog" aria-controls="skyInfo">
+   <svg class="almLandscape" viewBox="0 0 400 246" aria-hidden="true">
+    <defs>
+     <pattern id="almHatch" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4 4 0" stroke="#335849" stroke-width="1"/></pattern>
+     <path id="almPine" d="M0 0 -3 9 -1 8 -6 16 -3 15 -9 25 -5 23 -12 33 -1 31 -1 38 1 38 1 31 12 33 5 23 9 25 3 15 6 16 1 8 3 9Z" fill="currentColor" stroke="none"/>
+     <g id="almBranch" stroke="#526342" fill="#526342" stroke-width="1">
+      <path fill="none" d="M0 0Q30 3 60-20"/>
+      <path d="M10 0Q1-3 0-13Q10-11 10 0M21-3Q9-9 12-19Q22-13 21-3M32-6Q23-15 25-24Q34-18 32-6M43-11Q37-17 40-28Q47-21 43-11M51-14Q53-26 69-28Q63-18 51-14M15 0Q22 7 33 3Q25-2 15 0M31-5Q39 3 50-3Q42-8 31-5M46-12Q54-5 65-12Q54-15 46-12"/>
+     </g>
+    </defs>
+    <path d="M44 140A156 101 0 0 1 356 140" stroke="#a9742a" stroke-dasharray="3 5"/>
+    <g id="almOrb">
+     <g id="almSun" stroke="#b16a20"><circle r="17" fill="#e9ac43"/><path d="M0-23V-32M0 23V32M23 0H32M-23 0H-32M16 16L22 22M16-16L22-22M-16 16L-22 22M-16-16L-22-22"/></g>
+     <path id="almMoon" fill="#c88a32" stroke="#96611e" d="M9-20A22 22 0 1 0 21 8A19 19 0 0 1 9-20Z"/>
+    </g>
+    <g stroke="#44644f" stroke-width="1.2">
+     <path fill="#d8d6b8" d="M20 185 85 126 110 150 145 109 199 166 284 111 325 152 348 139 385 182 200 229Z"/>
+     <path fill="#fcf1d4" d="M39 198 104 157 121 165 165 124 180 120 209 84 228 113 242 120 263 153 275 144 362 201 181 229Z"/>
+     <path fill="url(#almHatch)" d="M209 84 203 117 180 151 208 125 203 143 220 130 259 177 242 136 263 153 242 120 228 113ZM180 120 157 155 163 144 121 165 165 124Z"/>
+     <path d="M109 181 171 141 150 164M225 128 234 131 217 111M204 96 181 135M295 170 276 151 318 174M185 161 211 136 217 147"/>
+     <path fill="#93a082" d="M28 169Q85 149 202 214Q297 145 373 174L323 215 200 236 80 215Z"/>
+     <path fill="#e5d7ae" d="M39 183Q121 172 190 209Q236 184 365 181Q290 233 200 232Q101 230 39 183Z"/>
+     <path d="M105 195h37m-18 6h39m-27 7h29m-4 6h48m-20 6h49m-24-12h55m-31-6h48m-18-8h42"/>
+    </g>
+    <g id="almForest"></g>
+   </svg>
+   <span class="almDay"><svg viewBox="0 -30 72 40" aria-hidden="true"><use href="#almBranch"/></svg>Daylight<svg viewBox="0 -30 72 40" aria-hidden="true"><use href="#almBranch"/></svg></span><strong id="almLength"></strong>
+   <span id="almChange"></span>
+  </button>
+  <div id="almIn" class="almPanel"><b>Inside</b></div>
+ </div>
+ <div class="almFoot"><span>Sunrise <strong id="almRise"></strong></span><span id="almRemaining"></span><span>Sunset <strong id="almSet"></strong></span></div>
+</section>
 <template id="fieldInstruments">
   <button data-field="temperature">
    <span class="fieldLabel">Temperature</span>
@@ -480,6 +528,17 @@
     <span class="themeName">Field Station</span>
     <span class="themeCaption">Temperature and pressure graphs with live sensor status</span>
    </button>
+   <button data-theme="almanac">
+    <svg class="themeArt almArt" viewBox="0 0 300 180" aria-hidden="true">
+     <path d="M33 142A117 115 0 0 1 267 142" stroke="#986026" stroke-dasharray="5 4" stroke-width="3"/>
+     <circle cx="100" cy="40" r="20" fill="#e2a33c" stroke="#b17420"/>
+     <path d="M10 145 97 80 125 101 172 53 232 112 250 101 290 145Z" fill="#a3ad87" stroke="#234c39" stroke-width="3"/>
+     <path d="M125 101 172 53 201 82 173 74 154 95 160 76Z" fill="#fff7dc" stroke="#234c39"/>
+     <path d="M0 120Q80 118 160 149Q240 107 300 120L300 158H0Z" fill="#22483a" stroke="none"/>
+    </svg>
+    <span class="themeName">Almanac</span>
+    <span class="themeCaption">Yesterday’s temperatures and daylight gained or lost</span>
+   </button>
   </div>
  </div>
 </dialog>
@@ -601,6 +660,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.75</b> Almanac compares temperatures at the same time yesterday and shows the change in daylight.</li>
     <li><b>1.0.74</b> Observatory uses Sunset and Sunrise labels at night with elapsed and remaining times.</li>
     <li><b>1.0.73</b> Observatory shows the last sunset and next sunrise throughout the night.</li>
     <li><b>1.0.72</b> Field Station shows indoor and outdoor sensor status with temperature and pressure graphs for the last 1, 6 or 24 hours.</li>

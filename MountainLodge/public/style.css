@@ -1248,3 +1248,74 @@ body:has(#fieldStation:not([hidden])) #forecast{display:none}
  .fieldBadge{font-size:1.05em}
  #fieldTime{font-size:1.15em}
 }
+
+/* Almanac */
+body:has(#almanac:not([hidden])) #forecast{display:none}
+#almanac,.almArt{
+ background:radial-gradient(ellipse at center,#fff8df 18%,#f9edcb 70%,#ead7ad);
+ color:#214536;
+}
+#almanac{
+ height:calc(100dvh - var(--banner,0px) - var(--roomBar,0px));
+ container-type:size;padding:1.6vh 2vw;font-family:Georgia,'Liberation Serif',serif;
+ outline:1px solid #8f723477;outline-offset:-.7vh;
+}
+#almanac:not([hidden]){display:grid;grid-template-rows:16% 71% 13%}
+.almMast,.almFoot,.almBody{display:grid;align-items:center;text-align:center;grid-template-columns:30% 40% 30%}
+.almMast{border-bottom:4px double #957337;position:relative}
+.almTitle{font:italic bold min(3.45cqw,6.6cqh) Georgia,serif;letter-spacing:-.04em}
+#almDate{font-size:min(2cqw,4.7cqh);text-wrap:balance}
+#almTime{font-size:min(3cqw,6cqh);padding-right:4cqw}
+.almMenu{position:absolute;right:0;z-index:4}
+.almMenu #menuToggle{color:#254838}
+.almBody{min-height:0}
+.almPanel{min-width:0;display:flex;flex-direction:column;align-items:center;gap:1.2cqh}
+.almPanel b,.almDay,.almYesterday{font:600 min(1.45cqw,3cqh) 'Segoe UI',sans-serif;color:#8c4b1b;text-transform:uppercase;letter-spacing:.14em}
+.almPanel h2{font-size:min(3.2cqw,6.6cqh);max-width:95%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.almPanel button{padding:0;display:flex;align-items:center;justify-content:center;line-height:1.05}
+.almPanel [data-alm=temperature]{font-size:min(7.25cqw,14.6cqh);letter-spacing:-.065em}
+.almPanel sup{font-size:.38em;align-self:flex-start;margin-top:.35em;letter-spacing:0}
+.almPanel [data-alm=humidity]{font-size:min(2cqw,4.2cqh);gap:.25em;min-height:4.5cqh}
+.almPanel svg{width:.85em}
+.almYesterday{font-size:min(1.27cqw,2.6cqh);letter-spacing:.09em;margin-top:2cqh;padding-top:2.6cqh;border-top:1px solid #a9915b;width:87%}
+.almCompare,#almChange{font-size:min(2.04cqw,4cqh);font-style:italic;color:#773f1c}
+.almSky{width:100%;height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:0;gap:1cqh}
+.almLandscape{width:96%;height:40cqh;flex:none}
+#almLength{font-size:min(3.2cqw,6cqh);line-height:1}
+.almFoot{border-top:4px double #957337;font-size:min(2.15cqw,4.5cqh)}
+.almFoot strong{margin-left:.3em;font-size:1.24em;font-weight:bold}
+.almDay{display:flex;align-items:center;gap:1em}
+.almDay svg{width:3.8em}
+.almDay svg:first-child{transform:scaleX(-1)}
+#almRemaining{font-style:italic;color:#77431e}
+@media(max-aspect-ratio:1/1){
+ #almanac:not([hidden]){grid-template-rows:14% 75% 11%}
+ .almMast{grid-template-columns:62% 38%;grid-template-rows:55% 45%}
+ .almTitle{grid-row:1;grid-column:1/-1;font-size:6.4cqw}
+ #almDate{font-size:3.95cqw}
+ #almTime{font-size:5cqw;padding-right:0}
+ .almMenu{top:0}
+ .almBody{grid-template-columns:1fr 1fr;grid-template-rows:48% 52%}
+ .almPanel{gap:.65cqh}
+ .almPanel b,.almDay{font-size:3cqw}
+ .almPanel h2{font-size:5.5cqw}
+ .almPanel [data-alm=temperature]{font-size:12cqw}
+ .almPanel [data-alm=humidity]{font-size:4cqw}
+ .almYesterday{font-size:2.6cqw;letter-spacing:.02em;margin-top:.5cqh;padding-top:1.2cqh}
+ .almCompare{font-size:3.7cqw}
+ .almSky{grid-column:1/-1;grid-row:2;gap:.48cqh}
+ .almLandscape{height:23cqh}
+ #almLength{font-size:6cqw}
+ #almChange{font-size:4.3cqw}
+ .almFoot{font-size:4cqw}
+ .almFoot strong{display:block;margin:0}
+}
+@media(min-width:900px) and (orientation:landscape){
+ .themeGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6dvh 1.3vw}
+ #themes [data-theme]{grid-template-columns:100%;grid-template-rows:9dvh auto 1fr;height:23dvh}
+ .themeArt{grid-row:1;height:9dvh;overflow:hidden}
+ .analogArt i{width:7.8dvh}
+ .glassArt i{padding:.5em}
+ .themeName{font-size:min(1em,3.35dvh)}
+ .themeCaption{font-size:min(.78em,2.45dvh);padding-bottom:0}
+}

@@ -1504,10 +1504,14 @@ $('#keepTheme').onclick=()=>setTheme(activeTheme);
 document.addEventListener('pointerdown',e=>{
  if(demoHome)scheduleDemo();
  swipe=null;
- if(e.pointerType!=='touch'||!e.isPrimary||!panel.hidden||$('dialog[open]'))return;
+ // Some Wayland touchscreen drivers deliver a finger drag as a left mouse drag.
+ if(!e.isPrimary||e.button!==0||!panel.hidden||$('dialog[open]'))return;
  if(!e.target.closest('body>section,main')||e.target.closest('#plot,#dashboardMenu,input,select,textarea'))return;
  swipe={id:e.pointerId,x:e.clientX,y:e.clientY,at:e.timeStamp,theme:activeTheme};
 },true);
+document.addEventListener('selectstart',e=>{if(swipe)e.preventDefault()},true);
+document.addEventListener('dragstart',e=>{if(swipe)e.preventDefault()},true);
+window.addEventListener('blur',()=>{swipe=null});
 document.addEventListener('pointercancel',()=>{swipe=null},true);
 document.addEventListener('pointerup',e=>{
  const start=swipe;

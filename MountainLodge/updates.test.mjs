@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {files,updateChecker} from './updates.mjs';
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
@@ -83,7 +83,10 @@ test('manual checks refresh the result, share requests and report failures',asyn
   await Promise.all([checker.check(true),checker.check(true)]);
   await checker.check(true);
   assert.equal(calls,2);
-  assert.deepEqual(checker.info,{status:'offline',lastChecked:time,version:'1.0.0',availableVersion:null});
+  assert.equal(checker.info.reason,'denied');
+  assert.equal(checker.info.lastChecked,time);
+  assert.equal(checker.info.version,'1.0.0');
+  assert.equal(checker.info.status,'offline');
 });
 
 test('wait for a published tag even with several commits, and cache for offline restart',async t=>{
@@ -171,4 +174,79 @@ test('Stable requires both tags at one revision and rechecks approval before sta
   await newer.check();
   assert.equal(newer.info.status,'current');
   assert.equal(newer.notice,null);
+});
+
+test('Transient check failures retry twice, share one check and record recovery',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'update-retry-'));
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const logFile=join(dir,'events.jsonl'),base='a'.repeat(40),waits=[];
+ let calls=0;
+ const checker=updateChecker(base,async()=>{
+  calls++;
+  if(calls===1)throw Object.assign(Error('private error text'),{cause:{code:'EAI_AGAIN'}});
+  if(calls===2)return {ok:true,json:async()=>{throw new DOMException('secret','TimeoutError')}};
+  return Response.json([tag('1.0.1',base),tag('1.0.1-stable',base)]);
+ },null,'1.0.1',{logFile,sleep:async ms=>waits.push(ms)});
+ await Promise.all([checker.check(),checker.check(true)]);
+ assert.deepEqual(waits,[1000,2000]);
+ assert.equal(calls,3);
+ assert.equal(checker.info.status,'current');
+ assert.equal(checker.info.error,undefined);
+ const saved=readFileSync(logFile,'utf8');
+ assert.doesNotMatch(saved,/private|secret|https:/);
+ const events=saved.trim().split('\n').map(row=>JSON.parse(row));
+ assert.deepEqual(events.filter(e=>e.event==='retry').map(e=>e.code),['dns','timeout']);
+ assert.ok(events.some(e=>e.event==='recovered'&&e.attempt===3));
+ updateChecker(base,fetch,null,'1.0.1',{logFile});
+ assert.ok(readFileSync(logFile,'utf8').startsWith(saved));
+ writeFileSync(logFile,'x'.repeat(65536));
+ updateChecker(base,fetch,null,'1.0.1',{logFile});
+ assert.equal(readFileSync(logFile+'.1','utf8').length,65536);
+ assert.equal(JSON.parse(readFileSync(logFile,'utf8')).event,'worker-start');
+});
+
+test('Manual retry after exhausted verification needs no restart and cannot install a changed target',async()=>{
+ const base='a'.repeat(40),target='b'.repeat(40);
+ let mode='available',failed=0;
+ const request=async url=>{
+  if(mode==='down'){
+   failed++;
+   return new Response(null,{status:503});
+  }
+  if(url.includes('matching-refs'))return Response.json(mode==='changed'?[tag('1.0.1',base)]:[tag('1.0.2',target)]);
+  if(url.endsWith('/commits/main'))return Response.json({sha:target});
+  return Response.json({status:'ahead',ahead_by:1,base_commit:{sha:base}});
+ };
+ const checker=updateChecker(base,request,null,null,{sleep:async()=>{}});
+ await checker.check(true);
+ mode='down';
+ await assert.rejects(checker.prepare(target),{code:'service'});
+ assert.equal(failed,3);
+ assert.equal(checker.notice.target,target);
+ assert.match(checker.info.error,/temporarily unavailable/);
+ mode='available';
+ await checker.check(true);
+ assert.equal(checker.info.status,'available');
+ assert.equal(checker.info.error,undefined);
+ mode='changed';
+ assert.equal(await checker.prepare(target),null);
+ assert.equal(checker.notice,null);
+});
+
+test('Rate limits, malformed metadata, denied requests and certificate errors fail without retry',async()=>{
+ for(const [reason,respond] of [
+  ['limited',()=>new Response(null,{status:429})],
+  ['limited',()=>new Response(null,{status:403,headers:{'x-ratelimit-remaining':'0'}})],
+  ['denied',()=>new Response(null,{status:403})],
+  ['missing',()=>new Response(null,{status:404})],
+  ['invalid',()=>Response.json({})],
+  ['tls',()=>{throw Object.assign(Error('secret'),{cause:{code:'CERT_HAS_EXPIRED'}})}]
+ ]){
+  let calls=0;
+  const checker=updateChecker('a'.repeat(40),async()=>{calls++;return respond()},null,'1.0.1',{sleep:async()=>{}});
+  await checker.check();
+  assert.equal(calls,1);
+  assert.equal(checker.info.reason,reason);
+  assert.doesNotMatch(checker.info.error,/secret/);
+ }
 });

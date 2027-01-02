@@ -123,7 +123,7 @@ checkButton.onclick=async()=>{
  installButton.hidden=true;
  installStatus.textContent='';
  try{
-  const response=await fetch('/api/updates/check',{cache:'no-store',signal:AbortSignal.timeout(24000)});
+  const response=await fetch('/api/updates/check',{cache:'no-store',signal:AbortSignal.timeout(46000)});
   if(!response.ok)throw Error();
   const result=await response.json();
   if(result.revision!==displayedVersion){location.reload();return}
@@ -132,11 +132,11 @@ checkButton.onclick=async()=>{
   reviewUpdate(result.update);
  }catch{
   reviewUpdate(weather.update);
-  installStatus.textContent='Could not check for updates. Please try again.';
+  installStatus.textContent='The dashboard did not answer. Retry the update check.';
+  checkButton.textContent='Retry check';
  }finally{
   checking=false;
   checkButton.disabled=!weather.revision;
-  checkButton.textContent='Check for updates';
  }
 };
 function previewChanges(notice,version,availableVersion){
@@ -196,11 +196,12 @@ function reviewUpdate(notice){
  $('#versionInfo').textContent=({
   manual:'Updates are installed manually on this station.',
   checking:'Checking GitHub…',current:'Your dashboard is up to date.',
-  offline:'Could not reach GitHub. Try again later.',
+  offline:weather.updateInfo?.error||'Could not reach GitHub. Try again later.',
   different:'This version differs from main. Installation is unavailable.',
   unknown:'The installed version could not be identified.'
  })[status]||'Check GitHub for a newer version.';
  checkButton.hidden=status==='manual';
+ checkButton.textContent=status==='offline'?'Retry check':'Check for updates';
  checkButton.disabled=checking||!weather.revision;
  $('#updateDetails').hidden=!notice;
  installButton.hidden=cancelInstall.hidden=true;
@@ -208,13 +209,13 @@ function reviewUpdate(notice){
  if(!notice)return;
  const {installed,target,ahead}=notice;
  const label=availableVersion?'version '+availableVersion:'the latest update';
- $('#versionInfo').textContent=(status==='offline'?'GitHub check failed. Last known update: ':'')+(availableVersion?'Available version '+availableVersion:'Update available')+' · '+ahead+' new commit'+(ahead===1?'':'s');
+ $('#versionInfo').textContent=(status==='offline'?'Last known update · ':'')+(availableVersion?'Available version '+availableVersion:'Update available')+' · '+ahead+' new commit'+(ahead===1?'':'s');
  // The kiosk has no tab controls for returning from an external site.
  const changes=$('#updateDetails a');
  changes.hidden=hubScreen;
  if(hubScreen)changes.removeAttribute('href');
  else changes.href='https://github.com/thedoghouse-dev/weather-station/compare/'+installed+'...'+target;
- installStatus.textContent=weather.canInstall?'':'This station needs a manual installation.';
+ installStatus.textContent=weather.canInstall?(weather.updateInfo?.error||''):'This station needs a manual installation.';
  installButton.hidden=!weather.canInstall;
  installButton.textContent='Install update';
  cancelInstall.hidden=true;
@@ -231,11 +232,22 @@ async function installUpdate(target){
  if(installing)return;
  installing=true;
  installButton.hidden=cancelInstall.hidden=true;
- installStatus.textContent='Downloading and verifying the update…';
+ checkButton.hidden=true;
+ installStatus.textContent='Verifying and downloading the update… The hub will retry temporary failures automatically.';
  try{
-  const res=await fetch('/api/install',{method:'POST',headers:{'X-Station-Install':target},signal:AbortSignal.timeout(70000)});
-  if(res.status===409)throw Error('The update changed or is already installing. Close and reopen to check.');
-  if(res.status!==202)throw Error('Could not verify the update. The current version is still running. Close and reopen to retry.');
+  const res=await fetch('/api/install',{method:'POST',headers:{'X-Station-Install':target},signal:AbortSignal.timeout(150000)});
+  if(res.status===409)throw Error('The update changed or is already installing. Check for updates again.');
+  if(res.status===403)throw Error('Installation was blocked. Open the dashboard on the hub and check again.');
+  if(res.status!==202){
+   const result=await res.json().catch(()=>null);
+   installStatus.textContent=(result?.error||'The update could not be verified.')+' Your current version is still running.';
+   checkButton.hidden=false;
+   installButton.hidden=false;
+   installButton.textContent='Retry install';
+   // Retry only the already confirmed target. The server rechecks approval.
+   installButton.onclick=()=>installUpdate(target);
+   return;
+  }
   installStatus.textContent='Restarting the dashboard…';
   for(let i=0;i<30;i++){
    await new Promise(resolve=>setTimeout(resolve,1000));
@@ -244,8 +256,12 @@ async function installUpdate(target){
    if(state?.failedUpdate===target)throw Error('Startup check failed. The previous version was restored.');
   }
   throw Error('Waiting for the station. Refresh to check its status.');
- }catch(error){installStatus.textContent=error.message}
- finally{installing=false}
+ }catch(error){
+  installStatus.textContent=error.name==='TimeoutError'||error instanceof TypeError?
+   'The dashboard stopped responding. Check its status before trying again.':error.message;
+  checkButton.hidden=false;
+  checkButton.textContent='Retry check';
+ }finally{installing=false}
 }
 function showUpdate(notice){
  if(installing)return;
@@ -1778,7 +1794,7 @@ function showTimedHistory(dialog){
  let timer;
  function resetTimer(){
   clearTimeout(timer);
-  timer=setTimeout(()=>dialog===updateDialog&&installing?resetTimer():dialog.close(),30000);
+  timer=setTimeout(()=>dialog===updateDialog&&(installing||checking)?resetTimer():dialog.close(),30000);
  }
  for(const event of ['pointerdown','pointermove','pointerup','click','keydown','wheel','scroll']){
   dialog.addEventListener(event,resetTimer,{capture:true,passive:true,signal:activity.signal});

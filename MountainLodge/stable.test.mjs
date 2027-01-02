@@ -25,10 +25,14 @@ test('Standard installs an approved build, persists it and rolls back a failed c
  import {createHash} from 'node:crypto';
  import {join} from 'node:path';
  import {files} from './app/updates.mjs';
+ let checks=0,downloads=0;
  const a='a'.repeat(40),b='b'.repeat(40),c='c'.repeat(40);
  const data=(name,bad)=>bad&&name==='server.mjs'?Buffer.from('process.exit(1)'):readFileSync(join(import.meta.dirname,'app',name));
  globalThis.fetch=async input=>{
   const url=String(input);
+  if(url.includes('/matching-refs/')&&process.env.STATION_REVISION===a&&++checks===2)return new Response(null,{status:429});
+  if(url.endsWith('/public/app.js')&&process.env.STATION_REVISION===a&&++downloads===1)return new Response('damaged');
+  if(url.endsWith('/public/app.js')&&downloads===2)return new Response(null,{status:503});
   if(url.includes('/matching-refs/'))return Response.json([a,b,c].flatMap((sha,i)=>['','-stable'].map(s=>({
    ref:'refs/tags/v1.0.'+(i+1)+s,object:{type:'commit',sha}
   }))).filter(x=>x.object.sha!==c||process.env.STATION_REVISION===b));
@@ -73,6 +77,14 @@ test('Standard installs an approved build, persists it and rolls back a failed c
  assert.equal(w.updateInfo.channel,'stable');
  assert.equal(w.canInstall,true);
  assert.equal(await install(w.update.target,'https://other.invalid'),403);
+ const post=()=>fetch(origin+'/api/install',{method:'POST',headers:{Origin:origin,'X-Station-Install':w.update.target}});
+ const limited=await post();
+ assert.equal(limited.status,502);
+ assert.equal((await limited.json()).reason,'limited');
+ const damaged=await post();
+ assert.equal(damaged.status,502);
+ assert.equal((await damaged.json()).reason,'integrity');
+ assert.equal((await until(w=>w.update)).updateInfo.version,'1.0.1');
  assert.equal(await install(w.update.target),202);
  const next=await until(w=>w.updateInfo.version==='1.0.2'&&w.update);
  await wait(800);
@@ -82,4 +94,8 @@ test('Standard installs an approved build, persists it and rolls back a failed c
  const restored=await until(w=>w.failedUpdate===next.update.target);
  assert.equal(restored.updateInfo.version,'1.0.2');
  assert.equal(active(),'b'.repeat(40));
+ const events=readFileSync(join(root,'update-events.jsonl'),'utf8').trim().split('\n').map(row=>JSON.parse(row));
+ assert.ok(events.some(e=>e.event==='file-failed'&&e.file==='public/app.js'&&e.code==='integrity'));
+ assert.ok(events.some(e=>e.event==='recovered'&&e.file==='public/app.js'&&e.attempt===2));
+ assert.ok(events.some(e=>e.event==='rollback'&&e.target==='c'.repeat(40)));
 });

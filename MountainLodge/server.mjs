@@ -38,8 +38,12 @@ function packagedBuild(){
 const build=special?{}:packagedBuild();
 if(stable&&!build.revision)throw Error('Standard launcher requires build metadata');
 const revision=build.revision??installedRevision();
+const releaseRoot=process.env.STATION_RELEASES||'/releases';
 const updates=updateChecker(features.releaseChecks?revision:null,fetch,
- special&&process.send?'/data/dashboard-version.json':null,stable?build.version:null);
+ special&&process.send?'/data/dashboard-version.json':null,stable?build.version:null,{
+   logFile:process.send&&features.releaseChecks?join(releaseRoot,'update-events.jsonl'):null,
+   failedUpdate:process.env.FAILED_UPDATE
+ });
 const updateInfo=()=>features.releaseChecks?{...updates.info,channel:stable?'stable':'preview'}:{status:'manual',version:build.version??null};
 const canInstall=features.releaseChecks&&!!process.send&&!!revision;
 const host=process.env.STATION_HOST||'127.0.0.1';
@@ -587,13 +591,13 @@ const server=createServer(async (req,res)=>{
   const target=req.headers['x-station-install'];
   if(!target||req.headers['sec-fetch-site']==='cross-site'||(stable&&req.headers.origin!==home))return send(403,'text/plain','Forbidden');
   try{
-   const dir=await updates.prepare(target,process.env.STATION_RELEASES||'/releases');
+   const dir=await updates.prepare(target,releaseRoot);
    if(!dir)return send(409,'text/plain','Update changed or already in progress');
    send(202,'text/plain','Restarting');
    process.send({name:basename(dir)});
   }catch(error){
    console.warn('Update failed',error.message);
-   send(502,'text/plain','Download or verification failed');
+   send(502,'application/json',JSON.stringify({reason:error.code,error:error.message}));
   }
   return;
  }

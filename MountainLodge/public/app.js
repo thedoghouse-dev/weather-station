@@ -77,7 +77,8 @@ function clock(advance=false){
  updateRoomWarning(now);
  updateSky(now);
  const live=outdoorOnline(now);
- if(!almanac.hidden)renderAlmanac(now);
+ if(!astrology.hidden)renderAstrology(now);
+ else if(!almanac.hidden)renderAlmanac(now);
  else if(!field.hidden)renderField(now);
  else if(!observatory.hidden)renderObservatory(now);
  else if(!glass.hidden)renderGlass(now);
@@ -1441,7 +1442,7 @@ function setTheme(theme){
  document.body.classList.toggle('dataView',data);
  $('main').hidden=!data;
  const layout=themeLayouts[theme];
- for(const section of document.querySelectorAll('#simple,#glass,#alpine,#midnight,#observatory,#fieldStation,#almanac'))
+ for(const section of document.querySelectorAll('#simple,#glass,#alpine,#midnight,#observatory,#fieldStation,#almanac,#astrology'))
   section.hidden=section.id!==layout.section;
  const host=$(layout.menu);
  if(menu.parentElement!==host)host.append(menu);
@@ -3202,19 +3203,21 @@ function renderObservatory(now){
  observatorySolar(now,settings?.location);
  for(const inside of [false,true]){
   const dial=$(inside?'#obsInside':'#obsOutside');
-  const device=inside?rotating.inside:rotating.outside,live=sensorReading(device,now);
-  const name=sensorRoom(inside);
   dial.querySelector('.obsName').textContent=sensorSubtitle(inside);
-  const temp=dial.querySelector('.obsTemp'),humidity=dial.querySelector('.obsRh');
-  const reading=Number.isFinite(live?.f)?temperature(live.f).toFixed(1):'—';
-  temp.querySelector('span').textContent=reading;
-  temp.classList.toggle('longNumber',reading.length>4);
-  temp.querySelector('sup').textContent=reading==='—'?'':tempUnit;
-  humidity.querySelector('span').textContent=live?(Number.isFinite(live.rh)?Math.round(live.rh)+'%':'—'):'Offline';
-  temp.disabled=humidity.disabled=!device;
-  temp.setAttribute('aria-label',name+' temperature '+temp.textContent+' · Show history');
-  humidity.setAttribute('aria-label',name+' humidity '+humidity.textContent+' · Show history');
+  renderDialValues(dial.querySelector('.obsTemp'),dial.querySelector('.obsRh'),inside,now);
  }
+}
+function renderDialValues(temp,humidity,inside,now){
+ const device=inside?rotating.inside:rotating.outside,live=sensorReading(device,now);
+ const name=sensorRoom(inside);
+ const reading=Number.isFinite(live?.f)?temperature(live.f).toFixed(1):'—';
+ temp.querySelector('span').textContent=reading;
+ temp.classList.toggle('longNumber',reading.length>4);
+ temp.querySelector('sup').textContent=reading==='—'?'':tempUnit;
+ humidity.querySelector('span').textContent=live?(Number.isFinite(live.rh)?Math.round(live.rh)+'%':'—'):'Offline';
+ temp.disabled=humidity.disabled=!device;
+ temp.setAttribute('aria-label',name+' temperature '+temp.textContent+' · Show history');
+ humidity.setAttribute('aria-label',name+' humidity '+humidity.textContent+' · Show history');
 }
 for(const [selector,prefix] of [['#obsOutside',''],['#obsInside','indoor-']]){
  historyTrigger($(selector+' .obsTemp'),prefix+'temperature');
@@ -3377,7 +3380,90 @@ for(let i=0;i<34;i++){
  }
 }
 
+const astrology=$('#astrology');
+const zodiac=[
+ ['Aries','M0 14C0-19-20-20-12-2M0 14C0-19 20-20 12-2','Your spark catches quickly today.','A little patience gives your bold idea room to grow.','A brave first step breaks the spell.','Your quick wit lightens a tense moment.','An old challenge looks smaller today.','A fresh start is within reach.','Your energy finds a willing partner.','A friendly contest brings out your best.'],
+ ['Taurus','M-13-14Q0 1 13-14M0-6a10 10 0 1 0 .01 0','Something familiar brings an unexpected delight.','A slow start suits your steady hand today.','A familiar scent stirs a happy memory.','Your steady pace wins someone’s trust.','Small comforts carry extra weight today.','An hour outdoors restores your rhythm.','A little craftsmanship goes a long way.','A change of scenery suits you.'],
+ ['Gemini','M-12-13Q0-8 12-13M-12 13Q0 8 12 13M-6-11V11M6-11V11','Two stray ideas fit together today.','A lively exchange may change your mind.','A chance remark starts a conversation.','Your playful side finds an audience.','A puzzle yields to a fresh question.','One good story leads to another.','A new connection sparks a bright idea.','Your words travel further than you expect.'],
+ ['Cancer','M13-8Q-4-19-12-6a5 5 0 1 0 2-2M-13 8Q4 19 12 6a5 5 0 1 0-2 2','A small kindness makes home feel warmer.','An old memory points to a new tradition.','Home has an extra pull today.','Someone remembers a kindness of yours.','An open door brings good company.','You sense what a friend needs.','A treasured object has a story to tell.','Your intuition leads you back to family.'],
+ ['Leo','M-7 2a6 6 0 1 0 .1 0C-18-18 11-19 7-3S6 16 14 9','Your enthusiasm draws a quiet admirer.','A generous gesture takes center stage.','Your warmth draws people together.','A creative risk feels easier today.','The room brightens when you speak up.','A friend mirrors your enthusiasm.','A little drama adds color to the day.','Someone takes courage from your example.'],
+ ['Virgo','M-15-10q4-5 4 2V8M-11-7q7-12 7 0V8M-4-7q7-12 7 0V4q0 8 10 10M3-4q13-15 9 1Q10 8-2 13','One small adjustment clears a stubborn snag.','A detail you spotted earlier finally makes sense.','A loose end is easier to tie up today.','Your careful work earns a second look.','A quiet morning brings clarity.','Order emerges from an unlikely place.','A useful habit begins to take hold.','Your practical streak saves the day.'],
+ ['Libra','M-14 10H14M-14 4H-5a9 9 0 1 1 10 0H14','A fair compromise comes into view.','Your eye for beauty finds a neglected corner.','An invitation brings two worlds together.','A gentle word restores balance.','The timing feels right for a truce.','A new perspective softens an old debate.','A shared pleasure doubles in value.','A small change brings harmony at home.'],
+ ['Scorpio','M-15-10q4-5 4 2V8M-11-7q7-12 7 0V8M-4-7q7-12 7 0V4Q3 15 14 7M9 5l5 2-1 6','Your instincts pick up a change in tone.','A lingering question takes on a different meaning.','A secret talent comes to light.','A quiet moment reveals a pattern.','Your persistence begins to pay off.','An honest answer deepens a friendship.','You see the heart of a tangled story.','A hunch leads to a pleasant discovery.'],
+ ['Sagittarius','M-12 12 12-12H1M12-12V-1M-12-3 3 12','A detour brings a welcome surprise.','Curiosity draws you beyond your usual circle.','A new horizon comes into view.','Today favors a little improvisation.','A story from afar captures your interest.','Your honesty clears the air.','An ordinary errand could turn into a trip.','A new skill is calling your name.'],
+ ['Capricorn','M-15-8q5-11 7 1L-5 6Q-2-19 2-11L5 5a5 5 0 1 0 0-1Q4 14-6 14','A long effort begins to show its shape.','An old ambition feels possible again.','A milestone is closer than it looks.','Someone notices your quiet dedication.','A practical choice frees up your evening.','A patient teacher has a tip for you.','Your calendar has room for a surprise.','A promise kept brings satisfaction.'],
+ ['Aquarius','M-15-2l8-7 4 6 8-7 4 6 6-5M-15 9l8-7 4 6 8-7 4 6 6-5','An unusual suggestion deserves a second look.','A shared experiment could lead to a new friendship.','A surprising idea finds an ally.','Today rewards a playful experiment.','A group project needs your imagination.','An old rule is ready for a rethink.','A stranger shares your curiosity.','A small invention makes life easier.'],
+ ['Pisces','M-11-14Q4 0-11 14M11-14Q-4 0 11 14M-13 0H13','A passing daydream holds a useful clue.','Music may put a feeling into focus.','A vivid image stays with you today.','Your imagination finds a new outlet.','A quiet hour brings an unexpected answer.','A friend understands your unspoken wish.','An old melody brings back a little magic.','A softer approach opens a door.']
+];
+const zodiacAdvice=[
+ 'Invite a friend to help with the first step.','Leave a little time for an unexpected visitor.',
+ 'Write down the idea that keeps returning.','Take a different route on a familiar walk.',
+ 'Send a note to someone you miss.','Give a half-finished project ten quiet minutes.',
+ 'Ask one more question before you decide.','Let someone else choose the evening’s music.',
+ 'Share the good news you have been saving.','Make something by hand, just for the pleasure of it.',
+ 'Leave an open page in your plans for tomorrow.','Call the person who always makes you laugh.',
+ 'Give a favorite book another chance.','Name one thing you would like to learn this month.',
+ 'Make room for an unhurried conversation.','Take a moment to thank a quiet supporter.',
+ 'Spend a few minutes watching the sky change.','Try the simplest version of your plan first.',
+ 'Offer a specific compliment and see where it leads.','Put a small adventure on the calendar.',
+ 'Listen for the story behind a familiar saying.','Revisit a place you once loved.',
+ 'Let a small imperfection stand for today.','Tell someone what you appreciate about them.',
+ 'Sketch a new use for something you already own.','Set aside a little time before answering a request.',
+ 'Enjoy a meal without checking the clock.','Make the invitation you have been waiting for.',
+ 'Look through an old photograph album.','Try a new twist on a favorite recipe.',
+ 'Start with the part that makes you curious.'
+];
+let zodiacChoice=localStorage.zodiacSign,zodiacStamp='';
+function zodiacSelect(name){
+ if(name)localStorage.zodiacSign=name;
+ else localStorage.removeItem('zodiacSign');
+ zodiacChoice=name;
+ zodiacStamp='';
+ renderZodiac(Date.now());
+}
+$('#zSeason').onclick=()=>zodiacSelect('');
+for(const [i,[name,path]] of zodiac.entries()){
+ const button=document.createElement('button'),angle=i*30;
+ button.className='zGlyph';
+ button.style.left=(50+38*sinDeg(angle))+'%';
+ button.style.top=(50-38*cosDeg(angle))+'%';
+ button.setAttribute('aria-label',name);
+ button.title=name;
+ button.innerHTML='<svg viewBox="-18 -18 36 36" aria-hidden="true"><path d="'+path+'"/></svg>';
+ button.onclick=()=>zodiacSelect(name);
+ $('#zWheel').append(button);
+ $('#zRays').insertAdjacentHTML('beforeend','<g transform="rotate('+angle+')"><path d="M0-123V-181" transform="rotate(15)"/><use href="#zRay"/><use href="#zRay" transform="rotate(15) scale(.8)"/><path d="M0-55V-90" transform="rotate(7.5)"/><path d="M0-55V-90" transform="rotate(-7.5)"/></g>');
+}
+function renderZodiac(now){
+ const day=ordinal(now),picked=zodiac.findIndex(([name])=>name===zodiacChoice);
+ const index=picked<0?Math.floor(((solarPosition(now).longitude%360+360)%360)/30):picked;
+ const stamp=day+'/'+index;
+ if(stamp===zodiacStamp)return;
+ zodiacStamp=stamp;
+ const sign=zodiac[index];
+ $('#zSign').textContent=sign[0];
+ // Coprime cycles pair eight sign-specific openings with 31 daily prompts.
+ const choice=(day*13+index*7)%zodiacAdvice.length;
+ $('#zText').textContent=sign[2+(day+index)%(sign.length-2)]+' '+zodiacAdvice[choice];
+ astrology.querySelectorAll('.zGlyph').forEach((button,i)=>button.setAttribute('aria-pressed',i===index));
+}
+function renderAstrology(now){
+ $('#zTime').textContent=time.format(now);
+ $('#zDate').textContent=nightDate.format(now);
+ renderZodiac(now);
+ for(const inside of [false,true]){
+  const panel=$(inside?'#zInside':'#zOutside');
+  panel.querySelector('h2').textContent=sensorRoom(inside);
+  renderDialValues(panel.querySelector('.zTemp'),panel.querySelector('.zRh'),inside,now);
+ }
+}
+for(const [selector,prefix] of [['#zOutside',''],['#zInside','indoor-']]){
+ historyTrigger($(selector+' .zTemp'),prefix+'temperature');
+ historyTrigger($(selector+' .zRh'),prefix+'humidity');
+}
+
 const themeLayouts={
+ astrology:{section:'astrology',menu:'.zMenu',title:'Astrology'},
  almanac:{section:'almanac',menu:'.almMenu',title:'Almanac'},
  field:{section:'fieldStation',menu:'.fieldMenu',title:'Field Station'},
  lodge:{section:'simple',menu:'.simpleTop',title:'Digital'},

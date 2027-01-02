@@ -1311,11 +1311,74 @@ body:has(#almanac:not([hidden])) #forecast{display:none}
  .almFoot strong{display:block;margin:0}
 }
 @media(min-width:900px) and (orientation:landscape){
- .themeGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6dvh 1.3vw}
- #themes [data-theme]{grid-template-columns:100%;grid-template-rows:9dvh auto 1fr;height:23dvh}
- .themeArt{grid-row:1;height:9dvh;overflow:hidden}
- .analogArt i{width:7.8dvh}
- .glassArt i{padding:.5em}
- .themeName{font-size:min(1em,3.35dvh)}
- .themeCaption{font-size:min(.78em,2.45dvh);padding-bottom:0}
+ .themeGrid{gap:1.1dvh 1.3vw}
+ #themes [data-theme]{min-height:14.3dvh;grid-template-columns:28% 1fr}
+ .themeName{font-size:min(1em,3.45dvh);margin-top:.2em}
+ .themeCaption{font-size:min(.78em,2.52dvh);padding-bottom:.25em}
+}
+
+/* Astrology */
+body:has(#astrology:not([hidden])) #forecast{display:none}
+#astrology,.zArt{
+ background:radial-gradient(ellipse at 50% 45%,#512b5d88,transparent 58%),
+ radial-gradient(ellipse at 9% 12%,#251e55,transparent 52%),
+ radial-gradient(ellipse at 87% 80%,#291c4d,transparent 46%),#08091e;
+}
+#astrology{
+ --gold:#ffdb91;container-type:size;isolation:isolate;position:relative;text-align:center;
+ height:calc(100dvh - var(--banner,0px) - var(--roomBar,0px));
+ color:#fff3de;font-family:Georgia,'Liberation Serif',serif;
+}
+#astrology:not([hidden]){display:grid;grid-template-rows:18% 56% 26%;align-items:center}
+#astrology:before{
+ content:"";position:absolute;inset:0;z-index:-1;
+ background:radial-gradient(1px 1px at 14% 32%,#fff,transparent) 0 0/113px 97px,
+ radial-gradient(1.6px 1.6px at 39% 21%,#ffe9aa,transparent) 0 0/189px 131px,
+ radial-gradient(1px 1px at 29% 44%,#c3beffa8,transparent) 0 0/53px 87px,
+ radial-gradient(1.4px 1.4px at 89% 85%,#fff9,transparent) 0 0/137px 163px;
+}
+.zMenu{position:absolute;right:2%;top:2%;z-index:4}
+#astrology #menuPanel{background:#19132f}
+#zTime{font-size:min(6.5cqw,11cqh);line-height:1.06;font-variant-numeric:tabular-nums}
+#zDate,.zPanel b,.zHint{font:500 min(1.75cqw,3cqh) 'Segoe UI',sans-serif;color:#ddd4f8;letter-spacing:.045em}
+.zBody{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+#zWheel{position:relative;width:min(39cqw,55cqh);aspect-ratio:1;filter:drop-shadow(0 0 14px #fda53729)}
+#zWheel>svg{width:100%;height:100%;stroke:url(#zBrass);stroke-width:1.3}
+#zWheel button{position:absolute;transform:translate(-50%,-50%);border-radius:50%;padding:0}
+#zSeason{width:26%;height:26%;top:50%;left:50%}
+.zGlyph{width:15%;height:15%;color:var(--gold);display:grid;place-items:center}
+.zGlyph svg{width:65%;stroke-width:2.65;pointer-events:none}
+.zGlyph:hover,#zSeason:hover{box-shadow:0 0 14px #ffcf7399}
+.zGlyph[aria-pressed=true]{background:radial-gradient(#fff1b4,#e8a345);color:#21132e;box-shadow:0 0 14px #f6af43}
+.zPanel{min-width:0;display:flex;align-items:center;flex-direction:column;font-family:'Segoe UI',sans-serif}
+.zPanel b{color:var(--gold);text-transform:uppercase;letter-spacing:.18em;font-weight:600}
+.zPanel b:before,.zPanel b:after{content:"✦";font-size:.75em;margin:0 .9em}
+.zPanel h2{font-size:min(3.2cqw,6cqh);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:89%}
+.zTemp{padding:0;line-height:1.25}
+.zTemp span{font-size:min(8cqw,14cqh);font-weight:300;letter-spacing:-.055em}
+.zTemp.longNumber span{font-size:min(6.6cqw,12cqh)}
+.zTemp sup{font-size:min(2.5cqw,4.4cqh);vertical-align:1.52em}
+.zRh{font-size:min(3cqw,5cqh);display:flex;align-items:center;gap:.25em;color:#cfc3ff;min-height:40px}
+.zRh svg{order:-1;height:1em;width:1em}
+.zReading{padding:0 4vw}
+.zHeading{font-size:min(2.6cqw,4.6cqh);color:var(--gold);display:flex;align-items:center;justify-content:center;gap:.25em}
+.zHeading:before,.zHeading:after{content:'';height:1px;width:15%;background:linear-gradient(90deg,transparent,#d9aa54);margin:0 .5em}
+.zHeading:after{transform:rotate(180deg)}
+#zText{margin:.35em auto;max-width:46em;font-size:min(2.13cqw,3.85cqh);text-wrap:balance;line-height:1.22}
+.zHint{font-size:min(1.45cqw,2.6cqh);color:#cbc1e2}
+@media(max-aspect-ratio:1/1){
+ #astrology:not([hidden]){grid-template-rows:13% 63% 24%}
+ #zDate{font-size:3.7cqw}
+ #zTime{font-size:min(11cqw,7cqh)}
+ .zBody{grid-template-columns:50% 50%;row-gap:1.5cqh}
+ #zWheel{grid-column:1/-1;grid-row:1;justify-self:center;width:min(85cqw,40cqh)}
+ .zPanel b{font-size:3.3cqw}
+ .zPanel h2{font-size:min(5cqw,3.2cqh)}
+ .zTemp span,.zTemp.longNumber span{font-size:min(11cqw,6.8cqh)}
+ .zTemp sup{font-size:min(3.4cqw,2.1cqh)}
+ .zRh{font-size:min(5cqw,3.4cqh);min-height:4cqh}
+ .zHeading{font-size:min(5.3cqw,3.5cqh)}
+ .zHeading:before,.zHeading:after{width:5%}
+ #zText{font-size:min(4.5cqw,2.87cqh)}
+ .zHint{font-size:min(3.35cqw,2.1cqh);letter-spacing:0}
 }

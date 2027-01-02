@@ -88,6 +88,45 @@
 <div id="plot"><svg id="chart" role="img" aria-label="Outdoor temperature over time"></svg><div id="cursor" hidden></div><output hidden></output><p id="empty">Loading readings…</p></div>
 </section>
 </main>
+<section id="astrology" aria-label="Astrology" hidden>
+ <div class="zMenu"></div>
+ <div class="zHeader"><div id="zDate"></div><div id="zTime"></div></div>
+ <div class="zBody">
+  <div class="zPanel" id="zOutside">
+   <b>Outside</b><h2></h2>
+   <button class="zTemp"><span></span><sup></sup></button><button class="zRh"></button>
+  </div>
+  <div id="zWheel" role="group" aria-label="Choose a zodiac sign">
+   <svg viewBox="-200 -200 400 400" aria-hidden="true">
+    <defs>
+     <linearGradient id="zBrass" x2="0.4" y2="1">
+      <stop stop-color="#fff2b4"/><stop offset=".48" stop-color="#c58a3c"/><stop offset=".75" stop-color="#ffe9a3"/><stop offset="1" stop-color="#bc8133"/>
+     </linearGradient>
+     <radialGradient id="zDisk"><stop stop-color="#5d3868"/><stop offset="1" stop-color="#100f2b"/></radialGradient>
+     <g id="zRay"><path d="M-5-48 0-111 5-48Z" fill="url(#zBrass)" stroke="none"/><path d="M0-48V-95" stroke="#71391f" stroke-width="1"/></g>
+    </defs>
+    <circle r="196" fill="url(#zDisk)" stroke-width="3"/>
+    <circle r="188" pathLength="360" stroke-dasharray=".32 1.68" stroke-linecap="butt" stroke-width="6"/>
+    <circle r="181"/><circle r="123"/><circle r="118"/>
+    <g id="zRays" stroke="#dba65b" stroke-width="1"></g>
+    <circle r="51" fill="url(#zBrass)"/><circle r="46" stroke="#885022"/>
+    <g stroke="#693a2c" stroke-width="2.2">
+     <path d="M-32-9Q-21-20-7-10M32-9Q21-20 7-10Q5 0 9 9Q5 13-2 11M-30-5Q-20 5-10-5M30-5Q20 5 10-5M-12 23Q0 31 12 23M-25 1l-2 4m7-3v4m7-6 2 4M25 1l2 4m-7-3v4m-7-6-2 4"/>
+    </g>
+   </svg>
+   <button id="zSeason" aria-label="Follow the current zodiac season" title="Follow the current zodiac season"></button>
+  </div>
+  <div class="zPanel" id="zInside">
+   <b>Inside</b><h2></h2>
+   <button class="zTemp"><span></span><sup></sup></button><button class="zRh"></button>
+  </div>
+ </div>
+ <div class="zReading" aria-live="polite">
+  <div class="zHeading"><span id="zSign"></span> · Daily Horoscope</div>
+  <p id="zText"></p>
+  <div class="zHint">Tap your sign · Tap the sun to follow the season</div>
+ </div>
+</section>
 <template id="almReadings">
  <h2></h2>
  <button data-alm="temperature"><span class="almValue"></span><sup></sup></button>
@@ -539,6 +578,16 @@
     <span class="themeName">Almanac</span>
     <span class="themeCaption">Yesterday’s temperatures and daylight gained or lost</span>
    </button>
+   <button data-theme="astrology">
+    <svg class="themeArt zArt" aria-hidden="true" viewBox="-110 -75 220 150">
+     <g stroke="#efc375"><circle r="70"/><circle r="63" stroke-dasharray="1 5" stroke-width="5"/><circle r="52"/>
+      <path d="M0-51 8-18 36-36 18-8 51 0 18 8 36 36 8 18 0 51-8 18-36 36-18 8-51 0-18-8-36-36-8-18Z" fill="#e8ad56"/>
+      <circle r="16" fill="#fff0af"/>
+     </g>
+    </svg>
+    <span class="themeName">Astrology</span>
+    <span class="themeCaption">Choose a sign on the golden wheel for your daily horoscope</span>
+   </button>
   </div>
  </div>
 </dialog>
@@ -660,6 +709,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.76</b> Astrology adds a golden zodiac wheel and daily horoscopes for all twelve signs.</li>
     <li><b>1.0.75</b> Almanac compares temperatures at the same time yesterday and shows the change in daylight.</li>
     <li><b>1.0.74</b> Observatory uses Sunset and Sunrise labels at night with elapsed and remaining times.</li>
     <li><b>1.0.73</b> Observatory shows the last sunset and next sunrise throughout the night.</li>

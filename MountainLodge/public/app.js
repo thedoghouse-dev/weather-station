@@ -77,7 +77,8 @@ function clock(advance=false){
  updateRoomWarning(now);
  updateSky(now);
  const live=outdoorOnline(now);
- if(!departures.hidden)renderDepartures(now);
+ if(!gazette.hidden)renderGazette(now);
+ else if(!departures.hidden)renderDepartures(now);
  else if(!astrology.hidden)renderAstrology(now);
  else if(!almanac.hidden)renderAlmanac(now);
  else if(!field.hidden)renderField(now);
@@ -1453,7 +1454,7 @@ function setTheme(theme,preview=false){
  document.body.classList.toggle('dataView',data);
  $('main').hidden=!data;
  const layout=themeLayouts[theme];
- for(const section of document.querySelectorAll('#simple,#glass,#alpine,#midnight,#observatory,#fieldStation,#almanac,#astrology,#departures'))
+ for(const section of document.querySelectorAll('#simple,#glass,#alpine,#midnight,#observatory,#fieldStation,#almanac,#astrology,#departures,#gazette'))
   section.hidden=section.id!==layout.section;
  const host=$(layout.menu);
  if(menu.parentElement!==host)host.append(menu);
@@ -1938,6 +1939,7 @@ function openForecast(day){
  forecastDialog.scrollTop=0;
 }
 function renderForecast(){
+ renderGazette(Date.now());
  renderDepartures(Date.now());
  forecastStrip.hidden=!forecastPoint;
  forecastStrip.replaceChildren();
@@ -3825,7 +3827,127 @@ function renderDepartures(now){
 }
 new ResizeObserver(()=>renderDepartures(Date.now())).observe(departures);
 
+// The Weather Gazette uses the same local calendar as the dashboard clock.
+const gazette=$('#gazette');
+for(const inside of [false,true]){
+ const card=$(inside?'#gzIn':'#gzOut');
+ card.innerHTML='<div><small></small><strong></strong></div><button></button><button></button>';
+ card.querySelector('small').textContent=inside?'Inside':'Outside';
+ historyTrigger(card.children[1],(inside?'indoor-':'')+'temperature',true);
+ historyTrigger(card.children[2],(inside?'indoor-':'')+'humidity',true);
+}
+for(let i=0;i<23;i++){
+ const x=i*4.3,scale=(1-i/24)*(.8+1.6*Math.sin(i*8)**2);
+ for(const side of [x,400-x]){
+  const pine=document.createElementNS('http://www.w3.org/2000/svg','use');
+  pine.setAttribute('href','#almPine');
+  pine.setAttribute('transform','translate('+side+' '+(151+x*.22-36*scale)+') scale('+scale+')');
+  $('#gzForest').append(pine);
+ }
+}
+function gazetteSky(edition){
+ if(gazette.dataset.edition===edition)return;
+ gazette.dataset.edition=edition;
+ const night=edition==='Evening',y=edition==='Morning'?70:42;
+ const rays=Array.from({length:90},(_,i)=>night?
+  '<circle fill="currentColor" cx="'+(i*151%400)+'" cy="'+((i*i*11+i*47)%103)+'" r="'+(i%3*.5+.4)+'"/>':
+  '<path stroke="currentColor" opacity=".55" transform="rotate('+i*4+')" d="M0 32V'+(100+i%7*15)+'"/>').join('');
+ $('#gzSky').innerHTML=night?rays+'<path fill="var(--accent)" d="M296 15a33 33 0 1 0 30 46A34 34 0 0 1 296 15"/>':
+  '<g transform="translate(285 '+y+')">'+rays+'<circle r="27" fill="var(--accent)"/></g>';
+}
+function gazetteStory(edition,live,period){
+ const f=live?.f,valid=Number.isFinite(f);
+ const degrees=n=>temperature(n).toFixed(1)+tempUnit;
+ const when=edition==='Morning'?'morning':edition==='Afternoon'?'afternoon':'evening';
+ let reading='';
+ let title='The '+edition+' Report';
+ if(valid){
+  title=f<=32?'A Freezing '+edition:f>=90?'Heat Marks the '+edition:
+   f<50?'A Chilly '+edition:f<65?'A Cool '+edition:f<78?'A Mild '+edition:'A Warm '+edition;
+  const moisture=Number.isFinite(live.rh)?', with humidity at '+Math.round(live.rh)+'%':'';
+  reading=(edition==='Morning'?'The morning air is ':edition==='Afternoon'?'The afternoon temperature stands at ':'The evening reading is ')+degrees(f)+moisture+'.';
+ }
+ if(period){
+  const label=period.day?'daytime':period.early?'early morning':'overnight';
+  const summary=period.summary.toLowerCase()
+   .replace(/(slight chance|chance) (?!of )/g,'$1 of ')
+   .replace(/(^| then )((?:slight )?chance of )/g,'$1a $2');
+  const event=[[/thunder/,'Thunderstorms'],[/snow|flurr/,'Snow'],[/sleet|freezing rain/,'Ice'],[/rain|shower|drizzle/,'Rain'],[/fog/,'Fog'],[/sunny/,'Sunshine'],[/clear/,'Clear Skies'],[/cloud/,'Clouds']].find(([pattern])=>pattern.test(summary));
+  if(event&&(!valid||edition!=='Morning')&&!/slight|chance|possible|isolated/.test(summary))
+   title=event[1]+' in the '+(period.day?(edition==='Evening'?'Daytime':edition):'Overnight')+' Forecast';
+  const target=forecastTemp(period)+tempUnit;
+  const chance=period.chance==null||summary.length>45?'':' The chance of precipitation is '+period.chance+'%.';
+  const range=(period.day?'a high of ':'a low of ')+target;
+  const outlook=edition==='Morning'?'The '+label+' forecast calls for '+range+'. Expect '+summary+'.':
+   edition==='Afternoon'?'Forecasters expect '+range+'. The '+label+' outlook is '+summary+'.':
+   'The '+label+' outlook is '+summary+', with '+range+'.';
+  return [title,(edition==='Morning'?[reading,outlook+chance]:[outlook+chance,reading]).filter(Boolean).join(' ')];
+ }
+ return [title,reading||'Awaiting an outdoor reading and a current forecast for this '+when+'’s report.'];
+}
+function renderGazette(now){
+ if(gazette.hidden)return;
+ const hour=Number(almClock.format(now).split(':')[0]);
+ const edition=hour<5||hour>=18?'Evening':hour<12?'Morning':'Afternoon';
+ gazetteSky(edition);
+ $('#gzIssue').textContent='No. '+(ordinal(now)-Date.UTC(2026,0,1)/dayMs+1);
+ $('#gzEdition').textContent=edition+' Edition';
+ $('#gzDate').textContent=nightDate.format(now);
+ $('#gzTime').textContent=time.format(now);
+ let outdoor;
+ for(const inside of [false,true]){
+  const card=$(inside?'#gzIn':'#gzOut'),device=inside?rotating.inside:rotating.outside;
+  const live=sensorReading(device,now),name=sensorRoom(inside);
+  if(!inside)outdoor=live;
+  card.querySelector('strong').textContent=name;
+  const values=[Number.isFinite(live?.f)?temperature(live.f).toFixed(1)+tempUnit:'—',
+   Number.isFinite(live?.rh)?Math.round(live.rh)+'% RH':live?'—':device?'Offline':'Unassigned'];
+  for(const [i,b] of card.querySelectorAll('button').entries()){
+   b.textContent=values[i];
+   b.disabled=!device;
+   b.setAttribute('aria-label',name+' '+values[i]+' · Show '+(i?'humidity':'temperature')+' history');
+  }
+ }
+ const stamp=new Date(ordinal(now)*dayMs).toISOString().slice(0,10);
+ const days=forecastPoint?forecastData?.days.filter(d=>d.date>=stamp):null;
+ const today=days?.find(d=>d.date===stamp);
+ let period;
+ if(today&&!forecastData.stale){
+  if(hour<5&&today.early)period={...today.early,early:true};
+  else period=today.periods.find(p=>p.day===(hour<18))||today.periods[0];
+ }
+ $('#gzByline').textContent=period?'Local report  ◆  NWS forecast':'Local report';
+ const [title,story]=gazetteStory(edition,outdoor,period);
+ $('#gzHeadline').textContent=title;
+ $('#gzStory').textContent=story;
+ const list=$('#gzDays');
+ $('#gzCaption').textContent=forecastData?.stale?'The Outlook · Cached':'The Outlook';
+ if(!days?.length){
+  list.textContent=!forecastPoint?'Set a station location for the forecast.':forecastRequest?'Getting the forecast…':'Forecast unavailable';
+  return;
+ }
+ if(!list.firstElementChild)list.replaceChildren();
+ while(list.childElementCount>days.length)list.lastElementChild.remove();
+ for(const [i,day] of days.entries()){
+  const button=list.children[i]||list.appendChild(document.createElement('button'));
+  const tonight=day===today&&hour>=18&&day.periods[1];
+  const [first,night]=tonight?[tonight]:day.periods;
+  const label=day===today?(first.day?'Today':'Tonight'):forecastDate(day,'short');
+  const temps=forecastTemp(first)+'°'+(night?' / '+forecastTemp(night)+'°':'');
+  const print=JSON.stringify([first.summary,first.day,label,temps]);
+  if(button.dataset.print!==print){
+   button.innerHTML=forecastIcon(first)+'<span></span><b></b>';
+   button.querySelector('span').textContent=label;
+   button.querySelector('b').textContent=temps;
+   button.dataset.print=print;
+  }
+  button.setAttribute('aria-label',label+' · '+first.summary+' · '+temps);
+  button.onclick=()=>openForecast(day);
+ }
+}
+
 const themeLayouts={
+ gazette:{section:'gazette',menu:'.gzMenu',title:'Weather Gazette'},
  departures:{section:'departures',menu:'.depMenu',title:'Departure Board'},
  seasons:{section:'alpine',menu:'.alpineMenu',title:'Four Seasons'},
  astrology:{section:'astrology',menu:'.zMenu',title:'Astrology'},

@@ -91,6 +91,31 @@
 <div id="plot"><svg id="chart" role="img" aria-label="Outdoor temperature over time"></svg><div id="cursor" hidden></div><output hidden></output><p id="empty">Loading readings…</p></div>
 </section>
 </main>
+
+<section id="gazette" aria-label="The Weather Gazette" hidden>
+ <div class="gzMast"><span id="gzIssue"></span><strong>The Weather Gazette</strong><div class="gzMenu"></div></div>
+ <div class="gzLine"><span id="gzEdition"></span><span id="gzDate"></span><time id="gzTime"></time></div>
+ <div class="gzLead">
+  <svg viewBox="0 0 400 228" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+   <defs>
+    <pattern id="gzHatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path stroke="currentColor" d="M0 0V4" stroke-width="2"/></pattern>
+    <pattern id="gzRipples" width="83" height="11" patternUnits="userSpaceOnUse"><path stroke="currentColor" d="M0 1h29m2 0h7m15 4h29M9 8h11m3 0h37"/></pattern>
+   </defs>
+   <g id="gzSky"></g>
+   <path fill="var(--paper)" stroke="currentColor" d="M0 100 57 58 110 102 138 88 202 132 285 76 338 105 400 66V160H0Z"/>
+   <path fill="var(--paper)" stroke="currentColor" stroke-width="2" d="M0 146 82 89 105 98 167 34 204 82 218 78 272 126 333 88 400 147V170H0Z"/>
+   <path fill="currentColor" d="M0 146 82 89 56 120 90 105 81 120 167 34 146 77 155 72 114 122 150 94 129 126 169 111 155 128 218 78 206 106 217 100 181 139 243 116 261 128 333 88 294 130 323 116 290 147 400 140V161H0Z"/>
+   <path fill="url(#gzHatch)" d="M0 149 167 62 176 71 159 91 186 82 206 107 218 91 289 148 332 104 400 151V162H0Z"/>
+   <path fill="currentColor" d="M0 124Q85 120 159 151T400 116V164H0Z"/>
+   <path fill="url(#gzRipples)" d="M0 165H400V228H0Z"/>
+   <path fill="currentColor" d="M0 151 158 183 83 189 196 218 215 228H0ZM400 152 262 178 342 188 225 228H400Z"/>
+   <g id="gzForest"></g>
+  </svg>
+  <article><div id="gzByline"></div><h2 id="gzHeadline"></h2><p id="gzStory"></p></article>
+ </div>
+ <div class="gzReadings"><div id="gzOut"></div><div id="gzIn"></div></div>
+ <div class="gzWeek"><div id="gzCaption"></div><div id="gzDays"></div></div>
+</section>
 <section id="departures" aria-label="Departure Board" hidden>
  <div class="depHeader">
   <div class="depBrand">
@@ -638,6 +663,11 @@
     <span class="themeArt depArt" aria-hidden="true"><i>0</i><i>8</i><i>4</i><i>5</i></span>
     <span class="themeName">Departure Board</span>
     <span class="themeCaption">Split-flap clock and forecast with optional clicks</span>
+   </button>
+   <button data-theme="gazette">
+    <span class="themeArt gzArt" aria-hidden="true"><i>Wg</i></span>
+    <span class="themeName">Weather Gazette</span>
+    <span class="themeCaption">Three daily editions with local weather stories</span>
    </button>
   </div>
  </div>

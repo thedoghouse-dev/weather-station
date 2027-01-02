@@ -3180,8 +3180,6 @@ function observatorySolar(now,location){
  const night=last?.kind==='set';
  const first=night?set.parentElement:rise.parentElement;
  if(bar.firstElementChild!==first)bar.prepend(first);
- set.previousElementSibling.textContent=night?'Sun set':'Sunset';
- rise.previousElementSibling.textContent=night?'Sun rises':'Sunrise';
  function describe(event,past=false){
   if(!location)return 'Set location';
   if(!event)return 'No upcoming event';

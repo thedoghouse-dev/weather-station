@@ -1182,3 +1182,69 @@ body:has(#observatory:not([hidden])) #forecast{display:none}
  .themeCaption{font-size:min(.79em,2.8dvh);line-height:1.25;padding:0 .88em .45em}
  .themeArt{font-size:.44em}
 }
+
+/* Field Station */
+body:has(#fieldStation:not([hidden])) #forecast{display:none}
+#fieldStation,.fieldArt{background:#101618}
+#fieldStation{
+ height:calc(100dvh - var(--banner,0px) - var(--roomBar,0px));
+ padding:0 2vw;color:#e8efed;font:500 clamp(13px,1.6vw,28px) Consolas,'Liberation Mono',monospace;
+ background-image:linear-gradient(130deg,#25303355,transparent 58%);
+}
+#fieldStation:not([hidden]){display:grid;grid-template-rows:max(50px,12%) minmax(0,1fr) max(50px,11%)}
+.fieldBar,.fieldBadge,.fieldHead,.fieldRange,.fieldBattery,.fieldLink{display:flex;align-items:center;gap:.7em}
+.fieldBadge,.fieldLabel,.fieldHead b,.fieldRange span{text-transform:uppercase;letter-spacing:.12em;font-weight:bold}
+.fieldBadge{margin-right:auto;font-size:1.24em}
+.fieldBadge svg,.fieldBattery svg{width:1.65em;stroke:#ffc162;stroke-width:1.8;fill:none}
+#fieldDate,.fieldLabel,.fieldRange span{color:#aebcbf}
+#fieldTime{font-size:1.45em}
+.fieldBanks{display:grid;grid-template-columns:1fr 1fr;gap:1.5vw;min-height:0}
+.fieldBank{
+ --signal:#ffba57;container-type:size;min-width:0;min-height:0;
+ display:grid;grid-template-rows:12% 32% 29% 18% 9%;grid-template-columns:100%;
+ background:#182023;border:1px solid #465053;border-top:3px solid var(--signal);border-radius:9px;
+ box-shadow:0 7px 16px #0003;
+}
+#fieldInside{--signal:#70e2b7}
+.fieldHead,.fieldBattery{padding:0 4%;font-size:min(3.4cqw,4.8cqh)}
+.fieldHead{background:#ffffff07;border-radius:7px 7px 0 0}
+.fieldHead b{color:var(--signal)}
+.fieldHead h2{font:inherit;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fieldLink{margin-left:auto;white-space:nowrap;color:#93e7b2;font-size:.9em;gap:.5em}
+.fieldLink:before{content:'';width:.5em;height:.5em;border-radius:100%;background:currentColor;box-shadow:0 0 8px currentColor}
+.fieldOffline .fieldLink{color:#ff9076}
+.fieldBank button,.fieldBattery{border-top:1px solid #364144}
+.fieldBank button{display:grid;align-content:center;padding:0 4%;text-align:left;min-height:0}
+.fieldBank button:active,.fieldRange button:active{background:#ffffff0f}
+.fieldBank>button{grid-template-columns:47% 53%;grid-template-rows:28% 48% 24%;align-items:center}
+.fieldLabel{font-size:min(3cqw,4cqh);align-self:end}
+.fieldDigits{display:flex;align-items:baseline;gap:.085em;line-height:1;color:var(--signal);font-size:min(11cqw,14cqh);letter-spacing:-.06em}
+[data-field=pressure] .fieldDigits{font-size:min(9.2cqw,12cqh)}
+.fieldUnit{font-size:.42em;letter-spacing:0}
+.fieldBank>button svg{
+ grid-area:1/2/3/3;width:100%;height:79%;align-self:end;color:var(--signal);
+ background-color:#101719;background-image:linear-gradient(#344044 1px,transparent 1px),linear-gradient(90deg,#344044 1px,transparent 1px);
+ background-size:10% 25%;border:1px solid #394446;border-radius:4px;
+}
+.fieldLimits{grid-area:3/2;white-space:pre;text-align:center;font-size:min(3cqw,4.2cqh);color:#ccd6d7}
+.fieldAux{display:grid;grid-template-columns:1fr 1fr}
+.fieldAux button{padding:0 8%;gap:1cqh}
+.fieldAux button+button{border-left:1px solid #364144}
+.fieldAux .fieldDigits{font-size:min(7cqw,9cqh);color:#eef4f4}
+.fieldBattery{color:#9cabad;font-size:min(3cqw,4.2cqh)}
+.fieldBattery svg{stroke:currentColor}
+.fieldRange{justify-content:center;gap:.45em}
+.fieldRange span{font-size:.85em;margin-right:.6em}
+.fieldRange button{border:1px solid #485455;background:#1c2528;border-radius:5px;width:5em;height:clamp(38px,7vh,58px)}
+.fieldRange button[aria-pressed=true]{background:#ffd08a;color:#15191b;border-color:#ffd08a;font-weight:bold}
+@media(max-aspect-ratio:1/1){
+ .fieldBanks{grid-template-columns:100%;grid-template-rows:1fr 1fr;gap:1vh}
+ #fieldStation:not([hidden]){grid-template-rows:max(48px,8%) minmax(0,1fr) max(48px,8%)}
+ .fieldRange button{height:42px}
+}
+@media(max-width:640px){
+ #fieldDate{display:none}
+ .fieldBar,.fieldBadge{gap:.35em}
+ .fieldBadge{font-size:1.05em}
+ #fieldTime{font-size:1.15em}
+}

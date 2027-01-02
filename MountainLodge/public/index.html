@@ -88,6 +88,49 @@
 <div id="plot"><svg id="chart" role="img" aria-label="Outdoor temperature over time"></svg><div id="cursor" hidden></div><output hidden></output><p id="empty">Loading readings…</p></div>
 </section>
 </main>
+<template id="fieldInstruments">
+  <button data-field="temperature">
+   <span class="fieldLabel">Temperature</span>
+   <span class="fieldDigits"><span class="fieldValue"></span><span class="fieldUnit"></span></span>
+   <span class="fieldLimits"></span>
+   <svg viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true"></svg>
+  </button>
+  <button data-field="pressure">
+   <span class="fieldLabel">Pressure</span>
+   <span class="fieldDigits"><span class="fieldValue"></span><span class="fieldUnit"></span></span>
+   <span class="fieldLimits"></span>
+   <svg viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true"></svg>
+  </button>
+ <div class="fieldAux">
+  <button data-field="humidity">
+   <span class="fieldLabel">Humidity</span>
+   <span class="fieldDigits"><span class="fieldValue"></span><span class="fieldUnit"></span></span>
+  </button>
+  <button data-field="dewpoint">
+   <span class="fieldLabel">Dew point</span>
+   <span class="fieldDigits"><span class="fieldValue"></span><span class="fieldUnit"></span></span>
+  </button>
+ </div>
+ <div class="fieldBattery"><svg aria-hidden="true" viewBox="0 0 26 14"><rect x="1" y="1" width="21" height="12" rx="2"/><path d="M25 5v4M8 7h7"/></svg>Battery level unavailable</div>
+</template>
+<section id="fieldStation" aria-label="Field Station" hidden>
+ <div class="fieldBar">
+  <div class="fieldBadge"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="13"/><path d="M18 1v9m0 16v9M1 18h9m16 0h9M13 23l3-7 7-3-3 7Z"/></svg>Field Station</div>
+  <div id="fieldDate"></div><div id="fieldTime"></div><div class="fieldMenu"></div>
+ </div>
+ <div class="fieldBanks">
+  <div id="fieldOutside" class="fieldBank">
+   <div class="fieldHead"><b>Outside</b><h2></h2><span class="fieldLink"></span></div>
+  </div>
+  <div id="fieldInside" class="fieldBank">
+   <div class="fieldHead"><b>Inside</b><h2></h2><span class="fieldLink"></span></div>
+  </div>
+ </div>
+ <div class="fieldRange" role="group" aria-label="Graph range">
+  <span>Graph range</span>
+  <button data-window="1">1 h</button><button data-window="6">6 h</button><button data-window="24">24 h</button>
+ </div>
+</section>
 <section id="observatory" aria-label="Observatory" hidden>
  <canvas id="starField" aria-hidden="true"></canvas>
  <div class="obsMenu"></div>
@@ -428,6 +471,15 @@
     <span class="themeName">Observatory</span>
     <span class="themeCaption">Moon phase, sunrise and sunset under the stars</span>
    </button>
+   <button data-theme="field">
+    <svg class="themeArt fieldArt" viewBox="0 0 300 180" aria-hidden="true">
+     <path stroke="#4a5253" d="M20 40H280M20 80H280M20 120H280M20 160H280M50 20V160M100 20V160M150 20V160M200 20V160M250 20V160"/>
+     <path stroke="#ffbf59" stroke-width="4" d="M20 70L45 65 64 76 103 50 128 54 163 38 202 56 244 45 280 60"/>
+     <path stroke="#72ffb0" stroke-width="4" d="M20 132L60 127 81 135 112 115 144 125 181 109 201 118 252 103 280 108"/>
+    </svg>
+    <span class="themeName">Field Station</span>
+    <span class="themeCaption">Temperature and pressure graphs with live sensor status</span>
+   </button>
   </div>
  </div>
 </dialog>
@@ -549,6 +601,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.72</b> Field Station shows indoor and outdoor sensor status with temperature and pressure graphs for the last 1, 6 or 24 hours.</li>
     <li><b>1.0.71</b> Choose Observatory for a starry sky, moon phase, sunrise and sunset countdowns, and circular sensor displays.</li>
     <li><b>1.0.70</b> Modern Glass brings live readings, 24-hour temperature graphs and the five-day forecast together in frosted panels.</li>
     <li><b>1.0.69</b> Alpine adds a mountain lake with changing daylight, weather effects and tappable sensor readings.</li>

@@ -34,11 +34,11 @@ function sensorReading(device,now){
  const age=now-device.live?.time;
  return age>=-60000&&age<45000&&Number.isFinite(device.live?.f)?device.live:null;
 }
-function sensorSeries(device){
+function sensorSeries(device,metric='temperature'){
  if(!device)return [];
- if(device.id==='indoor')return indoorRecent.temperature||[];
- if(device.id==='outdoor')return weather?.history||[];
- const key=device.id+'/temperature';
+ if(device.id==='indoor')return indoorRecent[metric]||[];
+ if(device.id==='outdoor')return weather?.[charts[metric].field]||[];
+ const key=device.id+'/'+metric;
  loadArchive(key);
  return archives.get(key)?.points||[];
 }
@@ -77,7 +77,8 @@ function clock(advance=false){
  updateRoomWarning(now);
  updateSky(now);
  const live=outdoorOnline(now);
- if(!observatory.hidden)renderObservatory(now);
+ if(!field.hidden)renderField(now);
+ else if(!observatory.hidden)renderObservatory(now);
  else if(!glass.hidden)renderGlass(now);
  else if(!alpine.hidden)renderAlpine(now);
  else if(!midnight.hidden)renderNight(now);
@@ -505,7 +506,8 @@ async function loadArchive(name){
   updateToday(Date.now());
  }
  if(Object.values(rotating).some(d=>d&&name.startsWith(d.id+'/'))){
-  if(name.endsWith('/temperature')){
+  if(!field.hidden)renderField(Date.now());
+  else if(name.endsWith('/temperature')){
    if(!glass.hidden)renderGlass(Date.now());
    else if(!midnight.hidden)renderNight(Date.now());
    else drawTemperatureTrend(Date.now());
@@ -1437,7 +1439,7 @@ function setTheme(theme){
  document.body.classList.toggle('dataView',data);
  $('main').hidden=!data;
  const layout=themeLayouts[theme];
- for(const section of document.querySelectorAll('#simple,#glass,#alpine,#midnight,#observatory'))
+ for(const section of document.querySelectorAll('#simple,#glass,#alpine,#midnight,#observatory,#fieldStation'))
   section.hidden=section.id!==layout.section;
  const host=$(layout.menu);
  if(menu.parentElement!==host)host.append(menu);
@@ -1645,7 +1647,7 @@ function updateSimple(now,live){
    const width=label.getComputedTextLength();
    if(width>110)label.setAttribute('font-size',13*110/width);
   }
-  for(const el of document.querySelectorAll('[data-history="'+prefix+'temperature"]')){
+  for(const el of document.querySelectorAll('#simple [data-history="'+prefix+'temperature"]')){
    el.title=name+' temperature history';
    el.setAttribute('aria-label',el.title);
   }
@@ -1655,7 +1657,7 @@ function updateSimple(now,live){
   $(id+' .degrees').classList.toggle('wide',readingText.length>4);
   function reading(metric,text,description){
    const label=name+' '+description+' · Show history';
-   for(const el of document.querySelectorAll('[data-history="'+prefix+metric+'"]')){
+   for(const el of document.querySelectorAll('#simple [data-history="'+prefix+metric+'"]')){
     el.querySelector('span').textContent=text;
     el.title=label;
     el.setAttribute('aria-label',label);
@@ -1729,10 +1731,10 @@ historyDialog.onclose=()=>{
  selectRange(hours);
  savedGraph=null;
 };
-function historyTrigger(el,name){
+function historyTrigger(el,name,customContent=false){
  el.dataset.history=name;
  const metric=graphTypes[name].metric||name;
- if(metric==='humidity'||metric==='pressure'){
+ if(!customContent&&(metric==='humidity'||metric==='pressure')){
   const icon=$('#readingIcons').content.children[metric==='humidity'?0:1].cloneNode(true);
   icon.classList.add('readingIcon');
   icon.setAttribute('aria-hidden','true');
@@ -3204,7 +3206,65 @@ for(const [selector,prefix] of [['#obsOutside',''],['#obsInside','indoor-']]){
  historyTrigger($(selector+' .obsRh'),prefix+'humidity');
 }
 
+const field=$('#fieldStation'),fieldRanges=field.querySelectorAll('[data-window]');
+let fieldHours=Number(localStorage.fieldHours);
+if(![1,6,24].includes(fieldHours))fieldHours=6;
+for(const button of fieldRanges)button.onclick=()=>{
+ fieldHours=Number(button.dataset.window);
+ localStorage.fieldHours=fieldHours;
+ renderField(Date.now());
+};
+for(const [id,prefix] of [['#fieldOutside',''],['#fieldInside','indoor-']]){
+ const card=$(id);
+ card.append($('#fieldInstruments').content.cloneNode(true));
+ for(const b of card.querySelectorAll('[data-field]'))historyTrigger(b,prefix+b.dataset.field,true);
+}
+function fieldPlot(button,device,key,live,now){
+ const start=now-fieldHours*3600000;
+ const rows=sensorSeries(device,key).filter(([t,v])=>t>=start&&t<=now&&Number.isFinite(v));
+ const value=key==='temperature'?live?.f:live?.hpa;
+ if(Number.isFinite(value)&&live.time>(rows.at(-1)?.[0]??start))rows.push([Math.min(now,live.time),value]);
+ const points=key==='temperature'?displaySeries(rows):rows;
+ const parts=[],values=points.map(p=>p[1]),low=Math.min(...values),high=Math.max(...values);
+ if(points.length){
+  const x=t=>6+388*(t-start)/(now-start);
+  const y=v=>45-37*(2*v-low-high)/Math.max(.2,high-low);
+  addTrace(parts,points,'currentColor',400,x,y);
+ }
+ button.querySelector('svg').innerHTML=parts.join('');
+ const unit=key==='temperature'?'°':'';
+ button.querySelector('.fieldLimits').textContent=points.length?
+  '↓ '+low.toFixed(1)+unit+'   ↑ '+high.toFixed(1)+unit:'No samples';
+}
+function renderField(now){
+ if(field.hidden)return;
+ $('#fieldTime').textContent=time.format(now);
+ $('#fieldDate').textContent=date.format(now);
+ for(const button of fieldRanges)button.setAttribute('aria-pressed',Number(button.dataset.window)===fieldHours);
+ for(const inside of [false,true]){
+  const card=$(inside?'#fieldInside':'#fieldOutside');
+  const device=inside?rotating.inside:rotating.outside,live=sensorReading(device,now),name=sensorRoom(inside);
+  card.querySelector('h2').textContent=name;
+  card.classList.toggle('fieldOffline',!live);
+  card.querySelector('.fieldLink').textContent=live?'Live · '+Math.max(0,Math.floor((now-live.time)/1000))+'s ago':device?'Offline':'Unassigned';
+  const readings={
+   temperature:[live?.f,tempUnit],humidity:[live?.rh,'%'],pressure:[live?.hpa,'hPa'],dewpoint:[live?.dewpoint,tempUnit]
+  };
+  for(const button of card.querySelectorAll('[data-field]')){
+   const key=button.dataset.field,[raw,unit]=readings[key],valid=Number.isFinite(raw);
+   const value=valid?displayValue(key,raw).toFixed(key==='humidity'?0:1):'—';
+   button.disabled=!device;
+   button.querySelector('.fieldValue').textContent=value;
+   button.querySelector('.fieldUnit').textContent=valid?unit:'';
+   button.title=name+' '+charts[key].title+' '+value+(valid?unit:'')+' · Show history';
+   button.setAttribute('aria-label',button.title);
+   if(key==='temperature'||key==='pressure')fieldPlot(button,device,key,live,now);
+  }
+ }
+}
+
 const themeLayouts={
+ field:{section:'fieldStation',menu:'.fieldMenu',title:'Field Station'},
  lodge:{section:'simple',menu:'.simpleTop',title:'Digital'},
  vintage:{section:'simple',menu:'.simpleTop',title:'Analog'},
  data:{section:'',menu:'header',title:'Data View'},

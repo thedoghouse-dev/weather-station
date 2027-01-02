@@ -141,3 +141,34 @@ test('documentation after a release leaves the tagged target intact and off-main
   assert.equal(await older.prepare(target),null);
   assert.equal(older.info.status,'different');
 });
+
+test('Stable requires both tags at one revision and rechecks approval before staging',async()=>{
+  const base='a'.repeat(40),approved='b'.repeat(40),preview='c'.repeat(40);
+  const refs=[tag('1.0.9',base),tag('1.0.10',approved),tag('1.0.11',preview),
+    tag('1.0.11-stable',approved),tag('1.0.12-stable',preview)];
+  const request=async url=>{
+    if(url.includes('matching-refs'))return Response.json(refs);
+    if(url.endsWith('/commits/main'))return Response.json({sha:preview});
+    assert.ok(url.includes('/compare/'));
+    return Response.json({status:'ahead',ahead_by:1,base_commit:{sha:url.split('/').pop().split('...')[0]}});
+  };
+  const stable=updateChecker(base,request,null,'1.0.9');
+  const special=updateChecker(base,request);
+  await stable.check();
+  assert.equal(stable.info.status,'current');
+  assert.equal(stable.notice,null);
+  refs.push(tag('1.0.10-stable',approved));
+  await Promise.all([special.check(),stable.check()]);
+  assert.equal(special.notice.target,preview);
+  assert.equal(stable.notice.target,approved);
+  assert.equal(stable.info.availableVersion,'1.0.10');
+  assert.equal(await stable.prepare(preview),null);
+  refs.pop();
+  assert.equal(await stable.prepare(approved),null);
+  assert.equal(stable.notice,null);
+  refs.push(tag('1.0.9-stable',base));
+  const newer=updateChecker(approved,request,null,'1.0.10');
+  await newer.check();
+  assert.equal(newer.info.status,'current');
+  assert.equal(newer.notice,null);
+});

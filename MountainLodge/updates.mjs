@@ -67,9 +67,20 @@ export function versionMap(refs){
   return versions;
 }
 
-export function updateChecker(installed,request=fetch,cacheFile=null){
-  let version=null;
-  if(cacheFile){
+// Stable approvals are lightweight companion tags, never a substitute for a release.
+function stableVersions(refs,versions){
+  const approved=new Map();
+  for(const {ref,object} of refs){
+    if(object?.type!=='commit')continue;
+    const label=versions.get(object.sha);
+    if(label&&ref==='refs/tags/v'+label+'-stable')approved.set(object.sha,label);
+  }
+  return approved;
+}
+
+export function updateChecker(installed,request=fetch,cacheFile=null,stableVersion=null){
+  let version=stableVersion;
+  if(cacheFile&&!stableVersion){
     try{
       const saved=JSON.parse(readFileSync(cacheFile,'utf8'));
       if(saved.installed===installed&&/^1\.0\.\d+$/.test(saved.version))version=saved.version;
@@ -80,13 +91,21 @@ export function updateChecker(installed,request=fetch,cacheFile=null){
   async function run(){
     try{
       const refs=await (await github(request,api+'/git/matching-refs/tags/v1.0.')).json();
-      const versions=versionMap(refs);
+      const releases=versionMap(refs);
+      const versions=stableVersion?stableVersions(refs,releases):releases;
       let target;
       for(const [commit,label] of versions){
         if(!target||Number(label.slice(4))>Number(versions.get(target).slice(4)))target=commit;
       }
+      if(stableVersion&&(!target||Number(versions.get(target).slice(4))<=Number(stableVersion.slice(4)))){
+        // No approved upgrade. Never offer a downgrade or a retagged build.
+        notice=targetVersion=null;
+        status=target&&versions.get(target)===stableVersion&&target!==installed?'different':'current';
+        lastChecked=Date.now();
+        return;
+      }
       if(!target)throw Error('No published dashboard version');
-      if(versions.has(installed)&&version!==versions.get(installed)){
+      if(!stableVersion&&versions.has(installed)&&version!==versions.get(installed)){
         version=versions.get(installed);
         try{if(cacheFile)writeFileSync(cacheFile,JSON.stringify({installed,version}))}catch{/* Cache is optional. */}
       }
@@ -114,7 +133,10 @@ export function updateChecker(installed,request=fetch,cacheFile=null){
       await run();
       if(status==='offline')throw Error('Cannot verify revision');
       if(notice?.target!==target){busy=false;return null}
-      return await stage(target,root,request);
+      const dir=await stage(target,root,request);
+      if(stableVersion)await writeFile(join(dir,'build.json'),
+        JSON.stringify({revision:target,version:targetVersion}),{flag:'wx'});
+      return dir;
     }catch(error){busy=false;throw error}
   }
   return {check,prepare,get notice(){return notice},get info(){

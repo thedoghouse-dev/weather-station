@@ -4,7 +4,7 @@ services:
     image: node:24-alpine
     user: "1000:1000"
     working_dir: /app
-    command: ["node", "server.mjs"]
+    command: ["node", "launcher.mjs"]
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
@@ -15,6 +15,7 @@ services:
       - "127.0.0.1:8732:8732"
     environment:
       STATION_EDITION: standard
+      STATION_CHANNEL: stable
       STATION_FACTORY_RESET: "1"
       STATION_HOST: 127.0.0.1
       STATION_BIND: 0.0.0.0
@@ -26,6 +27,7 @@ services:
     volumes:
       - ./app:/app:ro
       - ./data:/data
+      - ./releases:/releases
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8732/api/weather').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s

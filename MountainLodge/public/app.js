@@ -186,6 +186,8 @@ function showBackups(status){
 function reviewUpdate(notice){
  const {status,lastChecked,version,availableVersion}=weather.updateInfo||{};
  $('#stationEdition').textContent=weather.edition==='standard'?'Standard Edition':'Special Edition';
+ const channel=weather.updateInfo?.channel;
+ $('#releaseChannel').textContent=channel==='stable'?'Update channel · Stable':channel==='preview'?'Update channel · Preview':'';
  previewChanges(notice,version,availableVersion);
  $('#installedVersion').textContent=version||(status==='checking'?'Checking…':'Unavailable');
  $('#lastChecked').textContent=lastChecked?'Last checked '+date.format(lastChecked)+' · '+time.format(lastChecked)+' MT':'';

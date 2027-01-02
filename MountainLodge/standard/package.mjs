@@ -18,6 +18,9 @@ for (const name of ['server.mjs','station.mjs','freeze.mjs','updates.mjs',
                     'public/index.html','public/app.js','public/style.css','public/range.png']) {
   writeFileSync(resolve(target, 'app', name), blob(name));
 }
+if(blob('standard/compose.yaml').includes('launcher.mjs')){
+  writeFileSync(resolve(target,'app/launcher.mjs'),blob('launcher.mjs'));
+}
 for(const name of ['compose.yaml','install.sh','upgrade.sh'])writeFileSync(resolve(target,name),blob('standard/'+name));
 if(git('ls-tree',revision,'--','wifi').length){
   mkdirSync(resolve(target,'wifi'));

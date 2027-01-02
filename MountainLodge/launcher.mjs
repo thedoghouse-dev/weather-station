@@ -7,8 +7,11 @@ import {join,basename} from 'node:path';
 import {setTimeout as wait} from 'node:timers/promises';
 import {installedRevision} from './updates.mjs';
 
-const root='/releases',pointer=join(root,'active.json');
-const original={dir:'/app',version:installedRevision()};
+const port=Number(process.env.STATION_PORT??8732);
+const root=process.env.STATION_RELEASES||'/releases',pointer=join(root,'active.json');
+const standard=process.env.STATION_EDITION==='standard';
+const original={dir:import.meta.dirname,version:standard?
+  JSON.parse(readFileSync(join(import.meta.dirname,'build.json'),'utf8')).revision:installedRevision()};
 let active=existsSync(pointer)?JSON.parse(readFileSync(pointer,'utf8')):original;
 let child,changing=false;
 function start(release,failed=''){
@@ -24,7 +27,7 @@ function start(release,failed=''){
 }
 function probe(path){
   return new Promise(resolve=>{
-    const req=get({host:'127.0.0.1',port:8732,path,headers:{Host:process.env.STATION_HOST+':8732'}},res=>{
+    const req=get({host:'127.0.0.1',port,path,headers:{Host:process.env.STATION_HOST+':'+port}},res=>{
       let text='';
       res.on('data',chunk=>text+=chunk);
       res.on('end',()=>resolve(res.statusCode===200?text:''));
@@ -57,6 +60,7 @@ async function switchTo(next){
       if(!text)continue;
       const weather=JSON.parse(text);
       const indoor=JSON.parse(await probe('/api/indoor'));
+      if(standard&&(weather.edition!=='standard'||weather.updateInfo?.channel!=='stable'||!weather.canInstall))break;
       if(weather.revision!==next.version||!weather.storageOK||!indoor.storageOK||
          !(await probe('/')).includes('id="updateInfo"'))break;
       writeFileSync(pointer+'.tmp',JSON.stringify(next));
@@ -73,4 +77,6 @@ async function switchTo(next){
   }finally{changing=false}
 }
 child=start(active);
-process.on('SIGTERM',()=>{changing=true;stop().finally(()=>process.exit(0))});
+function shutdown(){changing=true;stop().finally(()=>process.exit(0))}
+process.on('SIGTERM',shutdown);
+if(process.connected)process.on('disconnect',shutdown);

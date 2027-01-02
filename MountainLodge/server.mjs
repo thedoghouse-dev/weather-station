@@ -26,7 +26,8 @@ function stationEdition(){
  return name;
 }
 const edition=stationEdition(),special=edition==='special';
-const features={agenda:special,networkBackup:special,releaseChecks:special};
+const stable=!special&&!!process.send&&process.env.STATION_CHANNEL==='stable';
+const features={agenda:special,networkBackup:special,releaseChecks:special||stable};
 function packagedBuild(){
  try{
   const build=JSON.parse(readFileSync(file('build.json'),'utf8'));
@@ -35,9 +36,11 @@ function packagedBuild(){
  }catch(error){if(error.code!=='ENOENT')throw error;return {}}
 }
 const build=special?{}:packagedBuild();
+if(stable&&!build.revision)throw Error('Standard launcher requires build metadata');
 const revision=build.revision??installedRevision();
-const updates=updateChecker(features.releaseChecks?revision:null,fetch,process.send?'/data/dashboard-version.json':null);
-const updateInfo=()=>features.releaseChecks?updates.info:{status:'manual',version:build.version??null};
+const updates=updateChecker(features.releaseChecks?revision:null,fetch,
+ special&&process.send?'/data/dashboard-version.json':null,stable?build.version:null);
+const updateInfo=()=>features.releaseChecks?{...updates.info,channel:stable?'stable':'preview'}:{status:'manual',version:build.version??null};
 const canInstall=features.releaseChecks&&!!process.send&&!!revision;
 const host=process.env.STATION_HOST||'127.0.0.1';
 let port=Number(process.env.STATION_PORT??8732),home='http://'+host+':'+port;
@@ -91,7 +94,7 @@ function watchFactoryReset(){
 }
 const configPath=join(dataDir,'devices.json');
 // The optional backup job publishes a small receipt outside the backed-up data.
-const backupFile=process.env.BACKUP_STATUS_FILE||(process.send?'/releases/backup-status.json':null);
+const backupFile=process.env.BACKUP_STATUS_FILE||(special&&process.send?'/releases/backup-status.json':null);
 const backupModes=['disabled','usb','network'];
 function backupStatus(){
  if(!backupFile)return;
@@ -582,9 +585,9 @@ const server=createServer(async (req,res)=>{
  if(req.method==='POST'&&req.url==='/api/install'&&canInstall){
   // A custom header requires cross-origin preflight, which this server rejects.
   const target=req.headers['x-station-install'];
-  if(!target||req.headers['sec-fetch-site']==='cross-site')return send(403,'text/plain','Forbidden');
+  if(!target||req.headers['sec-fetch-site']==='cross-site'||(stable&&req.headers.origin!==home))return send(403,'text/plain','Forbidden');
   try{
-   const dir=await updates.prepare(target,'/releases');
+   const dir=await updates.prepare(target,process.env.STATION_RELEASES||'/releases');
    if(!dir)return send(409,'text/plain','Update changed or already in progress');
    send(202,'text/plain','Restarting');
    process.send({name:basename(dir)});
@@ -660,7 +663,7 @@ server.listen(port,process.env.STATION_BIND || host,()=>{
  collectForecast(config.location);
  if(features.releaseChecks){
   void updates.check();
-  setInterval(updates.check,300000);
+  setInterval(updates.check,stable?900000:300000);
  }
  setInterval(pollStation,15000);
  setInterval(()=>{for(const [id,{sensor}] of feeds)pollExtra(id,sensor)},15000);

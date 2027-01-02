@@ -14,7 +14,7 @@ command -v chromium
 command -v curl
 sudo -n systemctl enable --now docker
 sudo -n docker compose version
-mkdir -m 700 data
+mkdir -m 700 data releases
 sudo -n docker compose up -d --wait --wait-timeout 100
 sudo -n docker compose ps
 python3 - <<'PY'
@@ -24,7 +24,7 @@ def get(endpoint):
         return json.load(response)
 w=get('weather')
 assert w['edition']=='standard' and w['revision']==open('REVISION').read().strip()
-assert not w.get('canInstall') and not w['settings'].get('location')
+assert w['updateInfo']['channel']=='stable' and w.get('canInstall') and not w['settings'].get('location')
 assert len(w['settings']['devices'])==2
 assert not get('indoor').get('time')
 assert not ((w.get('values') or {}).get('temperature') or {}).get('time')

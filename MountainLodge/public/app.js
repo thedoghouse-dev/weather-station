@@ -1486,7 +1486,10 @@ function setTheme(theme,preview=false){
  if(preview){
   $('#demoTitle').textContent=layout.title;
   scheduleDemo();
- }else localStorage.theme=theme;
+ }else if(!dailyThemes.enabled){
+  mainTheme=theme;
+  localStorage.theme=theme;
+ }
  localStorage.removeItem('simpleView');
  clearHover();
  clock();
@@ -1496,6 +1499,130 @@ const themes=$('#themes');
 const themeOrder=Array.from(themes.querySelectorAll('[data-theme]'),b=>b.dataset.theme);
 const demoBar=$('#demoBar');
 let activeTheme,demoHome,demoTimer,swipe;
+// Daily themes use this display's normal theme as the fallback. A slot belongs
+// to the date it started, so a manual choice survives midnight within one slot.
+const scheduleDialog=$('#themeSchedule'),scheduleEnabled=$('#scheduleEnabled');
+const periodNames=['Morning','Daytime','Night'];
+const scheduleClock=fmt({hourCycle:'h23',hour:'2-digit',minute:'2-digit'});
+const defaultSchedule={enabled:false,slots:[
+ {start:360,theme:'gazette'},{start:600,theme:'alpine'},{start:1320,theme:'midnight'}
+]};
+function validTimes(slots){
+ const [a,b,c]=slots.map(s=>s.start);
+ return a<b&&(b<c||c<a);
+}
+function loadSchedule(){
+ try{
+  const plan=JSON.parse(localStorage.getItem('dailyThemes'));
+  if(typeof plan?.enabled==='boolean'&&Array.isArray(plan.slots)&&plan.slots.length===3&&
+   plan.slots.every(s=>Number.isInteger(s?.start)&&s.start>=0&&s.start<1440&&
+    (s.theme==='main'||themeOrder.includes(s.theme)))&&validTimes(plan.slots))return plan;
+ }catch{/* Invalid or unavailable preferences leave the regular theme active. */}
+ return defaultSchedule;
+}
+function currentPeriod(plan,now){
+ const [h,m]=scheduleClock.format(now).split(':').map(Number);
+ const minute=h*60+m;
+ let elapsed=1440,index;
+ plan.slots.forEach(({start},i)=>{
+  const age=(minute-start+1440)%1440;
+  if(age<elapsed){elapsed=age;index=i}
+ });
+ const slot=plan.slots[index];
+ return {key:(ordinal(now)-(minute<slot.start?1:0))*1440+slot.start,
+  theme:slot.theme==='main'?mainTheme:slot.theme,index};
+}
+let dailyThemes=loadSchedule(),lastPeriod,mainTheme;
+function followSchedule(){
+ if(!dailyThemes.enabled||demoHome||document.hidden||swipe||!panel.hidden||$('dialog[open]'))return;
+ const period=currentPeriod(dailyThemes,Date.now());
+ if(lastPeriod===period.key)return;
+ lastPeriod=period.key;
+ if(activeTheme!==period.theme){
+  setTheme(period.theme);
+  window.scrollTo(0,0);
+ }
+}
+document.addEventListener('visibilitychange',followSchedule);
+window.addEventListener('pageshow',followSchedule);
+const scheduleControls=periodNames.map(name=>{
+ const row=document.createElement('div');
+ row.className='scheduleRow';
+ row.setAttribute('role','group');
+ row.setAttribute('aria-label',name);
+ row.innerHTML='<strong></strong><div class="scheduleTime"></div><select class="scheduledTheme"></select><button>Use preview</button>';
+ row.querySelector('strong').textContent=name;
+ const clock=row.querySelector('div');
+ function picker(label,items){
+  const el=document.createElement('select');
+  el.setAttribute('aria-label',name+' '+label);
+  items.forEach((value,j)=>el.add(new Option(value,j)));
+  clock.append(el);
+  return el;
+ }
+ const hour=picker('hour',Array.from({length:12},(_,j)=>String(j||12)));
+ clock.append(':');
+ const minute=picker('minute',Array.from({length:60},(_,j)=>String(j).padStart(2,'0')));
+ const half=picker('AM or PM',['AM','PM']);
+ const theme=row.querySelector('.scheduledTheme'),use=row.querySelector('button');
+ theme.setAttribute('aria-label',name+' theme');
+ use.setAttribute('aria-label','Use preview for '+name);
+ use.onclick=()=>{
+  theme.value=activeTheme;
+  scheduleEnabled.checked=true;
+  updateScheduleStatus();
+ };
+ $('#scheduleRows').append(row);
+ return {markPreview(){
+  use.classList.toggle('assigned',theme.value===activeTheme);
+  use.textContent=theme.value===activeTheme?'✓ In use':'Use preview';
+ },show(slot){
+  hour.value=Math.floor(slot.start/60)%12;
+  minute.value=slot.start%60;
+  half.value=slot.start>=720?1:0;
+  theme.replaceChildren(new Option('Main · '+themeLayouts[mainTheme].title,'main'));
+  for(const id of themeOrder)theme.add(new Option(themeLayouts[id].title,id));
+  theme.value=slot.theme;
+  use.hidden=!demoHome;
+ },read(){
+  return {start:Number(half.value)*720+Number(hour.value)*60+Number(minute.value),theme:theme.value};
+ }};
+});
+function scheduleDraft(){
+ return {enabled:scheduleEnabled.checked,slots:scheduleControls.map(c=>c.read())};
+}
+function updateScheduleStatus(){
+ if(demoHome)for(const control of scheduleControls)control.markPreview();
+ const draft=scheduleDraft(),valid=validTimes(draft.slots);
+ const current=currentPeriod(draft,Date.now());
+ $('#saveSchedule').disabled=!valid;
+ $('#scheduleStatus').textContent=!valid?'Choose distinct times in morning, daytime, then night order.':
+  draft.enabled?periodNames[current.index]+' now · '+themeLayouts[current.theme].title:'Off · '+themeLayouts[mainTheme].title;
+}
+function openSchedule(){
+ themes.close();
+ scheduleEnabled.checked=dailyThemes.enabled;
+ scheduleControls.forEach((c,i)=>c.show(dailyThemes.slots[i]));
+ $('#previewHint').hidden=!demoHome;
+ $('#previewHint').textContent='Previewing '+themeLayouts[activeTheme].title+' · Choose a period and save to end the demo.';
+ updateScheduleStatus();
+ scheduleDialog.showModal();
+}
+$('#editSchedule').onclick=$('#demoSchedule').onclick=openSchedule;
+scheduleDialog.onchange=updateScheduleStatus;
+$('#cancelSchedule').onclick=()=>scheduleDialog.close();
+$('#saveSchedule').onclick=()=>{
+ const draft=scheduleDraft();
+ if(!validTimes(draft.slots))return;
+ try{localStorage.setItem('dailyThemes',JSON.stringify(draft))}
+ catch{$('#scheduleStatus').textContent='Could not save on this display.';return}
+ dailyThemes=draft;
+ scheduleDialog.close();
+ if(demoHome)endDemo();
+ lastPeriod=null;
+ if(dailyThemes.enabled)followSchedule();
+ else setTheme(mainTheme);
+};
 function stepTheme(direction){
  const index=themeOrder.indexOf(activeTheme);
  setTheme(themeOrder[(index+direction+themeOrder.length)%themeOrder.length],!!demoHome);
@@ -1524,6 +1651,7 @@ $('#startDemo').onclick=()=>{
  dismissMenu();
  if(demoHome){setTheme(demoHome);return}
  demoHome=activeTheme;
+ $('#keepTheme').textContent=dailyThemes.enabled?'Until next change':'Keep theme';
  demoBar.hidden=false;
  $('#startDemo').textContent='Stop demo';
  stepTheme(1);
@@ -1563,8 +1691,9 @@ document.addEventListener('pointerup',e=>{
 
 $('#themesMenu').onclick=()=>{
  dismissMenu();
+ $('#editSchedule').classList.toggle('enabled',dailyThemes.enabled);
  themes.showModal();
- const selectedTheme=themes.querySelector('[aria-pressed=true]');
+ const selectedTheme=themes.querySelector('[data-theme][aria-pressed=true]');
  selectedTheme.focus({preventScroll:true});
  selectedTheme.scrollIntoView({block:'nearest'});
 };
@@ -3356,7 +3485,7 @@ function renderField(now){
 }
 
 const almanac=$('#almanac');
-const almClock=fmt({hourCycle:'h23',hour:'2-digit',minute:'2-digit'});
+const almClock=scheduleClock;
 // A calendar day in Denver can span 23 or 25 hours. Skip a nonexistent hour.
 function almanacYesterday(now,rows){
  const yesterday=ordinal(now)-1,clock=almClock.format(now);
@@ -3817,9 +3946,13 @@ const themeLayouts={
  observatory:{section:'observatory',menu:'.obsMenu',title:'Observatory'}
 };
 const initialTheme=localStorage.simpleView==='false'?'data':localStorage.theme;
-setTheme(Object.hasOwn(themeLayouts,initialTheme)?initialTheme:'lodge');
+mainTheme=Object.hasOwn(themeLayouts,initialTheme)?initialTheme:'lodge';
+const startingPeriod=dailyThemes.enabled?currentPeriod(dailyThemes,Date.now()):null;
+lastPeriod=startingPeriod?.key;
+setTheme(startingPeriod?.theme??mainTheme);
 let rotationTicks=0;
 setInterval(()=>{
+ followSchedule();
  const advance=++rotationTicks>=2&&!historyDialog.open&&!document.querySelector('[data-history]:active');
  if(advance)rotationTicks=0;
  clock(advance);

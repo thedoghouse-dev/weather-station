@@ -30,7 +30,7 @@
  </g>
 </defs></svg>
 <div id="demoBar" hidden>
- <button id="stopDemo">Stop demo</button><b id="demoTitle"></b><button id="keepTheme">Keep theme</button>
+ <button id="stopDemo">Stop demo</button><b id="demoTitle"></b><button id="demoSchedule" aria-haspopup="dialog" aria-controls="themeSchedule">Schedule</button><button id="keepTheme">Keep theme</button>
 </div>
 <main id="dataView" hidden>
 <header>
@@ -551,6 +551,7 @@
  <div class="pageBar">
   <h2 id="themesTitle">Themes</h2>
   <form method="dialog"><button autofocus>Close ×</button></form>
+  <button id="editSchedule" aria-haspopup="dialog" aria-controls="themeSchedule">Schedule</button>
    <button id="startDemo" type="button">▶ Demo · 2 min</button>
  </div>
  <div class="pageBody" tabindex="0">
@@ -653,6 +654,22 @@
    </button>
   </div>
  </div>
+</dialog>
+<dialog class="devicePanel menuPage" id="themeSchedule" aria-labelledby="scheduleTitle">
+ <div class="pageBar">
+  <h2 id="scheduleTitle">Daily themes</h2>
+  <button id="cancelSchedule">Cancel</button>
+ </div>
+ <div class="pageBody">
+  <label class="scheduleSwitch">Use a daily schedule<input type="checkbox" id="scheduleEnabled" role="switch"></label>
+  <p id="previewHint" hidden></p>
+  <div id="scheduleRows"></div>
+  <p class="scheduleHelp">Mountain Time · Manual choices last until the next switch or reload.</p>
+ </div>
+ <footer>
+  <span id="scheduleStatus" role="status"></span>
+  <button id="saveSchedule">Save schedule</button>
+ </footer>
 </dialog>
 <dialog class="devicePanel" id="deviceSettings" aria-labelledby="settingsHeading">
  <form id="deviceForm">
@@ -773,6 +790,7 @@
  <details>
   <summary>Version history</summary>
   <ol>
+    <li><b>1.0.89</b> Daily Themes lets you schedule morning, daytime and night themes on each display. Open Schedule in Themes or assign a preview during a demo.</li>
     <li><b>1.0.88</b> Choose a ZIP within a town, see when NWS issued the forecast and refresh forecasts on the hour and half hour on both editions.</li>
     <li><b>1.0.87</b> Updates retry temporary connection failures automatically. About explains errors and lets you retry without restarting. The hub saves a local update log for troubleshooting.</li>
     <li><b>1.0.86</b> Hub touchscreens keep update details on the dashboard. The GitHub link remains available in desktop and phone browsers.</li>

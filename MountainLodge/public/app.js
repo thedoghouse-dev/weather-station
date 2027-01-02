@@ -160,8 +160,9 @@ function previewChanges(notice,version,availableVersion){
   row.append(item.text);
   list.append(row);
  }
- panel.querySelector('p').textContent=!items.length?'Preview unavailable. View the changes on GitHub below.':
-   !complete&&items.length<notice.ahead?'Showing the latest changes. See GitHub for the full list.':'';
+ const summary=!items.length?'Preview unavailable.':
+   !complete&&items.length<notice.ahead?'Showing the latest changes.':'';
+ panel.querySelector('p').textContent=summary&&!hubScreen?summary+' See GitHub for the full list.':summary;
 }
 const backupDate=fmt({month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 const backupNames={usb:'USB flash drive',network:'Network server'};
@@ -208,7 +209,11 @@ function reviewUpdate(notice){
  const {installed,target,ahead}=notice;
  const label=availableVersion?'version '+availableVersion:'the latest update';
  $('#versionInfo').textContent=(status==='offline'?'GitHub check failed. Last known update: ':'')+(availableVersion?'Available version '+availableVersion:'Update available')+' · '+ahead+' new commit'+(ahead===1?'':'s');
- updateDialog.querySelector('a').href='https://github.com/thedoghouse-dev/weather-station/compare/'+installed+'...'+target;
+ // The kiosk has no tab controls for returning from an external site.
+ const changes=$('#updateDetails a');
+ changes.hidden=hubScreen;
+ if(hubScreen)changes.removeAttribute('href');
+ else changes.href='https://github.com/thedoghouse-dev/weather-station/compare/'+installed+'...'+target;
  installStatus.textContent=weather.canInstall?'':'This station needs a manual installation.';
  installButton.hidden=!weather.canInstall;
  installButton.textContent='Install update';

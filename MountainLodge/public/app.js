@@ -2934,133 +2934,48 @@ function paintAlpine(canvas,sky,condition){
  const scale=Math.min(1.5,devicePixelRatio,1600/canvas.clientWidth);
  const w=canvas.width=Math.round(canvas.clientWidth*scale),h=canvas.height=Math.round(canvas.clientHeight*scale);
  if(!w||!h)return;
- const c=canvas.getContext('2d'),u=Math.min(w,h*1.65),shore=h*.635;
+ const c=canvas.getContext('2d');
  if(sky.season!=null){
+  delete canvas.dataset.peak;
   paintCabin(c,w,h,sky,{gray,mist,clouds,snow});
   return snow?'snow':wet?'rain':'';
  }
  delete canvas.dataset.cabin;
  canvas.style.filter=canvas.style.backgroundPosition='';
- let seed=813;
- const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
- function poly(color,points){
-  c.fillStyle=color;c.beginPath();
-  for(const [x,y] of points)c.lineTo(x,y);
-  c.closePath();c.fill();
- }
- function disc(color,x,y,r){
-  c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
- }
- function wash(y,end,...colors){
-  const g=c.createLinearGradient(0,y,0,end);
-  colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color));
-  return g;
- }
- const night=!day&&!twilight;
- const [top,mid,horizon,rock,lit,ice,shadow,forest]=night?
-  ['#05132c','#213c68','#9bb0cf','#223659','#465881','#b0ccea','#57759c','#07192a']:
-  twilight?['#233862','#cc7180','#ffc875','#533f58','#c17365','#ffe1b5','#ae7d8b','#201f34']:
-  ['#115383','#64b6d9','#ffefcf','#355273','#6683a0','#fff9e8','#a8cde0','#092f37'];
- c.fillStyle=wash(0,shore,top,mid,horizon);c.fillRect(0,0,w,h);
- if(night)for(let i=0;i<220;i++)disc('#fff9dfaa',rand()*w,rand()*h*.48,rand()*1.35);
- const x=w*(.16+.68*elapsed),y=h*(.34-.19*Math.sin(elapsed*Math.PI));
- const r=u*.034,g=c.createRadialGradient(x,y,0,x,y,r*6);
- g.addColorStop(0,night?'#bddfff88':'#fff5c9ee');g.addColorStop(1,'#ffffdd00');
- disc(g,x,y,r*6);
- if(day)disc('#fffbdc',x,y,r);
- else{
-  disc('#344762',x,y,r);
-  const a=phase.angle<180?1:-1;
-  c.save();c.translate(x,y);c.scale(a,1);
-  c.beginPath();c.arc(0,0,r,-Math.PI/2,Math.PI/2);
-  const k=cosDeg(phase.angle);
-  c.ellipse(0,0,Math.abs(k)*r,r,0,Math.PI/2,Math.PI*1.5,k>0);
-  c.fillStyle='#fff4db';c.fill();c.restore();
- }
- if(clouds){
-  if(gray){c.fillStyle=night?'#19283ee0':'#738497ce';c.fillRect(0,0,w,shore)}
-  for(let i=0;i<(gray?44:11);i++){
-   const cx=rand()*w,cy=rand()*h*.42,sz=u*(.06+rand()*.16);
-   const fog=c.createRadialGradient(cx,cy,0,cx,cy,sz);
-   fog.addColorStop(0,gray?(night?'#06142596':'#30466099'):'#fff5e984');
-   fog.addColorStop(1,gray?(night?'#06142500':'#30466000'):'#fff5e900');
-   c.save();c.translate(cx,cy);c.scale(1,.28);c.translate(-cx,-cy);
-   disc(fog,cx,cy,sz);c.restore();
-  }
- }
- // Subdivide each ridge, retaining the same summit positions in every season.
- function ridge(points,rough){
-  for(let n=0;n<5;n++){
-   const next=[points[0]];
-   for(let j=1;j<points.length;j++){
-    const [a,b]=points[j-1],[d,e]=points[j];
-    next.push([(a+d)/2,(b+e)/2+rough*(rand()-.5)],points[j]);
-   }
-   points=next;rough*=.56;
-  }
-  return points;
- }
- seed=1783;
- const far=ridge(Array.from({length:16},(_,i)=>[i*w/15,h*(.36+rand()*.13)]),h*.065);
- poly(lit,[...far,[w,shore],[0,shore]]);
- for(const [px,py,size] of [[.48,.345,.27],[.07,.325,.25],[.9,.3,.27],[.33,.245,.32],[.69,.29,.31]]){
-  const X=px*w,Y=py*h,W=size*w,H=shore-Y;
-  for(const side of [-1,1]){
-   const line=ridge([[X,Y],[X+W*side*.36,Y+H*.34],[X+W*side*.58,Y+H*.48],[X+W*side,shore]],H*.14);
-   const base=[X+W*.09,shore];
-   poly((side<0)===(elapsed<.5)?lit:rock,[...line,base]);
-   c.save();c.clip();
-   for(let i=0;i<line.length-2;i+=2){
-    const [a,b]=line[i],[d,e]=line[i+2];
-    const length=H*(.12+rand()*.45);
-    poly(rand()<.5?'#071c3630':'#f5dfcc1c',[[a,b],[d,e],[a+W*side*(.08+rand()*.2),Math.min(shore,b+length)]]);
-   }
-   c.restore();
-   const cap=line.slice(0,snow||sky.frozen?49:29);
-   const rim=cap.map(([a,b],i)=>[a+side*W*.025,b+H*(.04+rand()*.16)*(1-i/cap.length)]);
-   poly((side<0)===(elapsed<.5)?ice:shadow,[...cap,...rim.reverse(),[X+W*.03,Y+H*.22]]);
-  }
- }
- c.fillStyle=wash(h*.4,shore,'#ffffff00',horizon+'bb');c.fillRect(0,h*.4,w,shore-h*.4);
- function pine(a,b,z,color){
-  const edges=[];
-  for(const side of [-1,1]){
-   const branch=[];
-   for(let j=1;j<=10;j++){
-    const dy=j*.09;
-    branch.push([a+side*z*dy*(.15+rand()*.1),b-z+z*dy],[a+side*z*dy*.07,b-z+z*(dy-.04)]);
-   }
-   edges.push(side<0?branch.reverse():branch);
-  }
-  poly(color,[...edges[0],[a,b-z],...edges[1]]);
-  c.fillStyle=color;c.fillRect(a-z*.015,b-z*.3,z*.03,z*.31);
- }
- for(let layer=0;layer<3;layer++){
-  const color=[rock,night?'#13253b':twilight?'#463349':'#184955',forest][layer];
-  const line=Array.from({length:201},(_,i)=>{
-   const t=i/200;
-   return [w*t,shore-h*(.025+.14*Math.abs(2*t-1)+.024*Math.sin(10*t+layer*4)-layer*.02)];
-  });
-  poly(color,[...line,[w,shore+3],[0,shore+3]]);
-  for(const [a,b] of line)pine(a,b+3,u*(.005+rand()*.017),color);
- }
- // Reflect the actual painted peaks in broken horizontal bands on the lake.
- for(let i=0;i<h-shore;i+=2){
-  const offset=(rand()-.5)*(2+i*.09);
-  c.drawImage(canvas,0,shore-i*1.3-3,w,3,offset,shore+i,w,3);
- }
- c.fillStyle=wash(shore,h,'#23607855','#061827dc');c.fillRect(0,shore,w,h-shore);
- for(let i=0;i<320;i++){
-  c.fillStyle='#ffe8c542';c.fillRect(rand()*w,shore+rand()*h*.32,rand()*u*.04,1);
- }
- if(mist||gray){
-  c.fillStyle=wash(0,shore,'#4d607633',mist?'#b4c5cbdb':'#56637a66');
+ // Keep the ridge fixed across exposures. Weather takes precedence over
+ // clear-sky light, with a blue wash over storm scenes after sunset.
+ const dawn=day?elapsed<.5:elapsed>.5;
+ const scene=snow?'snow':wet?'rain':gray?'cloud':
+  twilight?(dawn?'dawn':'sunset'):!day?'night':clouds?'cloud':'day';
+ canvas.dataset.peak=scene;
+ if(gray&&!day){
+  c.fillStyle=twilight?'#19275060':'#031738aa';
   c.fillRect(0,0,w,h);
  }
- for(const side of [0,1]){
-  for(let j=0;j<55;j++){
-   const t=rand()*.23;
-   pine(w*Math.abs(side-t),h*(.74+t),h*(.16+rand()*.26)*(1-t*3.7),'#061c25');
+ if(mist){
+  const fog=c.createLinearGradient(0,0,0,h);
+  fog.addColorStop(0,'#c5cbd600');
+  fog.addColorStop(.52,day?'#dde2e8ce':'#a6b3c570');
+  fog.addColorStop(.86,'#c5cbd600');
+  c.fillStyle=fog;c.fillRect(0,0,w,h);
+ }
+ if(!clouds&&!twilight&&w>h*1.3){
+  // The summit starts 12% down. Keep the solar arc and lunar phase in
+  // the clear portion of sky between the clock and the weather report.
+  const x=w*(.24+.38*elapsed),y=h*(.105-.049*Math.sin(elapsed*Math.PI));
+  const r=h*.021;
+  const glow=c.createRadialGradient(x,y,0,x,y,r*5);
+  glow.addColorStop(0,day?'#fff7d9ee':'#bddfff80');
+  glow.addColorStop(1,'#ffffdd00');
+  c.fillStyle=glow;c.fillRect(x-r*5,y-r*5,r*10,r*10);
+  c.fillStyle=day?'#fffbdc':'#263655';
+  c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+  if(!day){
+   c.save();c.translate(x,y);c.scale(phase.angle<180?1:-1,1);
+   c.beginPath();c.arc(0,0,r,-Math.PI/2,Math.PI/2);
+   const k=cosDeg(phase.angle);
+   c.ellipse(0,0,Math.abs(k)*r,r,0,Math.PI/2,Math.PI*1.5,k>0);
+   c.fillStyle='#fff4db';c.fill();c.restore();
   }
  }
  return snow?'snow':wet?'rain':'';

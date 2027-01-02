@@ -77,7 +77,8 @@ function clock(advance=false){
  updateRoomWarning(now);
  updateSky(now);
  const live=outdoorOnline(now);
- if(!glass.hidden)renderGlass(now);
+ if(!observatory.hidden)renderObservatory(now);
+ else if(!glass.hidden)renderGlass(now);
  else if(!alpine.hidden)renderAlpine(now);
  else if(!midnight.hidden)renderNight(now);
  else if(!$('#simple').hidden)updateSimple(now,live);
@@ -643,7 +644,7 @@ function updateSky(now){
   'Set a station location for sunrise and sunset. The current day schedule is 7 AM to 6 PM Mountain Time.';
  $('#editLocation').disabled=!settings;
 }
-for(const button of document.querySelectorAll('.sky,.simpleSky'))button.onclick=()=>showTimedHistory($('#skyInfo'));
+for(const button of document.querySelectorAll('.sky,.simpleSky,.obsMoon,.obsSolar'))button.onclick=()=>showTimedHistory($('#skyInfo'));
 
 function touchKeyboard(keys,dismiss){
  let title,shift,symbols;
@@ -1435,14 +1436,12 @@ function setTheme(theme){
  document.body.classList.toggle('vintage',vintage);
  document.body.classList.toggle('dataView',data);
  $('main').hidden=!data;
- const night=theme==='midnight',mountain=theme==='alpine',modern=theme==='glass';
- glass.hidden=!modern;
- alpine.hidden=!mountain;
- midnight.hidden=!night;
- $('#simple').hidden=data||night||mountain||modern;
- const host=$(modern?'.glassMenu':mountain?'.alpineMenu':night?'.nightMenu':data?'header':'.simpleTop');
+ const layout=themeLayouts[theme];
+ for(const section of document.querySelectorAll('#simple,#glass,#alpine,#midnight,#observatory'))
+  section.hidden=section.id!==layout.section;
+ const host=$(layout.menu);
  if(menu.parentElement!==host)host.append(menu);
- document.title=(modern?'Modern Glass':mountain?'Alpine':night?'Midnight':data?'Data View':vintage?'Analog':'Digital')+' · Weather Station';
+ document.title=layout.title+' · Weather Station';
  document.querySelectorAll('[data-theme]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===theme));
  localStorage.theme=theme;
  localStorage.removeItem('simpleView');
@@ -3079,8 +3078,143 @@ function renderGlass(now){
  }
 }
 
+// The stars are decorative. The moon and solar events use the station clock.
+const observatory=$('#observatory');
+function starField(){
+ if(observatory.hidden)return;
+ const canvas=$('#starField'),c=canvas.getContext('2d');
+ const scale=Math.min(devicePixelRatio,1.5,1800/canvas.clientWidth);
+ const w=canvas.width=canvas.clientWidth*scale,h=canvas.height=canvas.clientHeight*scale;
+ let seed=731;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ function star(x,y,r,bright){
+  c.fillStyle=bright?'#fff7d9':'#b9dfff';
+  c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fill();
+  if(bright){
+   c.fillStyle='#c9eaff91';
+   c.fillRect(x-r*3,y-.45,r*6,.9);c.fillRect(x-.45,y-r*3,.9,r*6);
+  }
+ }
+ for(let i=0;i<w*h/550;i++){
+  c.globalAlpha=.18+rand()*.65;
+  star(rand()*w,rand()*h,(.25+rand()**4)*scale,rand()<.035);
+ }
+ for(let i=0;i<w*h/130;i++){
+  const x=rand(),y=.84-.77*x+(rand()+rand()+rand()-1.5)*.2;
+  c.globalAlpha=.07+rand()*.29;star(w*x,h*y,rand()*.75*scale,false);
+ }
+ c.globalAlpha=1;
+ for(const line of [[[4,9],[10,11],[16,16],[22,14],[30,19],[28,26],[21,23],[22,14]],[[69,13],[74,19],[80,8],[85,15],[91,10]],[[70,84],[81,78],[88,85],[94,75]]]){
+  c.beginPath();
+  for(const [x,y] of line)c.lineTo(x*w/100,y*h/100);
+  c.strokeStyle='#97cbff55';c.lineWidth=scale;c.stroke();
+  for(const [x,y] of line)star(x*w/100,y*h/100,1.6*scale,true);
+ }
+}
+new ResizeObserver(starField).observe($('#starField'));
+
+// Build a mottled surface once. Lighting is the dot product with the sun direction.
+let lunarTexture,lastMoonAngle;
+function paintMoon(angle){
+ const canvas=$('#observatoryMoon'),ctx=canvas.getContext('2d'),size=canvas.width;
+ const step=Math.round(angle*10)/10;
+ if(lastMoonAngle===step)return;
+ lastMoonAngle=step;
+ if(!lunarTexture){
+  let seed=95;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  ctx.fillStyle='#b9b9b9';ctx.fillRect(0,0,size,size);
+  for(const [x,y,r] of [[.2,.42,.17],[.34,.29,.14],[.45,.49,.09],[.65,.34,.085],[.73,.45,.1],[.86,.35,.05],[.23,.61,.074]]){
+   for(let i=0;i<130;i++){
+    ctx.fillStyle='rgba(20,20,20,.052)';
+    ctx.beginPath();ctx.arc(size*(x+(rand()-.5)*r*2),size*(y+(rand()-.5)*r*2),size*r*rand()*.53,0,7);ctx.fill();
+   }
+  }
+  for(let i=0;i<9500;i++){
+   const x=rand()*size,y=rand()*size,r=.5+rand()**9*size*.017;
+   ctx.fillStyle=rand()<.5?'#fafafa30':'#24242429';
+   ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+   ctx.strokeStyle='#ffffff42';ctx.lineWidth=.7;ctx.beginPath();ctx.arc(x,y,r,.2,2.8);ctx.stroke();
+  }
+  // Mix fine surface grain and larger patches without changing the pattern on refresh.
+  lunarTexture=ctx.getImageData(0,0,size,size).data;
+  for(const n of [8,16,32,64,128]){
+   const noise=Array.from({length:(n+1)**2},()=>rand()-.5);
+   for(let i=0;i<size*size;i++){
+    const x=(i%size)*n/size,y=Math.floor(i/size)*n/size;
+    const j=Math.floor(y)*(n+1)+Math.floor(x);
+    const sample=k=>noise[k]+(noise[k+1]-noise[k])*(x%1);
+    lunarTexture[i*4]+=34*(sample(j)*(1-y%1)+sample(j+n+1)*(y%1));
+   }
+  }
+ }
+ const img=ctx.createImageData(size,size),pixels=img.data,sx=sinDeg(angle),sz=-cosDeg(angle);
+ for(let i=0;i<size*size;i++){
+  const x=2*((i%size)+.5)/size-1,y=2*(Math.floor(i/size)+.5)/size-1;
+  const z2=1-x*x-y*y;
+  if(z2<=0)continue;
+  const z=Math.sqrt(z2),light=Math.max(0,x*sx+z*sz)**.32;
+  const tone=lunarTexture[4*i]/180,lit=light*(.74+.26*z);
+  pixels[4*i]=18+tone*(5+228*lit);
+  pixels[4*i+1]=29+tone*(8+202*lit);
+  pixels[4*i+2]=48+tone*(13+159*lit);
+  pixels[4*i+3]=255;
+ }
+ ctx.putImageData(img,0,0);
+}
+function nextSolarEvent(now,location,key){
+ if(!location)return 'Set location';
+ const today=ordinal(now);
+ for(let i=-1;i<=2;i++){
+  const at=sunTimes(today+i,location)[key];
+  if(Number.isFinite(at)&&at>now){
+   const minutes=Math.ceil((at-now)/60000);
+   return time.format(at)+' · in '+(minutes>=60?Math.floor(minutes/60)+'h ':'')+minutes%60+'m';
+  }
+ }
+ return 'No upcoming event';
+}
+function renderObservatory(now){
+ const phase=lunarPhase(now);
+ $('#obsDate').textContent=nightDate.format(now);
+ $('#obsTime').textContent=time.format(now);
+ $('#obsPhase').textContent=phase.name;
+ $('#obsLight').textContent=phase.percent+'% illuminated';
+ paintMoon(phase.angle);
+ $('#obsRise').textContent=nextSolarEvent(now,settings?.location,'rise');
+ $('#obsSet').textContent=nextSolarEvent(now,settings?.location,'set');
+ for(const inside of [false,true]){
+  const dial=$(inside?'#obsInside':'#obsOutside');
+  const device=inside?rotating.inside:rotating.outside,live=sensorReading(device,now);
+  const name=sensorRoom(inside);
+  dial.querySelector('.obsName').textContent=sensorSubtitle(inside);
+  const temp=dial.querySelector('.obsTemp'),humidity=dial.querySelector('.obsRh');
+  const reading=Number.isFinite(live?.f)?temperature(live.f).toFixed(1):'—';
+  temp.querySelector('span').textContent=reading;
+  temp.classList.toggle('longNumber',reading.length>4);
+  temp.querySelector('sup').textContent=reading==='—'?'':tempUnit;
+  humidity.querySelector('span').textContent=live?(Number.isFinite(live.rh)?Math.round(live.rh)+'%':'—'):'Offline';
+  temp.disabled=humidity.disabled=!device;
+  temp.setAttribute('aria-label',name+' temperature '+temp.textContent+' · Show history');
+  humidity.setAttribute('aria-label',name+' humidity '+humidity.textContent+' · Show history');
+ }
+}
+for(const [selector,prefix] of [['#obsOutside',''],['#obsInside','indoor-']]){
+ historyTrigger($(selector+' .obsTemp'),prefix+'temperature');
+ historyTrigger($(selector+' .obsRh'),prefix+'humidity');
+}
+
+const themeLayouts={
+ lodge:{section:'simple',menu:'.simpleTop',title:'Digital'},
+ vintage:{section:'simple',menu:'.simpleTop',title:'Analog'},
+ data:{section:'',menu:'header',title:'Data View'},
+ midnight:{section:'midnight',menu:'.nightMenu',title:'Midnight'},
+ alpine:{section:'alpine',menu:'.alpineMenu',title:'Alpine'},
+ glass:{section:'glass',menu:'.glassMenu',title:'Modern Glass'},
+ observatory:{section:'observatory',menu:'.obsMenu',title:'Observatory'}
+};
 const initialTheme=localStorage.simpleView==='false'?'data':localStorage.theme;
-setTheme(['data','vintage','midnight','alpine','glass'].includes(initialTheme)?initialTheme:'lodge');
+setTheme(Object.hasOwn(themeLayouts,initialTheme)?initialTheme:'lodge');
 let rotationTicks=0;
 setInterval(()=>{
  const advance=++rotationTicks>=2&&!historyDialog.open&&!document.querySelector('[data-history]:active');

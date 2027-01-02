@@ -88,6 +88,33 @@
 <div id="plot"><svg id="chart" role="img" aria-label="Outdoor temperature over time"></svg><div id="cursor" hidden></div><output hidden></output><p id="empty">Loading readings…</p></div>
 </section>
 </main>
+<section id="observatory" aria-label="Observatory" hidden>
+ <canvas id="starField" aria-hidden="true"></canvas>
+ <div class="obsMenu"></div>
+ <div class="obsClock"><div id="obsDate"></div><div id="obsTime"></div></div>
+ <div class="obsSky">
+  <div id="obsOutside" class="obsDial">
+   <strong>Outside</strong>
+   <div class="obsName"></div>
+   <button class="obsTemp"><span></span><sup></sup></button>
+   <button class="obsRh"></button>
+  </div>
+  <button class="obsMoon" aria-haspopup="dialog" aria-controls="skyInfo">
+   <canvas id="observatoryMoon" width="384" height="384" aria-hidden="true"></canvas>
+   <span id="obsPhase"></span><span id="obsLight"></span>
+  </button>
+  <div id="obsInside" class="obsDial">
+   <strong>Inside</strong>
+   <div class="obsName"></div>
+   <button class="obsTemp"><span></span><sup></sup></button>
+   <button class="obsRh"></button>
+  </div>
+ </div>
+ <button class="obsSolar" aria-haspopup="dialog" aria-controls="skyInfo">
+  <span><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M3 25h30M7 30h22M9 25a9 9 0 0 1 18 0M18 12V3m-4 4 4-4 4 4M5 14l3 3m23-3-3 3"/></svg><b>Sunrise</b><span id="obsRise"></span></span>
+  <span><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M3 25h30M7 30h22M9 25a9 9 0 0 1 18 0M18 3v9m-4-4 4 4 4-4M5 14l3 3m23-3-3 3"/></svg><b>Sunset</b><span id="obsSet"></span></span>
+ </button>
+</section>
 <template id="glassMetrics">
  <button class="glassPrimary" data-metric="temperature">
   <span></span><sup></sup>
@@ -392,6 +419,15 @@
     <span class="themeName">Modern Glass</span>
     <span class="themeCaption">Frosted panels with daily trends and a five-day forecast</span>
    </button>
+   <button data-theme="observatory">
+    <svg class="themeArt obsArt" viewBox="0 0 300 180" aria-hidden="true" stroke="none">
+     <path stroke="#8ebcde" d="M18 44 44 52 76 24 87 62M225 104 248 126 287 90"/>
+     <g fill="#fff8e5"><circle cx="18" cy="44" r="4"/><circle cx="44" cy="52" r="3"/><circle cx="76" cy="24" r="4"/><circle cx="87" cy="62" r="3"/><circle cx="225" cy="104" r="4"/><circle cx="248" cy="126" r="3"/><circle cx="287" cy="90" r="4"/></g>
+     <circle cx="150" cy="90" r="52" fill="#273c5c"/><path fill="#ffeac1" d="M150 38a52 52 0 0 1 0 104 22 52 0 0 0 0-104"/>
+    </svg>
+    <span class="themeName">Observatory</span>
+    <span class="themeCaption">Moon phase, sunrise and sunset under the stars</span>
+   </button>
   </div>
  </div>
 </dialog>
@@ -513,6 +549,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.71</b> Choose Observatory for a starry sky, moon phase, sunrise and sunset countdowns, and circular sensor displays.</li>
     <li><b>1.0.70</b> Modern Glass brings live readings, 24-hour temperature graphs and the five-day forecast together in frosted panels.</li>
     <li><b>1.0.69</b> Alpine adds a mountain lake with changing daylight, weather effects and tappable sensor readings.</li>
     <li><b>1.0.68</b> Choose Midnight in Themes for a large clock, temperature and humidity, hourly trends and 24-hour ranges. Tap a reading for history.</li>

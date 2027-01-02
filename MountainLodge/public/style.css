@@ -1095,3 +1095,90 @@ body:has(#glass:not([hidden])):has(#forecast:not([hidden])){--strip:clamp(82px,1
 @media(max-width:710px),(max-aspect-ratio:11/10){
  body:has(#glass:not([hidden])):has(#forecast:not([hidden])){--strip:120px}
 }
+
+/* Observatory */
+body:has(#observatory:not([hidden])) #forecast{display:none}
+#observatory,.obsArt{
+ background:radial-gradient(ellipse at 55% 105%,#25446a77,transparent 62%),
+ linear-gradient(148deg,transparent 28%,#26487b47 46%,#6758a043 51%,transparent 67%),
+ radial-gradient(ellipse at 50% 50%,#142948,#070f23 68%,#040915)
+}
+#observatory{
+ height:calc(100dvh - var(--banner,0px) - var(--roomBar,0px));position:relative;
+ isolation:isolate;container-type:size;color:#f4f8ff;text-align:center;
+ font:500 1rem/1.2 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums;
+ --gold:#f9d99d;--ivory:#fff4d8
+}
+#observatory:not([hidden]){display:grid;grid-template-rows:24% 57% 19%;align-items:center}
+#starField{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.obsMenu{position:absolute;top:2%;right:2%;z-index:2}
+#observatory #menuPanel{background:#101e37}
+#obsDate{font-size:min(2vw,3.4cqh);letter-spacing:.065em;color:#cfdef5}
+#obsTime{font:300 min(7vw,12cqh)/1.1 'Segoe UI',sans-serif;letter-spacing:-.045em}
+.obsSky{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;justify-items:center;padding:0 2%}
+.obsDial{
+ position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ width:min(28vw,50cqh);aspect-ratio:1;border-radius:50%;container-type:inline-size;
+ background:radial-gradient(circle,#061329f0 45%,#0a1934d9 63%,#13254180);
+ box-shadow:0 0 42px #02091b77,inset 0 0 26px #6797db24;
+ border:1px solid color-mix(in srgb,var(--tint) 45%,transparent)
+}
+#obsOutside{--tint:#ffcd89}
+#obsInside{--tint:#87dcff}
+.obsDial::before,.obsDial::after{content:"";position:absolute;border-radius:50%;pointer-events:none}
+.obsDial::before{
+ inset:2%;background:repeating-conic-gradient(var(--tint) 0deg 1deg,transparent 1deg 6deg);
+ mask:radial-gradient(transparent 65%,#000 65.5%);opacity:.72
+}
+.obsDial::after{inset:7%;border:1px solid color-mix(in srgb,var(--tint) 25%,transparent)}
+.obsDial strong,.obsSolar b{font-size:5.1cqw;text-transform:uppercase;letter-spacing:.17em;color:var(--tint);font-weight:600}
+.obsName{max-width:73%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:6.8cqw;margin-top:1.4cqw}
+.obsDial button{border-radius:.3em;padding:0;color:var(--tint)}
+.obsTemp{line-height:1.16}
+.obsTemp span{font-size:23cqw;font-weight:300;letter-spacing:-.055em}
+.obsTemp.longNumber span{font-size:19cqw}
+.obsTemp sup{font-size:7cqw;vertical-align:1.55em}
+.obsDial .obsRh{font-size:7.4cqw;display:flex;align-items:center;gap:.25em;min-height:14cqw;padding-inline:3cqw}
+.obsRh svg{width:1em;height:1em;order:-1}
+.obsMoon{padding:0;width:100%;display:grid;justify-items:center;border-radius:1em}
+#observatoryMoon{width:min(21vw,37cqh);max-width:100%;height:auto;aspect-ratio:1;border-radius:50%;
+ box-shadow:0 0 0 1px #ccdcff57,0 0 22px #badcff35,0 0 80px #94c2ff35}
+#obsPhase{font:normal min(2.85vw,5cqh) Georgia,serif;margin-top:2.2cqh;color:#fff0cc}
+#obsLight{font-size:min(1.8vw,3.4cqh);color:#ccdef8;margin-top:.25em}
+.obsSolar{
+ display:grid;grid-template-columns:1fr 1fr;justify-self:center;width:min(78vw,142cqh);
+ font-size:min(2.1vw,3.65cqh);padding:1.6cqh 0;border-radius:1em;
+ background:linear-gradient(90deg,transparent,#091731b0,transparent)
+}
+.obsSolar>span{display:grid;grid-template-columns:auto auto;gap:.22em .75em;justify-content:center;text-align:left}
+.obsSolar>span+span{border-left:1px solid #abc6ed55}
+.obsSolar svg{grid-row:1/3;align-self:center;width:2.15em;color:var(--gold)}
+.obsSolar b{font-size:.7em;color:var(--gold)}
+@media(max-aspect-ratio:1/1){
+ #observatory:not([hidden]){grid-template-rows:17% 70% 13%}
+ #obsDate{font-size:min(3.6vw,2.6cqh);letter-spacing:0}
+ #obsTime{font-size:min(11vw,8cqh)}
+ .obsSky{grid-template-columns:1fr 1fr;row-gap:2cqh}
+ .obsMoon{grid-column:1/-1;grid-row:1}
+ #observatoryMoon{width:min(45vw,23cqh)}
+ #obsPhase{font-size:min(6.5vw,4cqh);margin-top:1.4cqh}
+ #obsLight{font-size:min(4vw,2.7cqh)}
+ .obsDial{width:min(46vw,32cqh)}
+ .obsDial strong{font-size:6.1cqw}
+ .obsName{font-size:7.8cqw}
+ .obsDial .obsRh{font-size:8.8cqw;min-height:17cqw}
+ .obsSolar{width:100%;font-size:min(3.8vw,3cqh)}
+ .obsSolar>span{grid-template-columns:auto auto;text-align:center;gap:.25em}
+ .obsSolar svg{grid-row:1;justify-self:end;width:1.45em}
+ .obsSolar b{align-self:center;justify-self:start;font-size:.85em}
+ .obsSolar span span{grid-column:1/-1}
+}
+
+@media(min-width:900px) and (orientation:landscape){
+ #themes .pageBody{padding-block:1.5dvh}
+ .themeGrid{gap:1.4dvh .85em}
+ #themes [data-theme]{grid-template-columns:31% 1fr;min-height:17dvh}
+ .themeName{font-size:min(1.05em,3.65dvh);margin:.32em .64em .1em}
+ .themeCaption{font-size:min(.79em,2.8dvh);line-height:1.25;padding:0 .88em .45em}
+ .themeArt{font-size:.44em}
+}

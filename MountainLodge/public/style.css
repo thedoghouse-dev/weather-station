@@ -1017,3 +1017,81 @@ body:has(#midnight:not([hidden])) #forecast{display:none}
  .alpineTemp{display:block;margin:auto;font-size:2em}
  .alpineRh{margin:0}
 }
+
+/* Modern Glass */
+body:has(#glass:not([hidden])),.glassArt{
+ --frost:linear-gradient(125deg,#ffffff22,#ffffff06),#08163755;
+ --rim:1px solid #d5edff40;
+ background:
+ radial-gradient(ellipse at 8% 48%,#ff99788c,transparent 38%),
+ radial-gradient(ellipse at 19% 8%,#a75dd5a6,transparent 39%),
+ radial-gradient(ellipse at 96% 31%,#11e1d37a,transparent 38%),
+ radial-gradient(ellipse at 71% 85%,#235dde88,transparent 48%),
+ linear-gradient(143deg,#2a2155,#132444 60%,#071633);
+ background-attachment:fixed
+}
+.glassArt{background-attachment:scroll}
+.glassArt i,.glassCard,body:has(#glass:not([hidden])) #forecast:not([hidden]){
+ background:var(--frost);border:var(--rim);box-shadow:inset 0 1px #ffffff24,0 12px 28px #07132c33;
+ backdrop-filter:blur(24px);border-radius:clamp(16px,2.3vw,38px)
+}
+.glassArt i{padding:1em .45em;border-radius:.55em;color:white;font:500 1.5em 'Segoe UI',sans-serif}
+#glass{
+ container-type:size;height:calc(100dvh - var(--banner,0px) - var(--roomBar,0px) - var(--strip,0px));
+ color:white;font:500 1rem/1.15 'Segoe UI',sans-serif;--gold:#f5faff;--ivory:white;
+ --space:clamp(10px,2vw,36px)
+}
+#glass:not([hidden]){display:flex;flex-direction:column;padding:0 3vw var(--space)}
+.glassBar{display:flex;align-items:center;gap:1.6vw;min-height:max(52px,18cqh);padding-inline:1vw 0}
+#glassTime{font-size:min(5vw,10cqh);font-weight:300;letter-spacing:-.045em;white-space:nowrap}
+#glassDate,#glassPlace{font-size:clamp(14px,1.85vw,34px);color:#eff4ff}
+#glassDate{border-left:1px solid #ffffff57;padding-left:1.6vw}
+#glassPlace{margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36%}
+.glassMenu{flex:none}
+#glass #menuPanel{background:#14213b}
+.glassCards{display:grid;grid-template-columns:1fr 1fr;gap:var(--space);flex:1;min-height:0}
+.glassCard{
+ --accent:#ffe1ab;display:grid;grid-template-rows:24% 46% 30%;padding:1.6cqh 2vw;
+ min-width:0;container-type:size;position:relative
+}
+#glassInside{--accent:#97f6ff}
+.glassHeading{display:flex;align-items:center;gap:3%;padding:0 2%}
+.glassHeading>svg{width:12%;max-height:85%;color:var(--accent);padding:2%;border-radius:35%;background:#ffffff19}
+.glassHeading>div{min-width:0}
+.glassHeading h2{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:600 min(6.8cqw,10cqh)/1.2 'Segoe UI',sans-serif}
+.glassGroup{color:var(--accent);letter-spacing:.15em;font-size:min(3.5cqw,5cqh);font-weight:600;text-transform:uppercase}
+.glassOffline{margin-left:auto;font-size:4cqw}
+.glassCard button{padding:0;border-radius:14px}
+.glassCard .glassPrimary{display:flex;align-items:center;padding-inline:1%}
+.glassPrimary>span{font-size:min(21cqw,31cqh);letter-spacing:-.06em;font-weight:300}
+.glassPrimary.longNumber>span{font-size:min(17cqw,30cqh)}
+.glassPrimary sup{font-size:min(6cqw,9cqh);margin:0 0 1.65em .12em}
+.glassTrend{margin-left:auto;width:39%;color:var(--accent);font-size:min(3.65cqw,6.1cqh);white-space:pre}
+.glassTrend b{font-weight:500;color:#e6efff}
+.glassLine{display:block;width:100%;height:16cqh;margin:.85cqh 0;background:linear-gradient(#ffffff24,#ffffff24) center/100% 1px no-repeat}
+.glassLine path{stroke-width:3.6}
+.glassDetails{display:grid;align-items:center;grid-template-columns:repeat(3,1fr);border-top:var(--rim)}
+.glassDetails button{height:86%;display:grid;justify-items:center;align-content:center;gap:1cqh}
+.glassDetails span{grid-row:2;font-size:min(5.5cqw,8cqh);font-weight:600}
+.glassDetails b{font-size:min(3.7cqw,5.6cqh);font-weight:400;color:#e4efff}
+.glassDetails svg{width:min(5.3cqw,7.5cqh);color:var(--accent);stroke-width:2}
+body:has(#glass:not([hidden])) #forecast:not([hidden]){
+ margin:0 3vw min(2vw,2vh);height:calc(var(--strip) - min(2vw,2vh));
+ --gold:#fff;--ivory:#fff;--line:#ffffff33;color:white
+}
+body:has(#glass:not([hidden])):has(#forecast:not([hidden])){--strip:clamp(82px,18svh,200px)}
+@media(max-aspect-ratio:11/10){
+ .glassBar{min-height:max(50px,12cqh)}
+ #glassTime{font-size:7vw}
+ #glassDate{font-size:3.7vw}
+ #glassPlace{display:none}
+ .glassMenu{margin-left:auto}
+ .glassCards{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+ .glassCard{padding:1cqh 4vw}
+ .glassDetails b{font-size:min(3.85cqw,6.5cqh)}
+ .glassDetails button{gap:.35cqh}
+ .glassArt i{font-size:1.35em}
+}
+@media(max-width:710px),(max-aspect-ratio:11/10){
+ body:has(#glass:not([hidden])):has(#forecast:not([hidden])){--strip:120px}
+}

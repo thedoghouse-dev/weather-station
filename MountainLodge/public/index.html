@@ -88,6 +88,41 @@
 <div id="plot"><svg id="chart" role="img" aria-label="Outdoor temperature over time"></svg><div id="cursor" hidden></div><output hidden></output><p id="empty">Loading readings…</p></div>
 </section>
 </main>
+<template id="glassMetrics">
+ <button class="glassPrimary" data-metric="temperature">
+  <span></span><sup></sup>
+  <div class="glassTrend">
+   <b>24 hours</b>
+   <svg class="glassLine" viewBox="0 0 240 84" aria-hidden="true"></svg>
+   <div class="glassRange"></div>
+  </div>
+ </button>
+ <div class="glassDetails">
+  <button data-metric="humidity"></button>
+  <button data-metric="dewpoint"><span></span><svg class="readingIcon" aria-hidden="true" viewBox="0 0 32 32"><path d="M11 18V7a4 4 0 0 1 8 0v11a7 7 0 1 1-8 0ZM15 11v12M23 8h4m-4 5h3"/><circle cx="15" cy="23" r="2"/></svg></button>
+  <button data-metric="pressure"></button>
+ </div>
+</template>
+<section id="glass" aria-label="Modern Glass" hidden>
+ <div class="glassBar">
+  <div id="glassTime"></div><div id="glassDate"></div>
+  <div id="glassPlace"></div><div class="glassMenu"></div>
+ </div>
+ <div class="glassCards">
+  <div class="glassCard" id="glassOutside">
+   <div class="glassHeading">
+    <svg aria-hidden="true" viewBox="0 0 36 36"><circle cx="25" cy="9" r="4"/><path d="M2 29 13 9 24 29ZM20 21l5-6 9 14H23M9 17l4 2 3-3"/></svg>
+    <div><div class="glassGroup"></div><h2></h2></div><div class="glassOffline" hidden>Offline</div>
+   </div>
+  </div>
+  <div class="glassCard" id="glassInside">
+   <div class="glassHeading">
+    <svg aria-hidden="true" viewBox="0 0 36 36"><path d="M3 17 18 4l15 13M7 14v16h8V20h6v10h8V14"/></svg>
+    <div><div class="glassGroup"></div><h2></h2></div><div class="glassOffline" hidden>Offline</div>
+   </div>
+  </div>
+ </div>
+</section>
 <section id="alpine" aria-label="Alpine" hidden>
  <canvas id="terrain" aria-hidden="true"></canvas>
  <div id="alpineWeather" aria-hidden="true"></div>
@@ -352,6 +387,11 @@
     <span class="themeName">Alpine</span>
     <span class="themeCaption">A mountain lake that changes with daylight and weather</span>
    </button>
+   <button data-theme="glass">
+    <span class="themeArt glassArt" aria-hidden="true"><i>48°</i><i>72°</i></span>
+    <span class="themeName">Modern Glass</span>
+    <span class="themeCaption">Frosted panels with daily trends and a five-day forecast</span>
+   </button>
   </div>
  </div>
 </dialog>
@@ -473,6 +513,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.70</b> Modern Glass brings live readings, 24-hour temperature graphs and the five-day forecast together in frosted panels.</li>
     <li><b>1.0.69</b> Alpine adds a mountain lake with changing daylight, weather effects and tappable sensor readings.</li>
     <li><b>1.0.68</b> Choose Midnight in Themes for a large clock, temperature and humidity, hourly trends and 24-hour ranges. Tap a reading for history.</li>
     <li><b>1.0.67</b> Open Themes to choose Digital, Analog or Data View in full screen. The dashboard stays visible when idle.</li>

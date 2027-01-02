@@ -77,7 +77,8 @@ function clock(advance=false){
  updateRoomWarning(now);
  updateSky(now);
  const live=outdoorOnline(now);
- if(!alpine.hidden)renderAlpine(now);
+ if(!glass.hidden)renderGlass(now);
+ else if(!alpine.hidden)renderAlpine(now);
  else if(!midnight.hidden)renderNight(now);
  else if(!$('#simple').hidden)updateSimple(now,live);
  else renderReadings(now,live);
@@ -504,7 +505,8 @@ async function loadArchive(name){
  }
  if(Object.values(rotating).some(d=>d&&name.startsWith(d.id+'/'))){
   if(name.endsWith('/temperature')){
-   if(!midnight.hidden)renderNight(Date.now());
+   if(!glass.hidden)renderGlass(Date.now());
+   else if(!midnight.hidden)renderNight(Date.now());
    else drawTemperatureTrend(Date.now());
   }
   if(comparing||differenceMode)draw();
@@ -1433,13 +1435,14 @@ function setTheme(theme){
  document.body.classList.toggle('vintage',vintage);
  document.body.classList.toggle('dataView',data);
  $('main').hidden=!data;
- const night=theme==='midnight',mountain=theme==='alpine';
+ const night=theme==='midnight',mountain=theme==='alpine',modern=theme==='glass';
+ glass.hidden=!modern;
  alpine.hidden=!mountain;
  midnight.hidden=!night;
- $('#simple').hidden=data||night||mountain;
- const host=$(mountain?'.alpineMenu':night?'.nightMenu':data?'header':'.simpleTop');
+ $('#simple').hidden=data||night||mountain||modern;
+ const host=$(modern?'.glassMenu':mountain?'.alpineMenu':night?'.nightMenu':data?'header':'.simpleTop');
  if(menu.parentElement!==host)host.append(menu);
- document.title=(mountain?'Alpine':night?'Midnight':data?'Data View':vintage?'Analog':'Digital')+' · Weather Station';
+ document.title=(modern?'Modern Glass':mountain?'Alpine':night?'Midnight':data?'Data View':vintage?'Analog':'Digital')+' · Weather Station';
  document.querySelectorAll('[data-theme]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===theme));
  localStorage.theme=theme;
  localStorage.removeItem('simpleView');
@@ -1451,7 +1454,9 @@ const themes=$('#themes');
 $('#themesMenu').onclick=()=>{
  dismissMenu();
  themes.showModal();
- themes.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+ const selectedTheme=themes.querySelector('[aria-pressed=true]');
+ selectedTheme.focus({preventScroll:true});
+ selectedTheme.scrollIntoView({block:'nearest'});
 };
 themes.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{
  themes.close();
@@ -3015,8 +3020,67 @@ function renderAlpine(now){
 }
 new ResizeObserver(()=>renderAlpine(Date.now())).observe(terrain);
 
+const glass=$('#glass');
+for(const [selector,prefix] of [['#glassOutside',''],['#glassInside','indoor-']]){
+ const card=$(selector);
+ card.append($('#glassMetrics').content.cloneNode(true));
+ for(const button of card.querySelectorAll('[data-metric]')){
+  const key=button.dataset.metric;
+  historyTrigger(button,prefix+key);
+  if(key!=='temperature'){
+   const caption=document.createElement('b');
+   caption.textContent={humidity:'Humidity',dewpoint:'Dew point',pressure:'Pressure · hPa'}[key];
+   button.append(caption);
+  }
+ }
+}
+function renderGlass(now){
+ if(glass.hidden)return;
+ $('#glassTime').textContent=time.format(now);
+ $('#glassDate').textContent=date.format(now);
+ $('#glassPlace').textContent=settings?.location?.name||'';
+ for(const inside of [false,true]){
+  const card=$(inside?'#glassInside':'#glassOutside');
+  const device=inside?rotating.inside:rotating.outside;
+  const live=sensorReading(device,now),name=sensorRoom(inside);
+  card.querySelector('h2').textContent=name;
+  card.querySelector('.glassGroup').textContent=inside?'Inside':'Outside';
+  card.querySelector('.glassOffline').hidden=!!live;
+  const degree=f=>Number.isFinite(f)?temperature(f).toFixed(1):'—';
+  const values={
+   temperature:degree(live?.f),
+   humidity:Number.isFinite(live?.rh)?Math.round(live.rh)+'%':'—',
+   pressure:Number.isFinite(live?.hpa)?live.hpa.toFixed(1):'—',
+   dewpoint:Number.isFinite(live?.dewpoint)?degree(live.dewpoint)+'°':'—'
+  };
+  for(const button of card.querySelectorAll('[data-metric]')){
+   const key=button.dataset.metric,value=values[key];
+   const unit=value==='—'?'':key==='temperature'?tempUnit:key==='pressure'?' hPa':'';
+   button.disabled=!device;
+   button.querySelector('span').textContent=value;
+   if(key==='temperature'){
+    button.querySelector('sup').textContent=unit;
+    button.classList.toggle('longNumber',value.length>4);
+   }
+   button.title=name+' '+(key==='dewpoint'?'dew point':key)+' '+value+unit+' · Show history';
+   button.setAttribute('aria-label',button.title);
+  }
+  const rows=sensorSeries(device).filter(([t,v])=>t>=now-dayMs&&t<=now&&Number.isFinite(v));
+  if(Number.isFinite(live?.f)&&live.time>(rows.at(-1)?.[0]??now-dayMs))rows.push([Math.min(live.time,now),live.f]);
+  const graph=card.querySelector('.glassLine'),parts=[];
+  const values24=rows.map(r=>r[1]),lo=Math.min(...values24),hi=Math.max(...values24);
+  if(rows.length){
+   const x=t=>7+226*(t-now+dayMs)/dayMs;
+   const y=f=>42-33*(2*f-lo-hi)/Math.max(1,hi-lo);
+   addTrace(parts,rows,'currentColor',240,x,y,{overview:true});
+  }
+  graph.innerHTML=parts.join('');
+  card.querySelector('.glassRange').textContent=rows.length?'↓ '+degree(lo)+'°   ↑ '+degree(hi)+'°':'Gathering history';
+ }
+}
+
 const initialTheme=localStorage.simpleView==='false'?'data':localStorage.theme;
-setTheme(['data','vintage','midnight','alpine'].includes(initialTheme)?initialTheme:'lodge');
+setTheme(['data','vintage','midnight','alpine','glass'].includes(initialTheme)?initialTheme:'lodge');
 let rotationTicks=0;
 setInterval(()=>{
  const advance=++rotationTicks>=2&&!historyDialog.open&&!document.querySelector('[data-history]:active');

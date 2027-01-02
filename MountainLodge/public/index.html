@@ -29,6 +29,9 @@
   <path d="M7 15V20L10 21.5M21 16L25 14" stroke="white" stroke-width="2.4"/>
  </g>
 </defs></svg>
+<div id="demoBar" hidden>
+ <button id="stopDemo">Stop demo</button><b id="demoTitle"></b><button id="keepTheme">Keep theme</button>
+</div>
 <main id="dataView" hidden>
 <header>
 <div class="dataBrand"><svg viewBox="0 0 30 20" aria-hidden="true"><path d="M1 11h6l4-8 6 14 4-9 3 3h5"/></svg>Data View</div>
@@ -282,9 +285,10 @@
 </section>
 <section id="alpine" aria-label="Alpine" hidden>
  <canvas id="terrain" aria-hidden="true"></canvas>
+ <div id="cabinSmoke" hidden aria-hidden="true"><i></i><i></i><i></i><i></i></div>
  <div id="alpineWeather" aria-hidden="true"></div>
  <div class="alpineBar">
-  <div><div id="alpineClock"></div><span id="alpineDate"></span></div>
+  <div><div id="alpineClock"></div><span id="alpineDate"></span><span id="seasonLabel"></span></div>
   <div class="alpineSky"><div id="alpineCondition"></div><span id="alpineSource"></span></div>
   <div class="alpineMenu"></div>
  </div>
@@ -588,6 +592,24 @@
     <span class="themeName">Astrology</span>
     <span class="themeCaption">Choose a sign on the golden wheel for your daily horoscope</span>
    </button>
+   <button data-theme="seasons">
+    <svg class="themeArt alpineArt" viewBox="0 0 300 180" aria-hidden="true" stroke="none">
+     <circle cx="95" cy="57" r="26" fill="#ffcf88"/>
+     <path fill="#655577" d="M0 110 66 51 107 93 166 35 300 117V180H0Z"/>
+     <path fill="#fcead7" d="M130 71 166 35 208 61 174 51 158 60 161 49Z"/>
+     <path fill="#1b3941" d="M0 114Q88 129 300 91V180H0Z"/>
+     <path fill="#a7592f" d="M125 146V104L164 63 200 105V146Z"/>
+     <path fill="#5c3025" d="M200 105 254 99V140L200 146Z"/>
+     <path fill="#ffefcd" d="M113 108 164 57 213 56 264 100 200 107 164 70 120 111Z"/>
+     <path fill="#ffd062" d="M139 110h15v18h-15zM173 110h15v18h-15zM218 110h16v16h-16z"/>
+     <path fill="#d27a30" d="M33 117Q2 67 39 22Q88 57 58 118Z"/>
+     <path fill="#f6b13a" d="M66 123Q46 95 81 53Q122 104 87 123Z"/>
+     <path d="M45 153V68M78 151V97" stroke="#523128" stroke-width="5"/>
+    </svg>
+    <span class="themeName">Four Seasons</span>
+    <span class="themeCaption">A lakeside cabin through the seasons and changing weather</span>
+   </button>
+   <button id="startDemo" type="button">▶ Demo · 2 min</button>
   </div>
  </div>
 </dialog>
@@ -709,6 +731,7 @@
  <details>
   <summary>Changelog</summary>
   <ol>
+    <li><b>1.0.77</b> Four Seasons adds a lakeside cabin. Swipe between themes or start a two-minute-per-theme demo from Themes.</li>
     <li><b>1.0.76</b> Astrology adds a golden zodiac wheel and daily horoscopes for all twelve signs.</li>
     <li><b>1.0.75</b> Almanac compares temperatures at the same time yesterday and shows the change in daylight.</li>
     <li><b>1.0.74</b> Observatory uses Sunset and Sunrise labels at night with elapsed and remaining times.</li>

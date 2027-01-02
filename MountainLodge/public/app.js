@@ -1435,7 +1435,11 @@ function instrument(id,key,title,unit,min,max,major,precision){
   face.querySelector('svg').setAttribute('aria-label',title+' '+face.querySelector('.dialRoom').textContent+' '+number.textContent);
  }};
 }
-function setTheme(theme){
+function setTheme(theme,preview=false){
+ if(!preview&&demoHome)endDemo();
+ activeTheme=theme;
+ alpine.classList.toggle('cabin',theme==='seasons');
+ alpine.setAttribute('aria-label',theme==='seasons'?'Four Seasons':'Alpine');
  const data=theme==='data',vintage=theme==='vintage';
  if(vintage)finishInstruments();
  document.body.classList.toggle('vintage',vintage);
@@ -1448,13 +1452,80 @@ function setTheme(theme){
  if(menu.parentElement!==host)host.append(menu);
  document.title=layout.title+' · Weather Station';
  document.querySelectorAll('[data-theme]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===theme));
- localStorage.theme=theme;
+ if(preview){
+  $('#demoTitle').textContent=layout.title;
+  scheduleDemo();
+ }else localStorage.theme=theme;
  localStorage.removeItem('simpleView');
  clearHover();
  clock();
  if(data){updateToday(Date.now());draw()}
 }
 const themes=$('#themes');
+const themeOrder=Array.from(themes.querySelectorAll('[data-theme]'),b=>b.dataset.theme);
+const demoBar=$('#demoBar');
+let activeTheme,demoHome,demoTimer,swipe;
+function stepTheme(direction){
+ const index=themeOrder.indexOf(activeTheme);
+ setTheme(themeOrder[(index+direction+themeOrder.length)%themeOrder.length],!!demoHome);
+ window.scrollTo(0,0);
+}
+function scheduleDemo(){
+ clearTimeout(demoTimer);
+ if(demoHome)demoTimer=setTimeout(advanceDemo,120000);
+}
+function advanceDemo(){
+ if(!demoHome)return;
+ if(document.hidden||!panel.hidden||$('dialog[open]')||swipe){
+  scheduleDemo();
+  return;
+ }
+ stepTheme(1);
+}
+function endDemo(){
+ clearTimeout(demoTimer);
+ demoHome=null;
+ demoBar.hidden=true;
+ $('#startDemo').textContent='▶ Demo · 2 min';
+}
+$('#startDemo').onclick=()=>{
+ themes.close();
+ dismissMenu();
+ if(demoHome){setTheme(demoHome);return}
+ demoHome=activeTheme;
+ demoBar.hidden=false;
+ $('#startDemo').textContent='Stop demo';
+ stepTheme(1);
+};
+$('#stopDemo').onclick=()=>setTheme(demoHome);
+$('#keepTheme').onclick=()=>setTheme(activeTheme);
+
+// Keep vertical scrolling, pinch zoom and interactive history charts native.
+document.addEventListener('pointerdown',e=>{
+ if(demoHome)scheduleDemo();
+ swipe=null;
+ if(e.pointerType!=='touch'||!e.isPrimary||!panel.hidden||$('dialog[open]'))return;
+ if(!e.target.closest('body>section,main')||e.target.closest('#plot,#dashboardMenu,input,select,textarea'))return;
+ swipe={id:e.pointerId,x:e.clientX,y:e.clientY,at:e.timeStamp,theme:activeTheme};
+},true);
+document.addEventListener('pointercancel',()=>{swipe=null},true);
+document.addEventListener('pointerup',e=>{
+ const start=swipe;
+ swipe=null;
+ if(!start||start.id!==e.pointerId||start.theme!==activeTheme||$('dialog[open]')||!panel.hidden)return;
+ const dx=e.clientX-start.x,dy=e.clientY-start.y;
+ if(e.timeStamp-start.at>1100||Math.abs(dx)<Math.max(52,Math.min(95,innerWidth*.13))||Math.abs(dx)<Math.abs(dy)*1.8)return;
+ // Consume only the synthetic click belonging to this swipe.
+ const suppress=click=>{
+  if(click.detail){click.preventDefault();click.stopImmediatePropagation()}
+ };
+ document.addEventListener('click',suppress,{capture:true,once:true});
+ const release=()=>document.removeEventListener('click',suppress,true);
+ document.addEventListener('pointerdown',release,{capture:true,once:true});
+ setTimeout(release,450);
+ stepTheme(dx<0?1:-1);
+},true);
+
 $('#themesMenu').onclick=()=>{
  dismissMenu();
  themes.showModal();
@@ -2808,6 +2879,136 @@ function renderNightRange(range,rows,current){
 new ResizeObserver(()=>renderNight(Date.now())).observe($('.nightPair'));
 
 // Alpine redraws the terrain only when the light, conditions or viewport change.
+// Foreground for Four Seasons. Coordinates in the cabin are relative to its foundation.
+function paintCabin(c,w,h,sky,snow){
+ const {season,day,twilight}=sky;
+ const night=!day,white=snow||season===0;
+ let seed=451;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const scale=Math.min(w/760,h/435);
+ function shape(fill,...pts){
+  c.fillStyle=fill;c.beginPath();
+  for(const [x,y] of pts)c.lineTo(x,y);
+  c.closePath();c.fill();
+ }
+ function box(color,x,y,width,height){c.fillStyle=color;c.fillRect(x,y,width,height)}
+ function stroke(color,width,...pts){
+  c.beginPath();c.strokeStyle=color;c.lineWidth=width;
+  for(const p of pts)c.lineTo(...p);
+  c.stroke();
+ }
+ function dot(color,x,y,r){
+  c.beginPath();c.fillStyle=color;c.arc(x,y,r,0,2*Math.PI);c.fill();
+ }
+ function glow(x,y,r,color){
+  const g=c.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,color);g.addColorStop(1,'#ffae3600');dot(g,x,y,r);
+ }
+ const lawn=white?'#daeafa':['','#9db45d','#679345','#c78b39'][season];
+ const shade=white?'#86adcf':['','#407147','#274f36','#793c25'][season];
+ const cabinX=w*.67,cabinY=h*.72;
+ const smoke=$('#cabinSmoke');
+ smoke.hidden=!(white||sky.frozen);
+ smoke.style.left=(cabinX+30*scale)/w*100+'%';
+ smoke.style.top=(cabinY-140*scale)/h*100+'%';
+ // A curving headland, with the lake visible to the left.
+ const ground=x=>h*(.82-.16*x/w-.053*Math.sin(x/w*4.8-2.2)-.155*Math.max(0,1-x/(w*.255))**1.6);
+ const bank=Array.from({length:101},(_,i)=>[w*i/100,ground(w*i/100)]);
+ shape(shade,...bank,[w,h],[0,h]);
+ shape(lawn,...bank.map(([x,y])=>[x,y+4]),[w,h],[0,h]);
+ for(let i=0;i<2200;i++){
+  const x=rand()*w,y=ground(x)+rand()*h*.28;
+  box(rand()<.5?'#213f4520':'#ffe8ad4a',x,y,rand()*scale*11,scale);
+ }
+ function aspen(x,y,size){
+  c.save();c.translate(x,y);c.scale(size,size);
+  const pale=rand()>.5?'#fff4ce':'#e6d3a6';
+  const colors=[[],['#608c3b','#8ab64c','#c5da68','#ffd8dc'],['#184f37','#307044','#609644','#a1b945'],['#943f1d','#d96121','#fbaa23','#ffe071']][season];
+  const tilt=rand()*18-9;
+  const sprays=[];
+  shape('#453935',[-4,0],[tilt,-154],[5,0]);
+  stroke(pale,3,[-1,0],[tilt,-154]);
+  for(let i=0;i<19;i++){
+   const t=i/20,dir=i%2?1:-1,a=tilt*t,b=-38-i*5.6;
+   const end=[a+dir*(12+rand()*19)*(1-t*.6),b-13-rand()*15];
+   stroke('#493f3a',1.5,[a,b],[end[0]*.78,b-9],end);
+   stroke(white?'#eaf3ff':'#594138',.9,[a,b-1],[end[0]*.78,b-10],[end[0]+dir*6,end[1]+4]);
+   box('#423935',a-2,-i*6,3,1.5);
+   sprays.push(end);
+  }
+  if(season)for(const [a,b] of sprays){
+   const color=colors[Math.floor(rand()*colors.length)];
+   for(let i=0;i<52;i++){
+    const x=a+(rand()+rand()-1)*20,y=b+(rand()+rand()-1)*20;
+    dot(i%5?color:colors[i%4],x,y,.7+rand()*3);
+    if(snow&&i%5===0)dot('#e7f5ff',x,y-3,3);
+   }
+  }
+  c.restore();
+ }
+ for(const side of [0,1])for(let i=6;i>=0;i--){
+  const t=i*.027,x=w*(side?1-t:t);
+  aspen(x,ground(x)+h*(.09-.38*t),scale*(1.6-4*t+rand()*.55));
+ }
+ // Cool evening shadows over the meadow and trees.
+ if(night||twilight){
+  c.save();c.globalCompositeOperation='source-atop';
+  box(twilight?'#a0423525':'#091b44a6',0,0,w,h);
+  c.restore();
+ }
+ c.save();c.translate(cabinX,cabinY);c.scale(scale,scale);
+ const dark=night?'#130f21':'#382120',wood=night?'#4e2a29':'#a25c2d';
+ const roof=white?(night?'#87a4cb':'#fffaf0'):night?'#242637':'#365055';
+ // Foundation, log siding, chimney, gable and standing seam roof.
+ shape('#101b3066',[-90,0],[60,-10],[152,9],[-55,19]);
+ box('#413a37',-83,-12,158,14);
+ shape(wood,[-80,-8],[-80,-68],[-37,-113],[10,-70],[10,-8]);
+ shape(night?'#342128':'#794122',[10,-8],[10,-70],[72,-83],[72,-14]);
+ for(let j=0;j<14;j++){
+  const y=-12-j*7,d=Math.min(45,(110+y)*.96);
+  stroke(dark,1.6,[-37-d,y],[-37+d,y]);
+  stroke('#ffd79042',1,[-37-d,y+1],[-37+d,y+1]);
+  if(j<9)stroke(dark,1.6,[8,y],[72,y-7]);
+ }
+ box('#663d34',22,-135,16,38);
+ for(let j=0;j<6;j++)box('#291a25',22,-132+j*5,16,1);
+ box(dark,19,-138,22,5);
+ if(white)box(roof,18,-141,24,4);
+ shape(dark,[-92,-65],[-38,-123],[30,-126],[88,-79],[13,-62],[-38,-109],[-88,-59]);
+ shape(roof,[-38,-123],[30,-126],[88,-85],[14,-71]);
+ for(let j=1;j<=7;j++)stroke('#13244035',1,[-38+j*9,-123-j*.4],[14+j*9,-71-j*1.7]);
+ stroke(roof,6,[-92,-65],[-38,-123],[15,-70]);
+ stroke('#ffd890',1.6,[-91,-63],[-38,-119],[14,-67]);
+ const lit=night||twilight||sky.wet;
+ function pane(x,y,width,height){
+  if(lit)glow(x+width/2,y+height/2,width*1.45,'#ff962abf');
+  box(dark,x-3,y-3,width+6,height+6);
+  box(lit?'#ffcd64':'#97bbc3',x,y,width,height);
+  box(lit?'#fff1ae':'#dbedf1',x,y,width,height*.33);
+  box(dark,x+width/2-1,y,2,height);box(dark,x,y+height*.45,width,2);
+  box(roof,x-4,y+height+2,width+8,2);
+ }
+ pane(-45,-87,15,14);pane(-72,-49,18,22);pane(-22,-49,18,22);
+ pane(24,-56,14,23);pane(49,-59,14,23);
+ box(dark,-49,-51,24,45);box(wood,-46,-48,18,40);pane(-43,-45,12,14);
+ dot('#f8cd76',-31,-23,1.6);
+ box(dark,-87,-9,99,5);
+ for(let i=0;i<3;i++)box(wood,-52-i*3,-6+i*4,30+i*6,3);
+ if(lit)glow(-37,1,38,'#ffb24e88');
+ c.restore();
+ // Flower clusters, fallen leaves and fireflies.
+ if(!white)for(let i=0;i<330;i++){
+  const x=w*rand(),y=ground(x)+h*rand()*.24;
+  if(y<cabinY+scale*6&&Math.abs(x-cabinX)<scale*92)continue;
+  if(night&&season===2&&i%9===0){
+   const fy=y-rand()*h*.23;
+   glow(x,fy,8*scale,'#eaff48bb');dot('#fffb91',x,fy,scale);
+  }else if(!night){
+   const petal=season===3?['#f0ab33','#ad431c']:['#fff4ce','#f5b555','#b3a1f5','#ffafad'];
+   dot(petal[i%petal.length],x,y,scale*(.55+rand()*1.6));
+  }
+ }
+}
 function paintAlpine(canvas,sky,condition){
  const {day,elapsed,twilight,phase}=sky;
  const wet=/rain|drizzle|snow|shower|ice pellet|sleet|thunder|freezing|flurr/i.test(condition);
@@ -2935,7 +3136,8 @@ function paintAlpine(canvas,sky,condition){
   c.fillStyle=wash(0,shore,'#4d607633',mist?'#b4c5cbdb':'#56637a66');
   c.fillRect(0,0,w,h);
  }
- for(const side of [0,1]){
+ if(sky.season!=null)paintCabin(c,w,h,{...sky,wet},snow);
+ else for(const side of [0,1]){
   for(let j=0;j<55;j++){
    const t=rand()*.23;
    pine(w*Math.abs(side-t),h*(.74+t),h*(.16+rand()*.26)*(1-t*3.7),'#061c25');
@@ -3000,13 +3202,16 @@ function renderAlpine(now){
  $('#alpineCondition').textContent=condition||'Sky unavailable';
  $('#alpineSource').textContent=report?.source||(location?'Daylight only':'Set location in Settings');
  const frozen=sensorReading(rotating.outside,now)?.f<=32;
- const key=[Math.floor(now/60000),condition,frozen,settings?.version,terrain.clientWidth,terrain.clientHeight].join('/');
+ const month=new Date(ordinal(now)*dayMs).getUTCMonth();
+ const season=activeTheme==='seasons'?(Math.floor(((month+1)%12)/3)+(location?.latitude<0?2:0))%4:null;
+ $('#seasonLabel').textContent=season===null?'':['Winter','Spring','Summer','Autumn'][season];
+ const key=[season,Math.floor(now/60000),condition,frozen,settings?.version,terrain.clientWidth,terrain.clientHeight].join('/');
  if(landscapeKey===key)return;
  landscapeKey=key;
  const interval=location&&skyInterval(now,location);
  const day=interval?.day??document.body.classList.contains('day'),elapsed=interval?.elapsed??.5;
  const twilight=interval&&Math.min(now-interval.start,interval.end-now)<(day?55:32)*60000;
- const effect=paintAlpine(terrain,{day,elapsed,twilight,frozen,phase:lunarPhase(now)},condition);
+ const effect=paintAlpine(terrain,{season,day,elapsed,twilight,frozen,phase:lunarPhase(now)},condition);
  const layer=$('#alpineWeather');
  if(layer.className!==effect){
   layer.className=effect;
@@ -3463,6 +3668,7 @@ for(const [selector,prefix] of [['#zOutside',''],['#zInside','indoor-']]){
 }
 
 const themeLayouts={
+ seasons:{section:'alpine',menu:'.alpineMenu',title:'Four Seasons'},
  astrology:{section:'astrology',menu:'.zMenu',title:'Astrology'},
  almanac:{section:'almanac',menu:'.almMenu',title:'Almanac'},
  field:{section:'fieldStation',menu:'.fieldMenu',title:'Field Station'},
